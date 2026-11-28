@@ -40,9 +40,6 @@ class V1132Test {
     private fun readSite(relative: String): String =
         File(mainRoot().parentFile, "website/$relative").readText()
 
-    private fun readPack(relative: String): String =
-        File(mainRoot().parentFile.parentFile, "latest-pack/$relative").readText()
-
     @Test
     fun versionIs1132() {
         val gradle = readSource("app/build.gradle.kts")
@@ -114,11 +111,16 @@ class V1132Test {
 
     @Test
     fun linkedPageAndAssetLinksShipped() {
-        // The return page and the fixed App Links file are in the
-        // website pack, with the current package and signing cert.
-        val linked = readPack("linked.html")
+        // The return page and the fixed App Links file ship with the
+        // website source in this repo, with the current package and
+        // signing cert. The website pack is built from this source,
+        // so these files are what goes live. (They must be read from
+        // the repo, not from latest-pack: that staging dir is not in
+        // git, so a test reading it fails on the cloud builder with
+        // FileNotFoundException, which is what broke run 46167840433.)
+        val linked = readSite("linked.html")
         assertTrue(linked.contains("prognoslabs://linked"))
-        val assetlinks = readPack(".well-known/assetlinks.json")
+        val assetlinks = readSite(".well-known/assetlinks.json")
         assertTrue(assetlinks.contains("xyz.prognoslabs.app"))
         assertTrue(
             assetlinks.contains(
