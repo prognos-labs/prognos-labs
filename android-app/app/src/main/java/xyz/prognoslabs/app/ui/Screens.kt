@@ -1386,6 +1386,53 @@ fun SettingsScreen(
                     fontSize = 13.sp
                 )
             }
+            // v1.1.32: the wallet the app is waiting to verify, and the
+            // link itself. The user opens it or copies it into their
+            // own wallet browser; the app never opens a wallet.
+            if (link.pendingAddress != null && link.linkedAddress == null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Waiting to verify: " + link.pendingAddress!!.let {
+                        if (it.length > 12) it.take(6) + "..." + it.takeLast(4) else it
+                    },
+                    fontSize = 13.sp,
+                    fontFamily = PrognosMonoFamily,
+                    color = c.grey
+                )
+            }
+            if (link.linkUrl != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    link.linkUrl!!,
+                    fontSize = 12.sp,
+                    fontFamily = PrognosMonoFamily,
+                    color = c.grey
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val clipboard = LocalClipboardManager.current
+                    OutlinedButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(link.linkUrl!!))
+                            vm.onLinkCopied()
+                        },
+                        enabled = !link.checking,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                    ) { Text("Copy link", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                    OutlinedButton(
+                        onClick = { vm.openLinkPage() },
+                        enabled = !link.checking,
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                    ) { Text("Open in browser", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+                }
+            }
             Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = { vm.startWalletLink() },
@@ -2257,7 +2304,7 @@ fun WalletScreen(vm: AppViewModel) {
                         Text("Link your wallet to start trading.", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "Linking is a free signature in your own wallet app. Nothing is deposited yet.",
+                            "Linking is a free signature in your own wallet app. Nothing is deposited yet. We never open your wallet for you: copy the link and open it in any wallet browser you like.",
                             fontSize = 13.sp, color = c.grey
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -2274,6 +2321,53 @@ fun WalletScreen(vm: AppViewModel) {
                                 color = if (link.isError) AskRed else BidGreen,
                                 fontSize = 14.sp
                             )
+                        }
+                        // v1.1.32: the wallet the app is waiting to
+                        // verify, and the link itself. Same as the
+                        // Settings wallet row: copy it or open it.
+                        if (link.pendingAddress != null && link.linkedAddress == null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                "Waiting to verify: " + link.pendingAddress!!.let {
+                                    if (it.length > 12) it.take(6) + "..." + it.takeLast(4) else it
+                                },
+                                fontSize = 13.sp,
+                                fontFamily = PrognosMonoFamily,
+                                color = c.grey
+                            )
+                        }
+                        if (link.linkUrl != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                link.linkUrl!!,
+                                fontSize = 12.sp,
+                                fontFamily = PrognosMonoFamily,
+                                color = c.grey
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val clipboard = LocalClipboardManager.current
+                                OutlinedButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(link.linkUrl!!))
+                                        vm.onLinkCopied()
+                                    },
+                                    enabled = !link.checking,
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                                ) { Text("Copy link", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                                OutlinedButton(
+                                    onClick = { vm.openLinkPage() },
+                                    enabled = !link.checking,
+                                    modifier = Modifier.weight(1f).height(52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                                ) { Text("Open in browser", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                            }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                         Button(

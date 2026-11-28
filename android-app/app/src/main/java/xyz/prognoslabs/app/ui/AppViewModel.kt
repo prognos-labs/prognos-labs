@@ -142,7 +142,14 @@ data class WalletLinkState(
     val linkedAddress: String? = null,
     val checking: Boolean = false,
     val message: String? = null,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    // v1.1.32: the link the app asked the server for. The user opens
+    // it in their own wallet browser or copies it; the app never
+    // opens a wallet for them.
+    val linkUrl: String? = null,
+    // v1.1.32: the address the app is waiting to verify. Shown on
+    // screen so a mismatch with the signing wallet is visible.
+    val pendingAddress: String? = null
 )
 
 /**
@@ -2064,12 +2071,16 @@ private fun restartListening() {
     // ---- Wallet linking ----
 
     fun setLinkAddress(address: String) {
-        _link.value = _link.value.copy(address = address, message = null)
+        // A new address invalidates any link already started for the
+        // old one, so the shown link and pending address go with it.
+        _link.value = _link.value.copy(address = address, message = null, linkUrl = null, pendingAddress = null)
     }
 
     /**
-     * Starts the link: fresh nonce, then the browser opens the link
-     * page where the user signs with their own wallet app.
+     * v1.1.32: starts the link by fetching a fresh nonce and showing
+     * the link. Nothing opens on its own: the user taps Open in
+     * browser, or copies the link and pastes it in their own wallet
+     * app. The app never opens a wallet for them.
      */
     fun startWalletLink() {
         viewModelScope.launch {
@@ -2091,12 +2102,30 @@ private fun restartListening() {
             // Remember which wallet this device asked to link, so the
             // return from the browser can only ever complete this link.
             tokens.pendingLinkAddress = address
-            _openBrowser.emit(linkPageUrl(nonce))
+            val url = linkPageUrl(nonce)
             _link.value = _link.value.copy(
-                message = "Sign the link message in your browser, then come back here and tap Check link.",
+                linkUrl = url,
+                pendingAddress = address.lowercase(),
+                message = "Link ready. Open it in your browser, or copy it and paste it in your own wallet app, then sign the message there and come back and tap Check link. We never open your wallet for you.",
                 isError = false
             )
         }
+    }
+
+    /** Opens the link page the user already asked for, in their browser. */
+    fun openLinkPage() {
+        viewModelScope.launch {
+            val url = _link.value.linkUrl ?: return@launch
+            _openBrowser.emit(url)
+        }
+    }
+
+    /** The user copied the link. Tell them the next step. */
+    fun onLinkCopied() {
+        _link.value = _link.value.copy(
+            message = "Link copied. Paste it in your wallet's browser, sign the message there, then come back here and tap Check link.",
+            isError = false
+        )
     }
 
     /**
@@ -2142,7 +2171,9 @@ private fun restartListening() {
                     )
                     _link.value = _link.value.copy(
                         linkedAddress = address.lowercase(),
-                        message = "Wallet linked. Trading in the app opens when the link page sends the session back.",
+                        pendingAddress = null,
+                        linkUrl = null,
+                        message = "Wallet linked and verified. That wallet signed the link message, so we know it is yours. Trading in the app opens when the link page sends the session back.",
                         isError = false
                     )
                     refreshTrading(force = true)
@@ -2183,7 +2214,9 @@ private fun restartListening() {
                 tokens.clearPendingLinkAddress()
                 _link.value = _link.value.copy(
                     message = "That link could not be verified. Start the link again.",
-                    isError = true
+                    isError = true,
+                    linkUrl = null,
+                    pendingAddress = null
                 )
                 return@launch
             }
@@ -2200,7 +2233,9 @@ private fun restartListening() {
             _link.value = _link.value.copy(
                 linkedAddress = address.lowercase(),
                 address = address,
-                message = "Wallet linked.",
+                pendingAddress = null,
+                linkUrl = null,
+                message = "Wallet linked and verified.",
                 isError = false
             )
             refreshTrading(force = true)

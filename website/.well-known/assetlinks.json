@@ -1,1 +1,1 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"xyz.fruitslice.prognos","sha256_cert_fingerprints":["45:2E:02:F7:AF:F3:F2:E4:54:11:49:F2:2C:A3:34:04:7E:49:DD:F6:EB:D7:65:33:ED:16:DB:3B:3E:D8:CD:5D"]}}]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"xyz.prognoslabs.app","sha256_cert_fingerprints":["09:4E:DA:1A:2C:C3:58:CD:05:A7:31:1F:A5:4E:13:3E:C7:5D:4E:EB:01:70:04:C8:A7:FC:78:2A:37:D3:CA:8D"]}}]

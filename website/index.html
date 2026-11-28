@@ -355,6 +355,12 @@
       .error-box{border:1.5px solid var(--black);border-radius:12px;background:var(--card);padding:28px 24px;text-align:center;margin-top:18px}
       .error-box h3{font-family:var(--sans);font-size:21px;font-weight:800;margin:0 0 8px}
       .error-box p{color:var(--grey);margin:0 auto 18px;max-width:46ch;font-size:14.5px}
+      /* v1.1.32: banner shown only when the app asked to link a
+       * wallet (?app_link_nonce=...). It never opens a wallet on
+       * its own; the user taps the button to start. */
+      .app-link-banner{background:var(--lime);border-bottom:1.5px solid var(--black);padding:14px 0}
+      .app-link-banner .wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+      .app-link-banner p{margin:0;flex:1;min-width:220px;font-size:14.5px}
 
       /* docs */
       .docs-layout{display:grid;grid-template-columns:220px 1fr;gap:36px;margin-top:28px;align-items:start}
@@ -556,6 +562,16 @@
         </div>
       </div>
     </header>
+
+    <!-- v1.1.32: shown only when the Prognos Labs app asked to link a
+         wallet (?app_link_nonce=...). The user taps the button to
+         start; nothing here opens a wallet on its own. -->
+    <div class="app-link-banner" id="appLinkBanner" style="display:none">
+      <div class="wrap">
+        <p><strong>The Prognos Labs app asked to link a wallet.</strong> Tap below to connect your wallet and sign the link message. Nothing opens without you tapping.</p>
+        <button type="button" class="btn btn-lime" id="appLinkBtn">Link this wallet</button>
+      </div>
+    </div>
 
     <div class="mobile-menu" id="mobileMenu">
       <button type="button" data-nav="home">Markets</button>
@@ -3039,6 +3055,17 @@
     loadTicker();
     loadLearning();
     renderLearnScore();
+    /* v1.1.32: the Prognos Labs app asked to link a wallet
+     * (?app_link_nonce=...). Show the banner, but never open a
+     * wallet on load: the user taps the button to start. */
+    (function () {
+      var banner = document.getElementById("appLinkBanner");
+      var btn = document.getElementById("appLinkBtn");
+      if (!banner || !btn) return;
+      if (!appLinkNonce()) return;
+      banner.style.display = "block";
+      btn.addEventListener("click", function () { linkWallet(); });
+    })();
     /* restore a connected wallet from this device, then refresh its balance and positions. */
     try {
       var savedW = localStorage.getItem("prognos-wallet-v1");
