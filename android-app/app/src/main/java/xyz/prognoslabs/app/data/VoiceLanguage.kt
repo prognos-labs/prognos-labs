@@ -320,7 +320,7 @@ val ENGLISH_VOCAB = LanguageVocab(
     memoryClearedAnswer = "Okay, I forgot that. What would you like to do?",
     sellOrderCancelledAnswer = "Sell order cancelled.",
     sellNowPrompt = "Your {asset} is {profit} dollars in profit. Sell now?",
-    profitTargetSetAnswer = "Got it. I will watch {asset} and ask to sell at {profit} dollars profit."
+    profitTargetSetAnswer = "Got it. I will watch {asset} and ask to sell at {profit} dollars in profit."
 )
 
 val SPANISH_VOCAB = LanguageVocab(

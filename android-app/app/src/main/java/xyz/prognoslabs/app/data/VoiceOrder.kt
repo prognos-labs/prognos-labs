@@ -879,14 +879,15 @@ fun parseBestVoiceUtterance(
     markets: List<Market>,
     currentMarketId: String? = null,
     language: VoiceLanguage = VoiceLanguage.ENGLISH,
-    pending: PendingDisambiguation? = null
+    pending: PendingDisambiguation? = null,
+    rememberedSide: TradeSide? = null
 ): Pair<VoiceParseResult, String> {
     var best: VoiceParseResult? = null
     var bestScore = -1
     var bestText = ""
     for (candidate in candidates) {
         val norm = normalizeHeard(candidate, language)
-        val parsed = parseVoiceUtterance(norm, markets, currentMarketId, language, pending)
+        val parsed = parseVoiceUtterance(norm, markets, currentMarketId, language, pending, rememberedSide)
         val score = parseScore(parsed)
         if (score > bestScore) {
             bestScore = score
@@ -931,7 +932,8 @@ fun parseBestVoiceUtteranceMulti(
     candidates: List<Pair<String, VoiceLanguage>>,
     markets: List<Market>,
     currentMarketId: String? = null,
-    pending: PendingDisambiguation? = null
+    pending: PendingDisambiguation? = null,
+    rememberedSide: TradeSide? = null
 ): Triple<VoiceParseResult, String, VoiceLanguage> {
     var best: VoiceParseResult? = null
     var bestScore = -1
@@ -939,7 +941,7 @@ fun parseBestVoiceUtteranceMulti(
     var bestLanguage = candidates.firstOrNull()?.second ?: VoiceLanguage.ENGLISH
     for ((candidate, language) in candidates) {
         val norm = normalizeHeard(candidate, language)
-        val parsed = parseVoiceUtterance(norm, markets, currentMarketId, language, pending)
+        val parsed = parseVoiceUtterance(norm, markets, currentMarketId, language, pending, rememberedSide)
         val score = parseScore(parsed)
         if (score > bestScore) {
             bestScore = score
@@ -1169,7 +1171,8 @@ fun parseVoiceUtterance(
     markets: List<Market>,
     currentMarketId: String? = null,
     language: VoiceLanguage = VoiceLanguage.ENGLISH,
-    pending: PendingDisambiguation? = null
+    pending: PendingDisambiguation? = null,
+    rememberedSide: TradeSide? = null
 ): VoiceParseResult {
     val vocab = vocabFor(language)
     val clean = normalizeHeard(text, language).trim()
@@ -1195,7 +1198,7 @@ fun parseVoiceUtterance(
     // v1.1.33: sell on profit ("sell my Bitcoin when I am 20 dollars
     // in profit"). Profit words match as whole words only, so "ere"
     // never fires inside "here".
-    val profitKeywords = setOf("profit", "ganancia", "bénéfice", "lucro", "gewinn", "kâr", "ربح", "uru", "ere", "riba", "רווח", "盈利", "利润")
+    val profitKeywords = setOf("profit", "ganancia", "bénéfice", "benefice", "lucro", "gewinn", "kâr", "kar", "ربح", "uru", "ere", "riba", "רווח", "盈利", "利润")
     if (containsAnyWord(lower, vocab.sellVerbs) && containsAnyWord(lower, profitKeywords)) {
         val target = spokenNumbers(clean, language).firstOrNull()?.value
         if (target != null && target > 0.0) {
@@ -1273,6 +1276,7 @@ fun parseVoiceUtterance(
     val side: TradeSide? = when {
         vocab.downWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
         vocab.upWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
+        rememberedSide != null && mention == null && currentMarketId != null -> rememberedSide
         containsAnyWord(lower, vocab.sellVerbs) -> TradeSide.DOWN
         containsAnyWord(lower, vocab.buyVerbs) -> TradeSide.UP
         else -> null
@@ -1609,9 +1613,10 @@ private fun parseVoiceQuestion(
     // instead of refusing it. A number must be present, so a plain
     // question ("Is XRP up?") still falls through to out of scope.
     if (mention != null && spokenNumbers(text, language).isNotEmpty()) {
+        val qTokens = tokenize(lower).map { it.word.lowercase() }
         val sideWord = when {
-            vocab.upWords.any { lower.contains(it) } -> TradeSide.UP
-            vocab.downWords.any { lower.contains(it) } -> TradeSide.DOWN
+            vocab.downWords.any { it in qTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
+            vocab.upWords.any { it in qTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
             else -> null
         }
         if (sideWord != null) {

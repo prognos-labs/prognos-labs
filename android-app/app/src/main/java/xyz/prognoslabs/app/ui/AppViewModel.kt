@@ -1471,6 +1471,25 @@ private fun restartListening() {
     private fun checkProfitTargets() {
         if (profitTargets.isEmpty()) return
         val markets = _home.value.markets
+        // v1.1.33: drop targets for positions that are closed; they
+        // can never hit. A position still counts as open when its
+        // label matches or when it maps to the target's market, so
+        // a partial sale that changes the label does not drop it.
+        val iter = profitTargets.iterator()
+        var dropped = false
+        while (iter.hasNext()) {
+            val target = iter.next()
+            val stillOpen = _positions.value.any { pos ->
+                pos.label == target.positionLabel ||
+                    (target.marketId != null && marketForPosition(pos)?.id == target.marketId)
+            }
+            if (!stillOpen) {
+                iter.remove()
+                dropped = true
+            }
+        }
+        if (dropped) saveProfitTargets()
+        if (profitTargets.isEmpty()) return
         val hit = profitTargets.firstOrNull { target ->
             val pos = _positions.value.firstOrNull { it.label == target.positionLabel } ?: return@firstOrNull false
             val market = target.marketId?.let { id -> markets.find { it.id == id } }
@@ -1611,16 +1630,16 @@ private fun restartListening() {
             val pairs = event.candidates.flatMap { c ->
                 listOf(c to event.detectedLanguage, c to setLang)
             }
-            parseBestVoiceUtteranceMulti(pairs, _home.value.markets, activeMarketId, pending)
+            parseBestVoiceUtteranceMulti(pairs, _home.value.markets, activeMarketId, pending, lastVoiceSide)
         } else if (event.candidateLanguages.isNotEmpty() && event.candidateLanguages.size == event.candidates.size) {
             parseBestVoiceUtteranceMulti(
                 event.candidates.zip(event.candidateLanguages),
-                _home.value.markets, activeMarketId, pending
+                _home.value.markets, activeMarketId, pending, lastVoiceSide
             )
         } else {
             val lang = event.detectedLanguage ?: setLang
             val (p, h) = parseBestVoiceUtterance(
-                event.candidates, _home.value.markets, activeMarketId, lang, pending
+                event.candidates, _home.value.markets, activeMarketId, lang, pending, lastVoiceSide
             )
             Triple(p, h, lang)
         }
