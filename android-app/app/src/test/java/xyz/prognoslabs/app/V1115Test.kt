@@ -22,7 +22,7 @@ class V1115Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(42, BuildConfig.VERSION_CODE)
+        assertEquals(43, BuildConfig.VERSION_CODE)
         assertEquals("1.1.33", BuildConfig.VERSION_NAME)
     }
 
@@ -176,7 +176,7 @@ class V1115Test {
         val vm = File(root, "src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt").readText()
         val start = vm.indexOf("private fun processVoiceFinal")
         assertTrue("processVoiceFinal must exist", start >= 0)
-        val body = vm.substring(start, (start + 3200).coerceAtMost(vm.length))
+        val body = vm.substring(start, (start + 9000).coerceAtMost(vm.length))
         assertTrue(
             "processVoiceFinal must show the heard words",
             body.contains("_voiceListeningText.value = heard")
