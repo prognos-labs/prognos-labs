@@ -14,16 +14,16 @@ class AuthValidationTest {
 
     @Test
     fun emailAcceptsNormalAddress() {
-        assertTrue(isValidEmail("flint@example.com"))
+        assertTrue(isValidEmail("sam@example.com"))
     }
 
     @Test
     fun emailRejectsBadAddresses() {
         assertFalse(isValidEmail(""))
-        assertFalse(isValidEmail("flint"))
-        assertFalse(isValidEmail("flint@"))
-        assertFalse(isValidEmail("flint@example"))
-        assertFalse(isValidEmail("flint @example.com"))
+        assertFalse(isValidEmail("sam"))
+        assertFalse(isValidEmail("sam@"))
+        assertFalse(isValidEmail("sam@example"))
+        assertFalse(isValidEmail("sam @example.com"))
         assertFalse(isValidEmail("@example.com"))
     }
 
@@ -49,12 +49,12 @@ class AuthValidationTest {
     @Test
     fun authErrorReportsFirstProblem() {
         assertEquals("Enter your name.", authError("", "a@b.com", "Secret123", true))
-        assertEquals("Enter a valid email address.", authError("Flint", "bad", "Secret123", true))
+        assertEquals("Enter a valid email address.", authError("Sam", "bad", "Secret123", true))
         assertEquals(
             "Password needs at least 8 characters, with a letter and a number.",
-            authError("Flint", "a@b.com", "123", true)
+            authError("Sam", "a@b.com", "123", true)
         )
-        assertNull(authError("Flint", "a@b.com", "Secret123", true))
+        assertNull(authError("Sam", "a@b.com", "Secret123", true))
         assertNull(authError("", "a@b.com", "Secret123", false))
     }
 

@@ -16,7 +16,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.28: Flint tested 1.1.27 on his phone (3:14 screen recording,
+ * v1.1.28: Device testing of 1.1.27 (3:14 screen recording,
  * 26 Nov 15:10 WAT) and five things were still wrong.
  *
  * 1. His English was still heard as Portuguese: "Open my portfolio
@@ -43,7 +43,7 @@ import xyz.prognoslabs.app.model.TagDto
  * navigation, so the screen shows and the session ends cleanly):
  * they are proven by the phone test, not by a JVM test. The rest
  * is proven here, through the pure parser, and the real proof is
- * still Flint's phone.
+ * still device testing.
  */
 class V1128Test {
 

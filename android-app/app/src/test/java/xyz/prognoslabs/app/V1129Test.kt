@@ -16,7 +16,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.29: Flint tested the build from the website (two screen
+ * v1.1.29: Device testing of the build from the website (two screen
  * recordings, 27 Nov ~00:47 WAT) and two things were still wrong.
  *
  * 1. Prices are not interpreted. "Trade Bitcoin for me below 35"
@@ -34,7 +34,7 @@ import xyz.prognoslabs.app.model.TagDto
  *    still deals the test phrases in the Settings language with
  *    no picker, so a speaker of another language has to say
  *    English phrases.
- * 3. The second video showed one more: Flint said "Tell me about
+ * 3. The second video showed one more: the user said "Tell me about
  *    Prognos Labs" and Groq heard "Tell me about food, Ms. Labs",
  *    which the app refused as out of scope. The brand's second
  *    word survives the mishearing, so "tell me about ... labs"
@@ -44,8 +44,7 @@ import xyz.prognoslabs.app.model.TagDto
  *
  * Fixes, all proven here through the pure parser, plus the
  * enrollment screen (proven by a source check: the picker is
- * Compose, not pure Kotlin). The real proof is still Flint's
- * phone.
+ * Compose, not pure Kotlin). The real proof is still device testing.
  */
 class V1129Test {
 
@@ -58,7 +57,7 @@ class V1129Test {
             tags = listOf(TagDto(slug = slug)), desc = "", winOutcome = null
         )
 
-    // The exact market from Flint's video: a 5-minute BTC up/down
+    // The exact market from the device test video: a 5-minute BTC up/down
     // market, Yes 0.51, No 0.50.
     private val btc5m = testMarket(
         "btc-5m-1835", "Bitcoin Up or Down - November 27, 6:35PM-6:40PM ET", "btc", 0.51, 0.50
@@ -87,7 +86,7 @@ class V1129Test {
 
     @Test
     fun tradeBitcoinBelow35IsALimitAnswerNotMarketInfo() {
-        // Flint's exact sentence. Neither side is at 0.35, so the
+        // the exact reported sentence. Neither side is at 0.35, so the
         // app must say the current prices against his limit, not
         // show the market and drop the number.
         val parsed = parseVoiceUtterance("trade Bitcoin for me below 35", markets, null, VoiceLanguage.ENGLISH)
@@ -103,7 +102,7 @@ class V1129Test {
 
     @Test
     fun misheardBrandNameStillAnswersAboutPrognosLabs() {
-        // Video 2, audio 6.5 s: Flint said "Tell me about Prognos
+        // Video 2, audio 6.5 s: the user said "Tell me about Prognos
         // Labs". Groq heard "Tell me about food, Ms. Labs" and the
         // app refused it as out of scope. The brand's second word
         // survives the mishearing, so "tell me about ... labs" is

@@ -89,7 +89,7 @@ assetlinks.json for chooser-free https return). Nothing is faked.
   empty at build time and prognoslabs.xyz has the partner lock (401),
   so no live signup, login, OTP email, wallet link, deposit or trade
   has been proven. The EncryptedSharedPreferences path is in the APK
-  but has not run on a real phone. Flint's phone test is the real
+  but has not run on a real phone. the device test is the real
   proof. The v1.0.0 backup is at
   `~/workspace/prognos-labs/android-app-v1-backup/src` (plus
   build.gradle.kts).
@@ -107,19 +107,18 @@ assetlinks.json for chooser-free https return). Nothing is faked.
 Built 17 Nov 2026, late morning WAT. Result: **BUILD SUCCESSFUL**.
 
 v1 is the release build: versionName 1.0.0, versionCode 9 (the 9th
-build iteration). Flint asked (17 Nov ~10:45 WAT) for the release to
+build iteration). The release was set (17 Nov ~10:45 WAT) to
 be v1 when it is ready. versionCode stays 9 on purpose: Android
 refuses to install an APK with a lower versionCode over the v8
-already on his phone, so lowering it to 1 would have forced an
+already on the test device, so lowering it to 1 would have forced an
 uninstall first. Users see 1.0.0.
 
-v1 fixes exactly what Flint listed after testing v8 on his phone
+v1 fixes exactly what was listed after device testing of v8
 (17 Nov ~10:42 WAT, 5 cropped screenshots): "the app needs alot of
 optimization." Seven points, nothing else redesigned. See "What
 changed in v1" below.
 
-v8 is a fidelity rebuild of the approved design, not a new design. Flint
-tested v7 on his real phone (17 Nov ~10:18 WAT, dark-login screenshot)
+v8 is a fidelity rebuild of the approved design, not a new design. Device testing of v7 on a real phone (17 Nov ~10:18 WAT, dark-login screenshot)
 and said: "look at the design preview and what you've sent me, they are
 very different and do not look anything alike." He is right, and he then
 clarified (~10:20 WAT) that even INSIDE the app is not the same as the
@@ -138,7 +137,7 @@ completely on a real phone, while the preview's motif is a SOLID image.
 v8 rebuilds every screen from the preview's measurements. See "What
 changed in v8" below.
 
-v5 is a design correction on top of v4. Flint rated v4 4/10: the hero sparkline was a live Bitcoin price on the portfolio dashboard that did not belong there, the logo on the log in and sign up page was a P drawn in code and not the real logo, and there was no real background design anywhere. v5 removes the sparkline and the LIVE pill from the balance cards, uses the real logo image on the splash and auth screens, and adds a proper background design built from lightweight static vectors.
+v5 is a design correction on top of v4. v4 was rated 4/10: the hero sparkline was a live Bitcoin price on the portfolio dashboard that did not belong there, the logo on the log in and sign up page was a P drawn in code and not the real logo, and there was no real background design anywhere. v5 removes the sparkline and the LIVE pill from the balance cards, uses the real logo image on the splash and auth screens, and adds a proper background design built from lightweight static vectors.
 
 ## Deliverable
 
@@ -153,7 +152,7 @@ v5 is a design correction on top of v4. Flint rated v4 4/10: the hero sparkline 
 
 ## What changed in v1 (v9 build iteration)
 
-Flint's 7 fixes from his v8 phone test, in his order. Nothing else
+The 7 fixes from the v8 device test, in order. Nothing else
 redesigned; the v8 preview match is untouched.
 
 1. **"Accounts on this device" note, gone.** The note under the
@@ -161,10 +160,10 @@ redesigned; the v8 preview match is untouched.
    screens, not replaced with other copy. The "No account yet?
    Create one" switch line stays.
 2. **"Prediction markets, built for your phone.", gone.** Deleted
-   from both the log in and sign up screens. Flint called it an
+   from both the log in and sign up screens. it was called an
    awful keyword. The headline goes straight to the 3-column
    prices card with 22dp below it.
-3. **Field labels fixed.** On Flint's phone the placeholder sat
+3. **Field labels fixed.** On the test device the placeholder sat
    right up against the label ("you@example.com" against "Email",
    "At least 8 characters" against "Password"). The label now has
    an explicit 14sp line height, a fixed 5dp gap sits between label
@@ -176,8 +175,7 @@ redesigned; the v8 preview match is untouched.
 4. **Bottom nav: dot replaced with a line.** The 5dp lime dot under
    the active tab is gone. A short lime line (24dp wide, 3dp tall,
    radius 2dp) now sits centred under the active tab's label, on
-   the active tab only. Flint suggested "a small circle on them or
-   like a line under it, idk"; the line is the clean standard
+   the active tab only. The suggestion was "a small circle on them or like a line under it"; the line is the clean standard
    treatment.
 5. **Amount field: "$" next to the value.** v8 gave the value a
    fixed 90dp-wide field, so the "$" sat about 45dp away from
@@ -305,8 +303,7 @@ Withdraw detail screens or routes, zero system-font fallbacks. The only
 non-ASCII character in shipped code is the "·" middot in the detail
 meta row, which matches the preview's own "Bitcoin · BTC".
 
-**Honest limits:** not tested on a real phone or emulator here; Flint's
-phone test is the real proof. Win line unseen live when no market window
+**Honest limits:** not tested on a real phone or emulator here; Device testing is the real proof. Win line unseen live when no market window
 has started; some markets show "-" honestly for empty prices.
 Debug-signed only. The background renders are HTML mocks of the exact
 app values (same PNG, size, position, alpha), not Compose screenshots:
@@ -338,12 +335,11 @@ no emulator is available here, so a Compose render was not possible.
 
 ## What changed in v7
 
-A fidelity rebuild of the approved preview. Two failures from Flint's
-phone test, fixed, plus design-skill polish. Nothing is invented beyond
+A fidelity rebuild of the approved preview. Two failures from the device test, fixed, plus design-skill polish. Nothing is invented beyond
 the preview.
 
 **1. Bundled fonts (the big fix).** v6 bundled no font and inherited
-the phone's system font; on Flint's phone that is a handwriting font,
+the phone's system font; on the test device that is a handwriting font,
 so the whole app rendered in it. v7 bundles real open-source fonts in
 `res/font/`: Archivo (Regular 400, Medium 500, SemiBold 600, Bold 700,
 ExtraBold 800) for text and IBM Plex Mono (Regular, Medium, SemiBold,
@@ -483,7 +479,7 @@ Portfolio, made interesting:
 
 Markets, no more endless scroll:
 - The list now shows 8 markets at a time (`PAGE_SIZE = 8` in `data/MarketList.kt`), then a full-width "Show more (N more)" button loads the next 8. When all are shown it says "Showing all N markets." The page resets to 8 whenever the search, filter, asset or sort changes.
-- Filter chips are replaced by button tabs: All, Gainers, Losers, Watchlist, Ending soon. "Ending soon" sorts by ending soon. The asset dropdown menu (All assets + 8 assets with counts) and the sort menu are unchanged, and are the dropdown Flint asked for to find the rest by searching or picking an asset.
+- Filter chips are replaced by button tabs: All, Gainers, Losers, Watchlist, Ending soon. "Ending soon" sorts by ending soon. The asset dropdown menu (All assets + 8 assets with counts) and the sort menu are unchanged, and are the dropdown for finding the rest by searching or picking an asset.
 - Market rows now show the asset's 24h change as a pill on the right. The list logic stays in `data/MarketList.kt` as pure functions (`pageMarkets`, `remainingCount`, `heroMarketId`), covered by unit tests.
 
 Market detail, restyled to match: forecast and chart cards now use 16dp radius and 2dp elevation. Buy sheet, order book, forecast and gating are unchanged.
@@ -492,7 +488,7 @@ Theme: `AppColors` gained an `isDark` flag so the hero sparkline uses lime on th
 
 ## What changed in v5
 
-Removals first, because Flint asked for them directly:
+Removals first, because they were asked for directly:
 
 - The hero sparkline and the LIVE pill are gone from the Dashboard and Portfolio balance cards. `HeroBalanceCard` is deleted; both screens now use the clean `BalanceCard` (title, big balance, note, Deposit/Withdraw, nothing else). The `Sparkline` composable is deleted from `ui/Chart.kt`. The `loadHeroChart` state and the `heroMarketId` helper are deleted from `AppViewModel.kt` and `data/MarketList.kt`, and the two hero-market unit tests were removed with the feature (not faked). No BTC live price appears on the portfolio dashboard anywhere. The market detail chart stays: that is a chart that makes sense on its own screen.
 - The code-drawn logo is gone. `RibbonLogo` is deleted from `ui/Design.kt`. The splash and auth screens now show the real logo image: `prognos_logo.png` (light, black ribbon P on white) and `prognos_logo_dark.png` (dark, white ribbon P on black), the v3 logo files copied into `app/src/main/res/drawable/`, picked by theme in `LogoImage` (`ui/Background.kt`). The launcher icon already used the real logo and is unchanged.
@@ -531,7 +527,7 @@ Kept from v4: designed login/signup form (now with the background design and the
 ## What was verified live vs not
 
 - Verified: the APK builds, signs (debug key), installs structurally (aapt badging clean: package `xyz.prognoslabs.app`, versionCode 9, versionName 1.0.0, min SDK 26, target SDK 34, INTERNET + ACCESS_NETWORK_STATE), parses real live API responses (fixtures are real responses captured from the live site), and the forecast thresholds match the website rule. Auth validation, market-list filtering/sorting/pagination, and the honest empty states are covered by unit tests. The background design is static image + vector work: one Canvas plus one Image per screen, drawn once per composition, no animation, no per-frame work, no bitmap backgrounds, so it costs a handful of draw calls at composition time and nothing after that. The auth and wallet backgrounds were verified by rendering the exact app values (same PNG, size, position, alpha) in HTML and screenshotting them: the motif reads clearly in both themes on both screens.
-- NOT verified: launching the app on a real phone or emulator. No emulator was run in this VM (RAM too tight: 7.7 GB total, ~500 MB free during the build). **Flint's phone test is the real proof.** Install the APK, sign up once, and confirm the Dashboard loads with live markets. Download it in Chrome, not DuckDuckGo: DuckDuckGo saves it as a `.bin` file and its file provider will not let a file manager copy it out, so the installer never appears (seen on v1, 16 Nov ~21:12 WAT).
+- NOT verified: launching the app on a real phone or emulator. No emulator was run in this VM (RAM too tight: 7.7 GB total, ~500 MB free during the build). **Device testing is the real proof.** Install the APK, sign up once, and confirm the Dashboard loads with live markets. Download it in Chrome, not DuckDuckGo: DuckDuckGo saves it as a `.bin` file and its file provider will not let a file manager copy it out, so the installer never appears (seen on v1, 16 Nov ~21:12 WAT).
 - NOT verified live: the win line on a real market (same caveat as the website: no listed market window had started at build time; the chart shows the last hour with "Win line not set yet" and a neutral fill until one starts).
 - The learning endpoint reported 0 scored forecasts at fixture time, so no challenger has been promoted; the forecast uses the starting formula.
 

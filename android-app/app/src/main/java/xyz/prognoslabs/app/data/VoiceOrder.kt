@@ -17,7 +17,7 @@ import xyz.prognoslabs.app.model.parseNum
  * second trading path: a parsed order is confirmed by the user and
  * then goes through AppViewModel.placeOrder exactly like a tap.
  *
- * Scope rule (Flint, 22 Nov): the voice only knows Prognos Labs
+ * Scope rule (22 Nov): the voice only knows Prognos Labs
  * trading. A question that is not about Prognos Labs trading is not
  * answered; it comes back as OutOfScope with a short plain decline.
  */
@@ -106,7 +106,7 @@ sealed class VoiceParseResult {
  * and the markets it was choosing between. The next thing the user
  * says answers it ("Bitcoin above 58k", "the 6:35 one"), so the
  * follow-up is parsed against these markets instead of starting
- * fresh. Flint's v1.1.30 video showed the loop this fixes: the app
+ * fresh. the v1.1.30 device test video showed the loop this fixes: the app
  * asked "say the price", he said "Bitcoin above 58k", and the app
  * had already forgotten the question, so it answered "I did not
  * catch that" and asked for the price again. Single use: the
@@ -656,8 +656,8 @@ fun assetMention(text: String): Pair<String, Int>? {
         val code = ASSET_WORDS[tok.word.lowercase()] ?: continue
         return code to tok.start
     }
-    // v1.1.28: a misheard coin name must still count. Flint's
-    // "Ethereum" came back as "Ecterium" and the app refused the
+    // v1.1.28: a misheard coin name must still count. The reported
+    // \"Ethereum\" came back as "Ecterium" and the app refused the
     // question because no asset was named. A token that is close to
     // a coin name counts: edit distance 3 or less, at least 6
     // letters, same first and last letter, so the first and last
@@ -897,7 +897,7 @@ fun parseBestVoiceUtterance(
  * v1.1.28: the same scoring, but every candidate is parsed in its
  * own language. The cloud recognizer can report two transcripts
  * for one turn: the auto-detected one, and a retry forced to the
- * language set in Settings, when the two disagree. Flint's
+ * language set in Settings, when the two disagree. The reported
  * accented English was detected as Portuguese, so the auto
  * transcript was Portuguese garbage and the forced English one
  * was the real sentence; parsing each in its own language lets

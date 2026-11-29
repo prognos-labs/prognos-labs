@@ -77,7 +77,7 @@ import xyz.prognoslabs.app.data.vocabFor
  * state: the speech model ships inside the APK, so listening starts
  * at once. An order placed by voice executes visibly inside the
  * call view: the order card, a spinner while it places, then the
- * filled state. The voice history page is gone (Flint, 22 Nov):
+ * filled state. The voice history page is gone (22 Nov):
  * there is no history screen and no button leading to one. The
  * history itself still lives only on the phone, in the local store.
  */

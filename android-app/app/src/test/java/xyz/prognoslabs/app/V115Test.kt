@@ -69,7 +69,7 @@ class V115Test {
     fun wrongCode400IsServerErrorNotNotReady() = runBlocking {
         OtpStubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val wrong = repo.verifyOtp("flint@example.com", "000000", "login")
+            val wrong = repo.verifyOtp("sam@example.com", "000000", "login")
             assertTrue("A wrong code must not map to NotReady: $wrong", wrong is AuthCall.ServerError)
             assertEquals(
                 "That code is not correct. Please try again.",
@@ -82,7 +82,7 @@ class V115Test {
     fun lockout429ShowsTheServerMessage() = runBlocking {
         OtpStubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val locked = repo.verifyOtp("flint@example.com", "999999", "login")
+            val locked = repo.verifyOtp("sam@example.com", "999999", "login")
             assertTrue("A lockout must not map to NotReady: $locked", locked is AuthCall.ServerError)
             assertEquals(
                 "Too many wrong codes. Please try again in an hour.",
@@ -95,7 +95,7 @@ class V115Test {
     fun expiredCode400ShowsTheServerMessage() = runBlocking {
         OtpStubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val expired = repo.verifyOtp("flint@example.com", "111111", "login")
+            val expired = repo.verifyOtp("sam@example.com", "111111", "login")
             assertTrue(expired is AuthCall.ServerError)
             assertEquals(
                 "This code has expired. Please ask for a new code.",
@@ -108,7 +108,7 @@ class V115Test {
     fun rightCodeStillVerifies() = runBlocking {
         OtpStubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val ok = repo.verifyOtp("flint@example.com", "123456", "login")
+            val ok = repo.verifyOtp("sam@example.com", "123456", "login")
             assertTrue("A right code must verify: $ok", ok is AuthCall.Ok)
             assertEquals("tok-abc", (ok as AuthCall.Ok).response.token)
         }
@@ -118,7 +118,7 @@ class V115Test {
     fun unreadableErrorBodyStillMapsToNotReady() = runBlocking {
         OtpStubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val garbled = repo.verifyOtp("flint@example.com", "222222", "login")
+            val garbled = repo.verifyOtp("sam@example.com", "222222", "login")
             assertTrue("A 400 with no readable message stays NotReady: $garbled", garbled is AuthCall.NotReady)
         }
     }
@@ -132,7 +132,7 @@ class V115Test {
             p
         }
         val deadAuth = AuthRepository(createAuthApi("http://127.0.0.1:$deadPort/auth.php"))
-        assertTrue(deadAuth.verifyOtp("flint@example.com", "000000", "login") is AuthCall.NotReady)
+        assertTrue(deadAuth.verifyOtp("sam@example.com", "000000", "login") is AuthCall.NotReady)
     }
 
     // ---- 3. Shipping shape ----
@@ -202,7 +202,7 @@ private class OtpStubServer : AutoCloseable {
         val action = Regex("[?&]action=([^&]*)").find(path)?.groupValues?.get(1) ?: ""
         val (code, json) = when {
             path.startsWith("/auth.php") && action == "verify_otp" && body.contains("\"code\":\"123456\"") ->
-                200 to """{"ok":true,"token":"tok-abc","user":{"id":"42","name":"Flint","email":"flint@example.com"}}"""
+                200 to """{"ok":true,"token":"tok-abc","user":{"id":"42","name":"Sam","email":"sam@example.com"}}"""
             path.startsWith("/auth.php") && action == "verify_otp" && body.contains("\"code\":\"000000\"") ->
                 400 to """{"error":"That code is not correct. Please try again."}"""
             path.startsWith("/auth.php") && action == "verify_otp" && body.contains("\"code\":\"999999\"") ->

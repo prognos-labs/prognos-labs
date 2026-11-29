@@ -1,7 +1,7 @@
 package xyz.prognoslabs.app.data
 
 /**
- * Opt-in anonymous failed-phrase reporting (Flint, 22 Nov 2026).
+ * Opt-in anonymous failed-phrase reporting (22 Nov 2026).
  * Round 1 of the voice training program needs real phrases the
  * voice failed on, from real phones, to train the next round. The
  * user opts in with one toggle in voice settings, off by default,
@@ -18,7 +18,7 @@ package xyz.prognoslabs.app.data
  *
  * Pure Kotlin except for the sender, so the report shape and the
  * privacy rules run as JVM unit tests. The manual tester-reporting
- * route is not built: Flint picked this one only.
+ * route is not built: only this one was chosen.
  */
 
 data class VoiceFeedbackReport(

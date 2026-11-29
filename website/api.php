@@ -11,7 +11,7 @@
  * cache/learning-samples.json and cache/learning.jsonl, all
  * denied to the web by cache/.htaccess.
  *
- * TODO: the .htaccess deny rule has only been checked by
+ * Note: the .htaccess deny rule has only been checked by
  * inspection, not under a real Apache. confirm learning.jsonl
  * returns 403 once this is live.
  */
@@ -991,7 +991,7 @@ function action_chart() {
 /* price and 24h move for the eight assets. the stats reply carries the price 24 hours ago (open) and the last price, so the move is (last - open) / open. one small request per asset, cached 30 seconds. an asset whose price cannot be read is left out; when none can be read, the reply says so. */
 function coingecko_ticker($assets) {
     /* fast path: one CoinGecko call for all eight, well under a second against about 2.3s for eight parallel Coinbase calls. CoinGecko's 24h change is a percent, so it is divided by 100 to match the fraction the frontend expects. null when anything is missing, so the caller falls back to Coinbase. */
-    /* TODO: CoinGecko's 24h window differs from Coinbase's by up to ~0.8pp on volatile days. live with it for now, or take the change from Coinbase and lose the speed. */
+    /* Note: CoinGecko's 24h window differs from Coinbase's by up to ~0.8pp on volatile days. Accepted for now; taking the change from Coinbase would lose the speed. */
     global $UA;
     $ids = array(
         'BTC' => 'bitcoin', 'ETH' => 'ethereum', 'XRP' => 'ripple',

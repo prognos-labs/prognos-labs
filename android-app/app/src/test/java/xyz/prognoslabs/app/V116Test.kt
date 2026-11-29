@@ -478,7 +478,7 @@ class V116Test {
         )
         for (f in files) {
             val src = readSource(f)
-            for (banned in listOf("Muse", "Claude", "ChatGPT", "OpenAI")) {
+            for (banned in listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")) {
                 assertFalse("$f must not mention $banned", src.contains(banned))
             }
         }

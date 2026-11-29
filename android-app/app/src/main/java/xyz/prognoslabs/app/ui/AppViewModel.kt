@@ -424,7 +424,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     if (persist) voiceStore.saveVoiceLanguage(language.code)
 }
 
-    /** Opt-in anonymous failed-phrase reporting (Flint, 22 Nov):
+    /** Opt-in anonymous failed-phrase reporting (22 Nov):
      * off by default, one toggle in voice settings. */
     val voiceFeedbackOptIn: StateFlow<Boolean> = voiceFeedbackStore.enabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)

@@ -10,7 +10,7 @@ import xyz.prognoslabs.app.ui.PrognosMonoFamily
 import xyz.prognoslabs.app.ui.PrognosTypography
 
 /**
- * v7/v8 regression tests for the two failures Flint found on his phone:
+ * v7/v8 regression tests for the two failures found on the test device:
  * (1) the app rendered in the phone's handwriting font because no font
  * was bundled; (2) the background design was invisible because its
  * alphas were too faint and the motif was a stroke outline on top of

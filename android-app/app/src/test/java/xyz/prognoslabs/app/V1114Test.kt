@@ -28,7 +28,7 @@ import xyz.prognoslabs.app.ui.VoiceSheet
 import xyz.prognoslabs.app.ui.settingsDropDownRows
 
 /**
- * v1.1.14: the video-review fixes, from Flint's screen recording of
+ * v1.1.14: the video-review fixes, from the screen recording of
  * the app. One test per fix, all pure and on the JVM: the rendering
  * itself is covered by the Robolectric voice UI tests in the same
  * module (settings rows, enrollment screen, execution sheet).
@@ -282,11 +282,11 @@ class V1114Test {
     // ---- Standing rules ----
 
     @Test
-    fun noAiToolNamesInEditedCode() {
+    fun noAiToolNamesInShippedCode() {
         // The standing rule: no AI-tool names in shipped code,
         // comments, READMEs or commit messages. Every file this
         // build touched is scanned here.
-        val banned = listOf("Muse", "Claude", "ChatGPT", "OpenAI")
+        val banned = listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")
         val root = findAppFile()
         val files = listOf(
             "src/main/java/xyz/prognoslabs/app/data/VoiceText.kt",

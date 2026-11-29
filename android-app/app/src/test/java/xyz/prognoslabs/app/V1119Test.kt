@@ -13,7 +13,7 @@ import xyz.prognoslabs.app.voice.parseDetectedLanguageCode
 
 /**
  * v1.1.19: voice learns the whole platform (Prompt 1, minus the
- * early-sell topic held out on Flint's order), answers in the language
+ * early-sell topic held out by product decision), answers in the language
  * spoken (Prompt 2), and trades only behind the biometric gate
  * (Prompt 3, manual checklist in BiometricGate.kt).
  */
@@ -87,7 +87,7 @@ class V1119Test {
 
     @Test
     fun topic6EarlySellHeldOut() {
-        // Flint, 25 Nov: build without Q3. No early-sell answer in v1.1.19.
+        // 25 Nov: build without Q3. No early-sell answer in v1.1.19.
         assertNull(platformAnswer("how do i sell before the market ends"))
     }
 

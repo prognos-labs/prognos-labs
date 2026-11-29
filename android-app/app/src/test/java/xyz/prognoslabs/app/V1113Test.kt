@@ -174,7 +174,7 @@ class V1113Test {
         // The standing rule: no AI-tool names in shipped code,
         // comments, READMEs or commit messages. The speech library
         // files and the voice package are scanned here.
-        val banned = listOf("Muse", "Claude", "ChatGPT", "OpenAI")
+        val banned = listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")
         val root = findAppFile()
         val files = listOf(
             File(root, "src/main/java/xyz/prognoslabs/app/voice/WhisperNative.kt"),

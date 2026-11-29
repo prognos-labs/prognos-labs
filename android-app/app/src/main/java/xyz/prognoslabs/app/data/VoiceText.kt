@@ -4,7 +4,7 @@ package xyz.prognoslabs.app.data
  * What the recognizer heard, cleaned of silence. Pure, no Android
  * classes, so unit tests can run on the JVM.
  *
- * v1.1.14: twice in Flint's video the voice screen showed the words
+ * v1.1.14: twice in the device test video the voice screen showed the words
  * "blank audio" as if that was what he said. That is the recognizer
  * hearing silence: the on-device library writes a [BLANK_AUDIO]
  * marker for a silent stretch, and the built-in recognizer can

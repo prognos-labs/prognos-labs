@@ -22,7 +22,7 @@ import xyz.prognoslabs.app.ui.VoiceEngine
 import xyz.prognoslabs.app.voice.WhisperRecognizer
 
 /**
- * v1.1.9: the voice hears Flint right. The recognizer's top result
+ * v1.1.9: the voice hears the user right. The recognizer's top result
  * is often wrong ("by" for "buy", "bit coin" for "bitcoin", the
  * price phrase dropped), so every candidate is scored against the
  * markets and the best parse wins; the language follows the phone

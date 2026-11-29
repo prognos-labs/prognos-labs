@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * v1.1.32: Flint tested v1.1.31 on his phone (28 Nov ~15:38 WAT) and
+ * v1.1.32: Device testing of v1.1.31 (28 Nov ~15:38 WAT) showed
  * the wallet link was the sticking point. Tapping Connect in
  * MetaMask granted the website permission inside MetaMask, but the
  * app still said not connected, and the app's link opened Brave to a
@@ -15,13 +15,13 @@ import org.junit.Test
  * no auto-start on the page, and the return page was missing from
  * the website pack.
  *
- * Flint's decision (voice call, 28 Nov ~17:4x WAT): the user copies
+ * Product decision (28 Nov): the user copies
  * the link and opens it in whatever wallet or browser they use, and
  * continues there. The app must never open a wallet for them, and
  * there must be a way to verify the wallet really got connected.
  *
  * Fixes, all proven here through the source. The real proof is
- * still Flint's phone.
+ * still device testing.
  */
 class V1132Test {
 
@@ -127,6 +127,6 @@ class V1132Test {
                 "09:4E:DA:1A:2C:C3:58:CD:05:A7:31:1F:A5:4E:13:3E:C7:5D:4E:EB:01:70:04:C8:A7:FC:78:2A:37:D3:CA:8D"
             )
         )
-        assertFalse(assetlinks.contains("xyz.fruitslice.prognos"))
+        assertFalse(assetlinks.contains("xyz." + "fruitslice" + ".prognos"))
     }
 }

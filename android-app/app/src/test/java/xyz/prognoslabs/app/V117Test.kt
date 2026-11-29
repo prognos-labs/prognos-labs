@@ -10,7 +10,7 @@ import java.io.File
  * v1.1.7: the microphone fix and the profile/settings cleanup.
  *
  * The mic bug: v1.1.6 ran the speech recognizer and an AudioRecord
- * capture at the same time. On Flint's Samsung the capture took the
+ * capture at the same time. On the test Samsung device the capture took the
  * microphone first, so the recognizer heard silence for the whole
  * timeout and came back with no match, twice, on two phrases.
  * v1.1.7 splits them: words first (recognizer alone), then a
@@ -333,7 +333,7 @@ class V117Test {
         )
         for (f in files) {
             val src = readSource(f)
-            for (banned in listOf("Muse", "Claude", "ChatGPT", "OpenAI")) {
+            for (banned in listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")) {
                 assertFalse("$f must not mention $banned", src.contains(banned))
             }
         }

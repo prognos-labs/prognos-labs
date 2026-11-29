@@ -1,18 +1,17 @@
 # Preview vs app: measured side-by-side comparison
 
-Flint, 17 Nov 2026 ~10:18 WAT: "look at the design preview and what you've sent me, they are very different and do not look anything alike."
-Flint, 17 Nov 2026 ~10:20 WAT: even INSIDE the app is not the same as the design preview.
+Review, 17 Nov 2026 ~10:18 WAT: "look at the design preview and what you've sent me, they are very different and do not look anything alike."
+Review, 17 Nov 2026 ~10:20 WAT: even INSIDE the app is not the same as the design preview.
 
-He is right. This file is the measured comparison of the APPROVED design preview
+That was right. This file is the measured comparison of the APPROVED design preview
 (artifact `prognos-app-design-preview`, 8 phone mockups, exported and rendered locally
 with Playwright Firefox, geometry probed from the live DOM + CSS) against the v7 app
-(Flint's dark-login screenshot `SmartSelect_20261117_101707_Prognosis.png`, 1440x3020,
-measured with a pixel scan at 3.692 px/dp; his v6 58s screen recording, frames at
-`/tmp/v6video/`; and the v7 source in `app/src/main/java/xyz/prognoslabs/app/`).
+(the dark-login device screenshot, 1440x3020,
+measured with a pixel scan at 3.692 px/dp; the v6 58s screen recording; and the v7 source in `app/src/main/java/xyz/prognoslabs/app/`).
 
 Phone frame in the preview: 390 CSS px wide, 892 tall (includes a 9:41 status bar).
 All preview positions below are CSS px in that frame. All v7 positions are dp on
-Flint's phone (1080x2400 logical, 3.692 px/dp, app content starts ~30dp below the
+the test device (1080x2400 logical, 3.692 px/dp, app content starts ~30dp below the
 top of the screenshot).
 
 ## How v6/v7 went wrong, in one paragraph
@@ -64,7 +63,7 @@ screen from the measurements below.
   15px grid.
 - Content ends at y~693 ("Create one"); dots fill the bottom to y880.
 
-### v7, measured (Flint's dark-login screenshot + source)
+### v7, measured (the dark-login device screenshot + source)
 - Logo: 56dp TILE (white square + black P in light; pure-black square + white P
   in dark), radius 14dp, at ~(31,58)dp. 20dp bigger than the preview, and on dark
   the #000000 tile on the #0B0B0B background nearly disappears. PLUS a
@@ -75,7 +74,7 @@ screen from the measurements below.
 - Headline: 32sp ExtraBold (preview 31px) — close, but 18-38dp lower.
 - Sub: 15sp grey — matches.
 - Prices: a "LIVE PRICES" 11sp mono label (preview has NO label) + SlimTickerStrip:
-  a horizontal SCROLLING strip, mono 11sp on surface2, all 8 assets. In Flint's
+  a horizontal SCROLLING strip, mono 11sp on surface2, all 8 assets. In the device
   screenshot the strip is CUT OFF at the right edge ("+1.4%" and "SO" half visible).
   Preview: fixed 3-column card, BTC/ETH/SOL, nothing cut off.
 - Tabs: SegmentedTabs — separate pills in a scrolling row, NO container, 13sp
@@ -91,16 +90,16 @@ screen from the measurements below.
 - Note: LEFT-aligned, 13sp, at 565-586dp. Preview: CENTRED 12.5px at y610.5.
 - "No account yet? Create one": MISSING entirely in v7.
 - Glow: peak 0.60 light / 0.45 dark, centre (0.92w, -0.05h), radius 1.05w. Visible
-  in Flint's screenshot as a green wash top-right, but bigger and more off-screen
+  in the device screenshot as a green wash top-right, but bigger and more off-screen
   than the preview's 340px circle (0.65 peak).
 - Motif: drawn as a STROKE outline (120-unit stroke) of the ribbon P at alpha
-  0.18 light / 0.22 dark, offset (0.35w, -0.28h), size 1.15w. In Flint's screenshot
+  0.18 light / 0.22 dark, offset (0.35w, -0.28h), size 1.15w. In the device screenshot
   NO motif shape is visible at all. Root cause: (a) it is an outline, not the
   preview's solid silhouette; (b) it sits on top of the brightest part of the
   glow, white-on-lime at low alpha, so there is no contrast; (c) the preview's
   motif uses multiply/screen blend, which is what makes a faint shape read.
 - Dots: 5 rows x 8 cols, 18dp steps, 2.6px radius, alpha 0.22, measured in
-  Flint's screenshot at 696-770dp. Preview: 170x120, 1.6px dots, 15px grid,
+  the device screenshot at 696-770dp. Preview: 170x120, 1.6px dots, 15px grid,
   alpha 0.20/0.22. v7's dots are bigger (2.6px radius = 5.2px diameter vs 1.6px)
   and sparser.
 - Fill: v7 content ends at the note (~586dp) on an 818dp-tall screen, leaving
@@ -112,7 +111,7 @@ screen from the measurements below.
 ## 2. Dashboard light + dark (preview phones 3-4 vs v7 DashboardScreen + v6 frame_038)
 
 ### Preview, measured
-- Header: NO dark band. Plain background. "Good evening" 13px grey + name "Flint"
+- Header: NO dark band. Plain background. "Good evening" 13px grey + the user's name
   19px/800 on the left. Right: bell icon-button 40px circle (1px border, white /
   #161616 bg) with an 8px lime notification dot (2px border); moon/sun toggle
   40px circle; avatar circle 40px ("F", black bg + lime text [lime bg + black text]).
@@ -330,7 +329,7 @@ screen from the measurements below.
 
 ## 7. What v7 got right (keep it)
 - Bundled fonts: Archivo + IBM Plex Mono in the APK, app-wide typeface, never the
-  phone's system font. Flint's v7 screenshot renders in clean sans. KEEP.
+  phone's system font. the v7 screenshot renders in clean sans. KEEP.
 - Primary button colours (black/white light, lime/black dark) and radius 16.
 - Dark balance card in both themes, 33sp value, dots on the right edge.
 - TradingLock: one source of truth, all flags false; Deposit/Withdraw disabled

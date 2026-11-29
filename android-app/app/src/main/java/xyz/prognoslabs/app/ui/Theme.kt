@@ -22,7 +22,7 @@ val StarGold = Color(0xFFB08A00)
 /**
  * The app's own typefaces, bundled in res/font (Archivo + IBM Plex Mono,
  * OFL licensed, static instances per weight). v6 did not bundle a font,
- * so the app inherited whatever font the phone had set: on Flint's phone
+ * so the app inherited whatever font the phone had set: on the test device
  * that was a handwriting font, and the whole app rendered in it. Every
  * text element in the app uses one of these two families, so the app
  * looks identical on any phone. Nothing here falls back to the system

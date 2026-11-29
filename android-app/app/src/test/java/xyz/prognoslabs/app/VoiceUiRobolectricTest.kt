@@ -142,7 +142,7 @@ class VoiceUiRobolectricTest {
         }
     }
 
-    /** The dashboard header toggle, the same one Flint taps. The flip
+    /** The dashboard header toggle, the same one the user taps. The flip
      * lands through DataStore on an IO thread, so wait for the flow.
      * Dark mode persists in DataStore, so a previous test in this
      * class may already have left it on; then there is nothing to tap. */

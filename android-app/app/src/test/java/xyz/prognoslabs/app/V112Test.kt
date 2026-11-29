@@ -353,7 +353,7 @@ class V112Test {
 
     @Test
     fun launcherIconIsLimeWithBlackMark() {
-        // Flint (20 Nov voice call): the old white background with a
+        // (20 Nov): the old white background with a
         // black logo was boring. Chosen: lime #C8F542 background with
         // the black P from the real logo v3 (not redrawn, not AI).
         val bg = readSource("res/drawable/ic_launcher_background.xml")

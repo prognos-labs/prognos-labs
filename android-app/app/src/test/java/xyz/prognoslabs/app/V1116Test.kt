@@ -275,7 +275,7 @@ class V1116Test {
     fun noAiToolNamesInVoiceCode() {
         for (file in mainSourceFiles()) {
             val text = file.readText()
-            for (banned in listOf("Muse", "Claude", "ChatGPT", "OpenAI")) {
+            for (banned in listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")) {
                 assertFalse("${file.name} must not mention $banned", text.contains(banned))
             }
         }

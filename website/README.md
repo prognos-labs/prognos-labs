@@ -1,7 +1,7 @@
 # Prognos Labs app v1.1.4 — site files to upload
 
 These files go on prognoslabs.xyz (public_html). Nothing here is deployed
-automatically; Flint uploads them from his phone with Cx File Explorer, the same
+automatically; They are uploaded from a phone with Cx File Explorer, the same
 way as the trading and auth files.
 
 ## What changed in v1.1.4

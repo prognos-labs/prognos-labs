@@ -177,7 +177,7 @@ fun AuthScreen(vm: AppViewModel) {
                 color = c.ink,
                 letterSpacing = (-0.8).sp
             )
-            // v9: the supporting line is gone (Flint: awful keyword).
+            // v9: the supporting line is gone (awful keyword).
             // 22dp below the headline, straight to the prices card.
             Spacer(modifier = Modifier.height(22.dp))
             PricesCard(home.ticker)
@@ -449,7 +449,7 @@ fun AuthScreen(vm: AppViewModel) {
                         modifier = Modifier.fillMaxWidth().clickable { vm.showForgotPassword() }
                     )
                 }
-                // v9: the "Accounts on this device" note is gone (Flint).
+                // v9: the "Accounts on this device" note is gone.
                 // Preview: "No account yet? Create one" at y658, 14sp, centred,
                 // "Create one" bold with a lime underline. v7 was missing this
                 // line entirely, which left a void at the bottom of the screen.
@@ -662,7 +662,7 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.width(8.dp))
             val (avatarScale, avatarSource) = rememberPressScale()
             // v9: the avatar opens Settings. v8 drew it with no click
-            // handler, so tapping it did nothing on Flint's phone.
+            // handler, so tapping it did nothing on the test device.
             Box(
                 modifier = Modifier
                     .size(40.dp)

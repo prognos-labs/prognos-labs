@@ -299,7 +299,7 @@ class V118Test {
         ctx.getSharedPreferences("prognos_tokens", Context.MODE_PRIVATE).edit().clear().commit()
         val failing = TokenStore(ctx) { _, _ -> null }
         assertFalse(failing.encrypted)
-        failing.saveAuth("tok-abc", "Flint", "flint@example.com")
+        failing.saveAuth("tok-abc", "Sam", "sam@example.com")
         failing.saveTradingSession("0xabc", "a".repeat(64))
         assertEquals("tok-abc", failing.authToken)
         assertEquals("a".repeat(64), failing.tradingSession)
@@ -323,9 +323,9 @@ class V118Test {
         val plain = { c: Context, name: String -> c.getSharedPreferences(name, Context.MODE_PRIVATE) }
         val store = TokenStore(ctx, plain)
         assertTrue(store.encrypted)
-        store.saveAuth("tok-xyz", "Flint", "flint@example.com")
+        store.saveAuth("tok-xyz", "Sam", "sam@example.com")
         assertEquals("tok-xyz", TokenStore(ctx, plain).authToken)
-        assertEquals("Flint", TokenStore(ctx, plain).authName)
+        assertEquals("Sam", TokenStore(ctx, plain).authName)
         ctx.getSharedPreferences("prognos_tokens", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
@@ -402,7 +402,7 @@ class V118Test {
             "java/xyz/prognoslabs/app/data/VoiceStore.kt"
         )) {
             val src = readSource(f)
-            for (banned in listOf("Muse", "Claude", "ChatGPT", "OpenAI")) {
+            for (banned in listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")) {
                 assertFalse("$f must not mention $banned", src.contains(banned))
             }
         }

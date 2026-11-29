@@ -9,7 +9,7 @@ import xyz.prognoslabs.app.data.SUPPORTED_VOICE_LANGUAGES
 import xyz.prognoslabs.app.data.VoiceLanguage
 
 /**
- * v1.1.30: Flint tested v1.1.29 on his phone (two screenshots,
+ * v1.1.30: Device testing of v1.1.29 (two screenshots,
  * 27 Nov ~09:15 WAT) and two things were wrong with the language
  * screens.
  *
@@ -25,7 +25,7 @@ import xyz.prognoslabs.app.data.VoiceLanguage
  *
  * The picker itself is Compose, so it is proven here by source
  * checks plus the pure language data. The real proof is still
- * Flint's phone.
+ * the test device.
  */
 class V1130Test {
 

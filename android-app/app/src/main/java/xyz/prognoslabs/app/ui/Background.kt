@@ -30,7 +30,7 @@ import xyz.prognoslabs.app.R
  * 2. A SOLID ribbon-P image, 380dp, top:-120 right:-165, opacity 0.07 light
  *    / 0.12 dark in the preview. v7 drew the motif as a thin STROKE outline
  *    on top of the brightest part of the glow, so it washed out completely
- *    on Flint's phone. v8 uses the solid motif PNG (res/drawable/motif_light
+ *    on the test device. v8 uses the solid motif PNG (res/drawable/motif_light
  *    and motif_dark, rendered from the real logo v3 geometry) at 0.15 light /
  *    0.18 dark, which the HTML mock render proved reads clearly in both
  *    themes. The alphas are named constants so a unit test can fail the

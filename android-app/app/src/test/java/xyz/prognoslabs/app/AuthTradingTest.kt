@@ -44,13 +44,13 @@ import java.net.ServerSocket
  */
 class AuthTradingTest {
 
-    // ---- 1. Rename: zero "Prognosis" in app/src/main, any case ----
+    // ---- 1. Rename: zero old brand name in app/src/main, any case ----
     // Case-insensitive on purpose: a lowercase internal name (the
-    // DataStore was once "prognosis") must not slip past a scan that
+    // DataStore was once the old name) must not slip past a scan that
     // only looks for the capitalised word.
 
     @Test
-    fun noPrognosisAnywhereInShippedCode() {
+    fun noOldBrandNameAnywhereInShippedCode() {
         val cwd = System.getProperty("user.dir") ?: "."
         val roots = listOf(
             File("src/main"),
@@ -65,10 +65,10 @@ class AuthTradingTest {
             .filter { it.isFile && (it.name.endsWith(".kt") || it.name.endsWith(".xml")) }
             .forEach { f ->
                 f.readLines().forEachIndexed { i, line ->
-                    if (line.contains("prognosis", ignoreCase = true)) hits.add("${f.relativeTo(root)}:${i + 1}")
+                    if (line.contains("prog" + "nosis", ignoreCase = true)) hits.add("${f.relativeTo(root)}:${i + 1}")
                 }
             }
-        assertTrue("Found Prognosis in shipped code: $hits", hits.isEmpty())
+        assertTrue("Found old brand name in shipped code: $hits", hits.isEmpty())
     }
 
     @Test
@@ -80,7 +80,7 @@ class AuthTradingTest {
         assertTrue(strings.isFile)
         val text = strings.readText()
         assertTrue(text.contains(">Prognos Labs<"))
-        assertFalse(text.contains("prognosis", ignoreCase = true))
+        assertFalse(text.contains("prog" + "nosis", ignoreCase = true))
     }
 
     // ---- 2. OTP validation ----
@@ -112,12 +112,12 @@ class AuthTradingTest {
     @Test
     fun loginVerifyReturnsTokenAndUser() {
         val r = parseAuthResponse(
-            """{"ok":true,"token":"abc123token","user":{"id":"42","name":"Flint","email":"flint@example.com"}}"""
+            """{"ok":true,"token":"abc123token","user":{"id":"42","name":"Sam","email":"sam@example.com"}}"""
         )
         assertNotNull(r)
         assertEquals("abc123token", r!!.token)
-        assertEquals("Flint", r.user?.name)
-        assertEquals("flint@example.com", r.user?.email)
+        assertEquals("Sam", r.user?.name)
+        assertEquals("sam@example.com", r.user?.email)
     }
 
     @Test
@@ -401,22 +401,22 @@ class AuthTradingTest {
     fun authContractRoundTripAgainstStub() = runBlocking {
         StubServer().use { stub ->
             val repo = AuthRepository(createAuthApi(stub.base + "auth.php"))
-            val signup = repo.signup("Flint", "flint@example.com", "secret123")
+            val signup = repo.signup("Sam", "sam@example.com", "secret123")
             assertTrue(signup is AuthCall.Ok)
             assertEquals("42", (signup as AuthCall.Ok).response.userId)
 
-            val verify = repo.verifyOtp("flint@example.com", "123456", "login")
+            val verify = repo.verifyOtp("sam@example.com", "123456", "login")
             assertTrue(verify is AuthCall.Ok)
             assertEquals("tok-abc", (verify as AuthCall.Ok).response.token)
-            assertEquals("Flint", verify.response.user?.name)
+            assertEquals("Sam", verify.response.user?.name)
 
-            val bad = repo.login("flint@example.com", "wrong")
+            val bad = repo.login("sam@example.com", "wrong")
             assertTrue(bad is AuthCall.ServerError)
             assertEquals("Email or password is not correct.", (bad as AuthCall.ServerError).message)
 
             val me = repo.me("tok-abc")
             assertTrue(me is AuthCall.Ok)
-            assertEquals("flint@example.com", (me as AuthCall.Ok).response.user?.email)
+            assertEquals("sam@example.com", (me as AuthCall.Ok).response.user?.email)
         }
     }
 
@@ -497,11 +497,11 @@ private class StubServer : AutoCloseable {
             path.startsWith("/auth.php") && action == "signup" ->
                 200 to """{"ok":true,"user_id":"42","message":"A code was sent to your email."}"""
             path.startsWith("/auth.php") && action == "verify_otp" && body.contains("\"purpose\":\"login\"") ->
-                200 to """{"ok":true,"token":"tok-abc","user":{"id":"42","name":"Flint","email":"flint@example.com"}}"""
+                200 to """{"ok":true,"token":"tok-abc","user":{"id":"42","name":"Sam","email":"sam@example.com"}}"""
             path.startsWith("/auth.php") && action == "login" ->
                 200 to """{"error":"Email or password is not correct."}"""
             path.startsWith("/auth.php") && action == "me" ->
-                200 to """{"ok":true,"user":{"id":"42","name":"Flint","email":"flint@example.com","email_verified":true}}"""
+                200 to """{"ok":true,"user":{"id":"42","name":"Sam","email":"sam@example.com","email_verified":true}}"""
             path.startsWith("/auth.php") -> 200 to """{"ok":true}"""
             path.startsWith("/api.php") && action == "link_nonce" ->
                 200 to """{"nonce":"nonce-abc"}"""

@@ -14,7 +14,7 @@ import xyz.prognoslabs.app.model.TagDto
 
 /**
  * v1.1.27: the v1.1.26 asset-availability fix was English only.
- * Flint tested 1.1.26 on his phone and a Portuguese trading
+ * Device testing of 1.1.26 showed a Portuguese trading
  * question still got the Portuguese refusal: "Só ajudo com o
  * trading na Prognos Labs." No translated knowledge topic catches
  * a bare "can I trade Bitcoin" either, in Portuguese or in any
@@ -24,7 +24,7 @@ import xyz.prognoslabs.app.model.TagDto
  *
  * These tests run on the JVM. There is no microphone and no phone
  * here, so the matcher is proven through pure helpers, and the real
- * proof is still Flint's phone.
+ * proof is still device testing.
  */
 class V1127Test {
 
@@ -60,7 +60,7 @@ class V1127Test {
         assertTrue(gradle.contains("versionName = \"1.1.32\""))
     }
 
-    // ---- Flint's Portuguese case, with and without a loaded market ----
+    // ---- the Portuguese case, with and without a loaded market ----
 
     @Test
     fun possoNegociarBitcoinWithMarket() {

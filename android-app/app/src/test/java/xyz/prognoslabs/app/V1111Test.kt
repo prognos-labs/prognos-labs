@@ -33,7 +33,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.11: Flint tested v1.1.9 on his phone and the voice failed
+ * v1.1.11: Device testing of v1.1.9 showed the voice failed
  * five ways: it cut off mid-sentence and answered out of scope,
  * "hello" got a "how are you" reply, enrollment was the same three
  * phrases for everyone, a recording of those phrases could pass

@@ -12,7 +12,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.26: Flint tested v1.1.25 on his phone and the mic heard both
+ * v1.1.26: Device testing of v1.1.25 showed the mic heard both
  * questions exactly right, but the app refused both with "I only
  * answer questions about Prognos Labs trading": "Is Bitcoin in
  * Prognos Labs?" and "Can I trade Bitcoin on Prognos Labs?".
@@ -25,7 +25,7 @@ import xyz.prognoslabs.app.model.TagDto
  *
  * These tests run on the JVM. There is no microphone and no phone
  * here, so the matcher is proven through pure helpers, and the real
- * proof is still Flint's phone.
+ * proof is still device testing.
  */
 class V1126Test {
 
@@ -61,7 +61,7 @@ class V1126Test {
         assertTrue(gradle.contains("versionName = \"1.1.32\""))
     }
 
-    // ---- Flint's two phone cases ----
+    // ---- the two device cases ----
 
     @Test
     fun isBitcoinInPrognosLabsWithMarket() {

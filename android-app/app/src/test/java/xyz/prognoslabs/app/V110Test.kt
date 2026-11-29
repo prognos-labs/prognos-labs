@@ -21,8 +21,7 @@ import xyz.prognoslabs.app.data.voiceQuestionType
 import xyz.prognoslabs.app.data.walletAddressType
 
 /**
- * v1.1.10: Firebase Analytics (Google Analytics) so Flint can track
- * installs, signups and in-app activity. Automatic events
+ * v1.1.10: Firebase Analytics (Google Analytics) so installs, signups and in-app activity can be tracked. Automatic events
  * (first_open, screen views) come free from the SDK; the four custom
  * events are sign_up, wallet_linked, voice_order and voice_question,
  * each with coarse, non-identifying parameters only. No wallet
@@ -123,8 +122,8 @@ class V110Test {
     fun sanitizerDropsForbiddenKeys() {
         val kept = sanitizeAnalyticsParams(
             mapOf(
-                "email" to "flint@example.com",
-                "name" to "Flint",
+                "email" to "sam@example.com",
+                "name" to "Sam",
                 "phone" to "09012345678",
                 "wallet_address" to "0x216e95bABd339a07aB020f448AeA3911151677D9",
                 "address" to "0x216e95bABd339a07aB020f448AeA3911151677D9",
@@ -147,7 +146,7 @@ class V110Test {
     fun sanitizerDropsUnsafeValues() {
         val kept = sanitizeAnalyticsParams(
             mapOf(
-                "asset" to "flint@example.com",
+                "asset" to "sam@example.com",
                 "side" to "up down",
                 "success" to "yes!",
                 "type" to "a".repeat(41),

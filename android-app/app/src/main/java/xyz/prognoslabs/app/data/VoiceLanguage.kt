@@ -4,7 +4,7 @@ import java.util.Locale
 
 /**
  * Voice languages, round 1 of the 7-day voice training program
- * (Flint, 22 Nov 2026). The voice must work for people who do not
+ * (22 Nov 2026). The voice must work for people who do not
  * speak English: recognition follows the phone's language when this
  * build supports it, English is the default and the fallback, and
  * each supported language gets its own command vocabulary (orders,
@@ -284,7 +284,7 @@ val ENGLISH_VOCAB = LanguageVocab(
         Regex("\\be\\s+therium\\b", RegexOption.IGNORE_CASE) to "ethereum",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
-        // v1.1.15: Flint says "prognose labs" and the recognizer
+        // v1.1.15: a user says "prognose labs" and the recognizer
         // also hears "progress labs" for the brand name.
         Regex("\\bprogress\\s+labs\\b", RegexOption.IGNORE_CASE) to "prognos labs",
         Regex("\\bpro\\s+nose\\b", RegexOption.IGNORE_CASE) to "prognos",

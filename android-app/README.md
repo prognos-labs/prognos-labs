@@ -133,7 +133,7 @@ creation fails on a device.
   has the partner lock (401 on root/api.php). No live signup, login,
   OTP email, wallet link, deposit or trade has been proven. The
   EncryptedSharedPreferences path is in the APK but has not run on a
-  real phone; the fallback exists if it fails there. Flint's phone
+  real phone; the fallback exists if it fails there. the test device
   test is the real proof, as always.
 
 # Prognosis - Android app (v1)
@@ -143,13 +143,13 @@ Package: `xyz.prognoslabs.app`. App name: Prognosis.
 Min SDK 26, target SDK 34.
 
 v1 is the release build: versionName 1.0.0, versionCode 9 (the 9th
-build iteration). Flint asked for the release to be v1 when it is
+build iteration). The release was set to be v1 when it is
 ready. versionCode stays 9 on purpose: Android refuses to install an
-APK with a lower versionCode over the v8 already on his phone, so
+APK with a lower versionCode over the v8 already on the test device, so
 lowering it to 1 would have forced an uninstall first. Users see
 1.0.0.
 
-v1 fixes exactly what Flint listed after testing v8 on his phone
+v1 fixes exactly what was listed after device testing of v8
 (17 Nov ~10:42 WAT, 5 cropped screenshots): "the app needs alot of
 optimization." Seven points, nothing else redesigned:
 
@@ -157,8 +157,7 @@ optimization." Seven points, nothing else redesigned:
    with trading." note is deleted from the log in and sign up
    screens, not replaced with other copy.
 2. The "Prediction markets, built for your phone." line is deleted
-   from the log in and sign up screens. Flint called it an awful
-   keyword.
+   from the log in and sign up screens. it was called an awful keyword.
 3. The field labels are fixed: the label has an explicit 14sp line
    height, a fixed 5dp gap sits between label and input, and input
    and placeholder share a 20sp line height, inside the same 60dp
@@ -191,8 +190,7 @@ Native Android app for Prognos Labs, in Kotlin with Jetpack Compose.
 Package: `xyz.prognoslabs.app`. App name: Prognosis.
 Min SDK 26, target SDK 34.
 
-v8 is a fidelity rebuild of the approved design, not a new design. Flint
-tested v7 on his real phone (17 Nov ~10:18 WAT, dark-login screenshot)
+v8 is a fidelity rebuild of the approved design, not a new design. Device testing of v7 on a real phone (17 Nov ~10:18 WAT, dark-login screenshot)
 and said the preview and the app "are very different and do not look
 anything alike", then clarified that even INSIDE the app is not the same
 as the design preview: dashboard, markets, portfolio, wallet and market
@@ -219,13 +217,12 @@ rendered from the real logo v3 geometry) at 0.15 light / 0.18 dark on
 login and 0.10 at 230dp on Wallet, verified by rendering the exact values
 and screenshotting them: the motif reads clearly in both themes.
 
-v7 is a fidelity rebuild of the approved design, not a new design. Flint
-tested v6 on his real phone (17 Nov ~09:55 WAT, 58s recording) and said
+v7 is a fidelity rebuild of the approved design, not a new design. Device testing of v6 on a real phone (17 Nov ~09:55 WAT, 58s recording) and said
 the app is nothing compared to the approved design. Two failures were
 visible, and v7 fixes both:
 
 1. **The font.** v6 bundled no font, so the app inherited the phone's
-   system font. On Flint's phone that is a handwriting font, and the
+   system font. On the test device that is a handwriting font, and the
    whole app rendered in it: login, dashboard, wallet, market detail,
    every screen. v7 bundles real open-source fonts in the APK (Archivo
    for text, IBM Plex Mono for prices and labels, both OFL licensed,
@@ -242,8 +239,7 @@ visible, and v7 fixes both:
    Wallet screen also gets the cropped motif from the preview, so it
    is no longer a large white void.
 
-On top of that, v7 applies concrete rules from the design skills Flint
-sent (Taste Skill, Make Interfaces Feel Better, Impeccable, UI UX Pro
+On top of that, v7 applies concrete rules from the design references (Taste Skill, Make Interfaces Feel Better, Impeccable, UI UX Pro
 Max): one system everywhere (one button pair, one card style, one
 radius scale); empty states are designed containers with a dashed
 border and a lime-tinted icon circle, never bare grey lines; 44dp
@@ -256,13 +252,13 @@ The preview's own background values were deliberately NOT copied
 literally: its motif is 0.07 and its glow fades to transparent at 68%,
 and those are the values that made v6 look plain white.
 
-v6 builds exactly the design preview Flint approved on 17 Nov 2026 ~02:28 WAT ("I love this so much. build this now."). The preview is the source of truth: no new design inventions. Against v5, the changes are: Deposit and Withdraw are disabled, greyed with lock icons, everywhere (balance card, quick actions, Portfolio Holdings) instead of bright buttons that opened explanation screens; those Deposit/Withdraw detail screens are gone. The balance card is a dark card in both themes. The auth subline is now "Prediction markets, built for your phone." and the auth button is lime in dark mode. Positions empty states read "Trading opens soon." The Wallet note reads "Deposits and withdrawals open with trading." A single TradingLock object is now the one place that says trading, deposits and withdrawals are closed, and a unit test fails the build if any of them ever flips open by mistake.
+v6 builds exactly the design preview approved on 17 Nov 2026 ~02:28 WAT ("I love this so much. build this now."). The preview is the source of truth: no new design inventions. Against v5, the changes are: Deposit and Withdraw are disabled, greyed with lock icons, everywhere (balance card, quick actions, Portfolio Holdings) instead of bright buttons that opened explanation screens; those Deposit/Withdraw detail screens are gone. The balance card is a dark card in both themes. The auth subline is now "Prediction markets, built for your phone." and the auth button is lime in dark mode. Positions empty states read "Trading opens soon." The Wallet note reads "Deposits and withdrawals open with trading." A single TradingLock object is now the one place that says trading, deposits and withdrawals are closed, and a unit test fails the build if any of them ever flips open by mistake.
 
-v5 is a design correction on top of v4. Flint rated v4 4/10: the hero sparkline on the balance card was a live Bitcoin price that did not belong on the portfolio dashboard, the logo on the log in and sign up page was a P drawn in code and not the real logo, and there was no real background design anywhere. v5 removes the sparkline and the LIVE pill from the balance cards, uses the real logo image on the splash and auth screens, and adds a proper background design: a lime glow, a giant ribbon-P motif cropped off an edge, and a dot field, all drawn as lightweight static vectors, plus a designed dark header band on the Dashboard.
+v5 is a design correction on top of v4. v4 was rated 4/10: the hero sparkline on the balance card was a live Bitcoin price that did not belong on the portfolio dashboard, the logo on the log in and sign up page was a P drawn in code and not the real logo, and there was no real background design anywhere. v5 removes the sparkline and the LIVE pill from the balance cards, uses the real logo image on the splash and auth screens, and adds a proper background design: a lime glow, a giant ribbon-P motif cropped off an edge, and a dot field, all drawn as lightweight static vectors, plus a designed dark header band on the Dashboard.
 
 ## What v5 includes
 
-- Background design (`ui/Background.kt`, new in v5, made visible in v7, made a solid image in v8): a lime glow, a giant ribbon-P motif cropped off an edge, and a dot field. The auth and splash screens get the full background; the Wallet screen gets the cropped motif at the bottom right, as the approved preview draws it. The motif is a SOLID image (`motif_light.png` / `motif_dark.png`, rendered from the real logo v3 geometry), not a stroke drawn in code: v7's stroked outline on top of the brightest part of the glow washed out completely on Flint's phone. v8: the glow peaks at 0.65 in both themes (a 340dp circle, centre 0.85w / 0.045h), the motif is at 0.15 light / 0.18 dark (380dp, top:-120, right:-165), the dots are 1.6dp on a 15dp grid at 0.22, and the Wallet motif is 230dp at right:-70, bottom:60, alpha 0.10 (the preview's own placement, read from its markup; v7's 380dp placement showed almost nothing because its visible window contains only a sliver of the P). The alphas are named constants in `BackgroundDesign` and a unit test fails the build if they ever drift back below visibility. No bitmap backgrounds, no blur, no animation, no per-frame work, so it costs almost nothing on an average phone. The real logo is a drawable: `prognos_logo.png` (light) and `prognos_logo_dark.png` (dark), the v3 logo files, used as the image on the splash and auth screens and already used for the launcher icon. No logo is drawn in code anywhere. There is NO dark header band on the Dashboard: the preview's header is plain, and the band was deleted in v8.
+- Background design (`ui/Background.kt`, new in v5, made visible in v7, made a solid image in v8): a lime glow, a giant ribbon-P motif cropped off an edge, and a dot field. The auth and splash screens get the full background; the Wallet screen gets the cropped motif at the bottom right, as the approved preview draws it. The motif is a SOLID image (`motif_light.png` / `motif_dark.png`, rendered from the real logo v3 geometry), not a stroke drawn in code: v7's stroked outline on top of the brightest part of the glow washed out completely on the test device. v8: the glow peaks at 0.65 in both themes (a 340dp circle, centre 0.85w / 0.045h), the motif is at 0.15 light / 0.18 dark (380dp, top:-120, right:-165), the dots are 1.6dp on a 15dp grid at 0.22, and the Wallet motif is 230dp at right:-70, bottom:60, alpha 0.10 (the preview's own placement, read from its markup; v7's 380dp placement showed almost nothing because its visible window contains only a sliver of the P). The alphas are named constants in `BackgroundDesign` and a unit test fails the build if they ever drift back below visibility. No bitmap backgrounds, no blur, no animation, no per-frame work, so it costs almost nothing on an average phone. The real logo is a drawable: `prognos_logo.png` (light) and `prognos_logo_dark.png` (dark), the v3 logo files, used as the image on the splash and auth screens and already used for the launcher icon. No logo is drawn in code anywhere. There is NO dark header band on the Dashboard: the preview's header is plain, and the band was deleted in v8.
 - Fonts (`res/font/`, new in v7): Archivo for text and IBM Plex Mono for prices, labels and countdowns, both OFL licensed, bundled in the APK so the app never inherits the phone's system font. Static instances per weight (Archivo 400/500/600/700/800, Plex Mono 400/500/600/700), subset to Latin + punctuation. `Theme.kt` sets them as the app-wide typeface; every text element uses `PrognosisFontFamily` or `PrognosisMonoFamily`, or inherits them from the theme. Mono digits are equal width, so changing prices never shift the layout.
 - Design system (`ui/Design.kt`): one 8pt spacing scale, 16dp screen padding, 12dp card corners, one type scale (22sp screen title, 17sp section header, 15sp body, 13sp caption, 11sp mono label), one colour system, section headers with a title on the left and a small "See all" action on the right. Every screen aligns to the same left edge and has one primary thing on it. Change pills, auth tabs (one pill container with a sliding active pill), wrapped outlined filter pills, letter circles with bright brand colours, a clean balance card, designed empty states (horizontal: icon left, text middle, action right) and a P&L card.
 - Splash screen, then a designed Log in / Sign up screen: the real logo image (36dp) and "Prognosis" wordmark (18sp/800, no subtitle), the headline "Trade the question.", the line "Prediction markets, built for your phone.", a 3-column live prices card (BTC / ETH / SOL from the real ticker, no label, no scrolling strip), pill-container tabs to switch between Log in and Sign up, 60dp fields with a static label and placeholder and an eye icon on the password, and a big primary button (black in light mode, lime in dark mode), plus the centred note and the "No account yet? Create one" link with a lime underline. The whole screen sits on the designed background (lime glow, solid cropped ribbon-P motif, dot field). Auth is local on-device only for now (DataStore Preferences, only a SHA-256 hash of the password is stored, never the password). The auth screen says plainly: "Accounts on this device for now. Server sign-in arrives with trading." If already logged in, the app goes straight to the Dashboard. Log out is at the bottom of the Wallet screen.
@@ -336,9 +332,9 @@ Two environment-specific pieces the build depends on, both already in place on t
 
 ## Play Store release (not done here)
 
-A Play Store release needs Flint, not the builder:
+A Play Store release needs the publisher:
 
-- A Google Play developer account ($25 once, his Google account, his ID check).
+- A Google Play developer account ($25 once, the publisher's Google account and ID check).
 - A release keystore, created once and kept safe. Do not create it in this debug build, and do not lose it: losing it means a new app listing.
 - A privacy policy page and store listing text, screenshots and icon.
 
@@ -351,4 +347,4 @@ When those are ready, build a release APK/AAB with the release keystore and uplo
 - The forecast uses the starting formula. The learning endpoint reports 0 scored forecasts so far, so no challenger has been promoted.
 - Auth is local only. There is no server sign-in yet, so an account made on one phone does not exist on another. Server sign-in arrives with trading.
 - Trading, deposits and withdrawals are all gated and disabled in this build. They open with trading.
-- The app was not tested on a real phone in this build. Flint's phone test is the real proof.
+- The app was not tested on a real phone in this build. Device testing is the real proof.

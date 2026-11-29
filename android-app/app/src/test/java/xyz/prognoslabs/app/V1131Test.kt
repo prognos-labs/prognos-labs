@@ -16,7 +16,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.31: Flint tested v1.1.30 on his phone (screen recording,
+ * v1.1.31: Device testing of v1.1.30 (screen recording,
  * 28 Nov ~08:56 WAT) and the voice order looped without ever
  * trading.
  *
@@ -36,7 +36,7 @@ import xyz.prognoslabs.app.model.TagDto
  *    app kept pointing at "above 90k".
  *
  * Fixes, all proven here through the pure parser. The real proof
- * is still Flint's phone.
+ * is still device testing.
  */
 class V1131Test {
 
@@ -49,7 +49,7 @@ class V1131Test {
             tags = listOf(TagDto(slug = slug)), desc = "", winOutcome = null
         )
 
-    // Flint's video: two 5-minute BTC up/down windows, no strike
+    // the device test video: two 5-minute BTC up/down windows, no strike
     // price in either question.
     private val btc5mA = testMarket(
         "btc-5m-1835", "Bitcoin Up or Down - November 28, 6:35PM-6:40PM ET", "btc", end = 1795797000
@@ -81,7 +81,7 @@ class V1131Test {
 
     @Test
     fun buyBtcDown90kAsksWhichTimeAndRemembers() {
-        // Flint's exact first sentence. No 90k market exists, so
+        // the exact reported first sentence. No 90k market exists, so
         // the app must ask about what actually differs (the time
         // windows), name them, and remember the side and the $500
         // for the follow-up. It must never say "above 90k".
@@ -104,7 +104,7 @@ class V1131Test {
 
     @Test
     fun priceAnswerToTheQuestionAsksWhichTimeAgain() {
-        // Flint's exact second sentence. A bare price answer is
+        // the exact reported second sentence. A bare price answer is
         // not a trade verb, so it used to die on the question path
         // with "I did not catch that". With the pending question
         // live it is answered with the real options instead, and

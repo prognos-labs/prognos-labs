@@ -11,7 +11,7 @@ import xyz.prognoslabs.app.data.platformAnswer
 import xyz.prognoslabs.app.ui.VoiceEngine
 
 /**
- * v1.1.22: Flint asked the app "can you take a trade for me" and
+ * v1.1.22: the app was asked "can you take a trade for me" and
  * got the out-of-scope refusal. A bare trade request is a trade to
  * start, not a question to refuse: the voice now answers with the
  * guided trade prompt and keeps listening. The cloud capture ends
@@ -19,7 +19,7 @@ import xyz.prognoslabs.app.ui.VoiceEngine
  * and a pause between two sentences cut the turn in half), so the
  * voice still answers soon.
  *
- * v1.1.24: the spoken voice is gone on Flint's order. Answers and
+ * v1.1.24: the spoken voice was removed by product decision. Answers and
  * the order read-back are shown on screen instead of spoken aloud,
  * and the mic reopens right after the text appears. The two old
  * spoken-voice tests below were updated for that, not deleted:
@@ -27,7 +27,7 @@ import xyz.prognoslabs.app.ui.VoiceEngine
  *
  * These tests run on the JVM. There is no microphone and no phone
  * here, so the voice is proven through pure helpers and source
- * wiring, and the real proof is still Flint's phone.
+ * wiring, and the real proof is still device testing.
  */
 class V1122Test {
 

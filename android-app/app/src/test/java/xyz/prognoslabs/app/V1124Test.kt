@@ -15,12 +15,11 @@ import xyz.prognoslabs.app.data.platformAnswer
  * v1.1.24: the spoken voice is gone, the mic no longer hears
  * breathing as speech, and "can I see my portfolio" opens the
  * portfolio instead of refusing. Winnings are paid in 30 days, in
- * USDT (Flint, 26 Nov).
+ * USDT (26 Nov).
  *
  * These tests run on the JVM. There is no microphone and no phone
  * here, so the gate and the navigation are proven through pure
- * helpers and source wiring, and the real proof is still Flint's
- * phone.
+ * helpers and source wiring, and the real proof is still device testing.
  */
 class V1124Test {
 

@@ -168,8 +168,7 @@ class MainActivity : FragmentActivity() {
  * Bottom bar, exactly as the preview draws it: icons + labels, NO
  * Material3 selected-indicator pill behind the active item. The active
  * tab has a bold label and a short lime LINE under its label; the rest
- * are grey. v8 used a 5dp lime dot under the active tab; Flint asked
- * for a line instead (17 Nov, v9). v7 used Material3 NavigationBar,
+ * are grey. v8 used a 5dp lime dot under the active tab; a line was chosen instead (17 Nov, v9). v7 used Material3 NavigationBar,
  * whose pill indicator is not in the preview. Icons are home, bar
  * chart, pie, wallet, as the preview.
  */
@@ -206,7 +205,7 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 // Short lime line under the ACTIVE label only, centred.
-                // v9 replaced the 5dp dot with this line (Flint).
+                // v9 replaced the 5dp dot with this line.
                 Box(
                     modifier = Modifier
                         .size(width = 24.dp, height = 3.dp)

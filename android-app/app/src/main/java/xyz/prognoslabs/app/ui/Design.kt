@@ -89,14 +89,14 @@ import xyz.prognoslabs.app.model.TickerAsset
  * dashboard header band, scrolling ticker strip, separate tab pills,
  * two-column order book, bottom-sheet trade panel, vertical centred empty
  * states) and invented others ("PREDICTION MARKET" subtitle, "LIVE PRICES"
- * label, Markets title row, sort dropdown). Flint was right: they did not
+ * label, Markets title row, sort dropdown). The review was right: they did not
  * look anything alike. v8 matches the preview's measurements: 36dp logo,
  * 3-column prices card, pill-container auth tabs, 60dp fields with a static
  * label and an eye icon, horizontal empty states, wrapped outlined filter
  * pills, letter circles, one-table order book, inline trade panel, and a
  * custom bottom bar with a lime dot under the active tab.
  *
- * v7 rules kept from the design skills Flint sent (Taste Skill + Make
+ * v7 rules kept from the design references (Taste Skill + Make
  * Interfaces Feel Better + Impeccable): one system everywhere (one button
  * pair, one card style, one radius scale); every visual draws, never an
  * empty ground, so empty states are designed containers, not bare lines;
@@ -510,7 +510,7 @@ fun AssetLogo(code: String?, sizeDp: Int = 36) {
  *  a 3-column card, 78dp tall, radius 16, bg #F7F8F2 light / #141414 dark,
  *  1px border, centred cells with 1px dividers between them. BTC, ETH, SOL
  *  from the live ticker. NO "LIVE PRICES" label and no scrolling strip:
- *  v7's scrolling strip was cut off at the right edge on Flint's phone. */
+ *  v7's scrolling strip was cut off at the right edge on the test device. */
 @Composable
 fun PricesCard(ticker: List<TickerAsset>) {
     val c = appColors()
@@ -589,7 +589,7 @@ fun PricesCard(ticker: List<TickerAsset>) {
  *  (11.5sp/600 grey) at the top inside the field and the value or
  *  placeholder (15.5sp) below it. An eye icon toggles password visibility.
  *  v7 used a Material floating label that animates and had no eye icon.
- *  v9: the label and the placeholder crowded each other on Flint's phone
+ *  v9: the label and the placeholder crowded each other on the test device
  *  (the placeholder sat right up against the label), so the label has an
  *  explicit 14sp line height, a fixed 5dp gap sits between label and
  *  input, and the input and placeholder share a 20sp line height. The

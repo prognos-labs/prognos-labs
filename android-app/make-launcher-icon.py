@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Regenerate the Prognos Labs launcher icon from the real logo v3.
 
-Choice (Flint, 20 Nov voice call): lime #C8F542 background with the
+Choice (20 Nov): lime #C8F542 background with the
 black P mark. The old icon was a white background with a black logo,
-which Flint called boring. Lime is the app's own accent colour, so the
+which was called boring. Lime is the app's own accent colour, so the
 icon stands out on a home screen and matches the app; the black P is
 the real logo v3, unchanged, not redrawn or AI-made.
 

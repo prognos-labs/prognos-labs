@@ -18,7 +18,7 @@ import xyz.prognoslabs.app.voice.GroqAsrProvider
  *
  * These tests run on the JVM. There is no microphone and no Groq
  * here, so the hint is proven through its pure helper and the source
- * wiring, and the real proof is still Flint's phone, once asr.php
+ * wiring, and the real proof is still device testing, once asr.php
  * v3 is live on the server.
  */
 class V1123Test {

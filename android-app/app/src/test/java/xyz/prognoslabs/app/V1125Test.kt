@@ -16,8 +16,8 @@ import xyz.prognoslabs.app.voice.VoiceGate
 import xyz.prognoslabs.app.voice.WhisperModelManager
 
 /**
- * v1.1.25: the voice fixes Flint ordered after v1.1.24 still failed
- * on his phone. "Bonjour" gets a greeting instead of "say it again",
+ * v1.1.25: the voice fixes ordered after v1.1.24 still failed
+ * on the test device. "Bonjour" gets a greeting instead of "say it again",
  * the cloud capture keeps the first half second of a short word, the
  * on-device gate stops hearing steady room noise as speech, breaths
  * no longer loop "say it again", and the mic recovers instead of
@@ -25,8 +25,7 @@ import xyz.prognoslabs.app.voice.WhisperModelManager
  *
  * These tests run on the JVM. There is no microphone and no phone
  * here, so the gate, the parser and the recovery are proven through
- * pure helpers and source wiring, and the real proof is still Flint's
- * phone.
+ * pure helpers and source wiring, and the real proof is still device testing.
  */
 class V1125Test {
 

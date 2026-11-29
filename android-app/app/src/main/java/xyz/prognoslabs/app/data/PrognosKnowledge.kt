@@ -10,7 +10,7 @@ import xyz.prognoslabs.app.model.NewsItem
  * not covered here, the voice says so plainly and never invents an
  * answer.
  *
- * Standing facts (Flint, 22 Nov): wallet submissions close Dec 1,
+ * Standing facts (22 Nov): wallet submissions close Dec 1,
  * public launch Dec 2, trading is open for testers ahead of launch, deposits are
  * USDT on BSC through the user's own wallet, the platform is
  * non-custodial, every trade carries a small fee, there is a points
@@ -77,7 +77,7 @@ fun platformAnswer(lowerText: String, language: VoiceLanguage = VoiceLanguage.EN
                 "Pick Yes if you think it will happen. Pick No if you think it will not happen."
 
         // Topic 3: How to set a price and an amount
-        // Price is the one shown on the chart. Smallest amount $5, no largest amount (Flint, 25 Nov).
+        // Price is the one shown on the chart. Smallest amount $5, no largest amount (25 Nov).
         (t.contains("price") && t.contains("amount")) ||
             ((t.contains("set") || t.contains("choose")) && (t.contains("price") || t.contains("amount"))) ->
             "Price is what you pay for one share in that market, and it is the price shown on the chart. " +
@@ -674,7 +674,7 @@ fun latestNewsFor(items: List<NewsItem>, asset: String): List<NewsItem> {
 }
 
 /*
-TEST CHECKLIST (v1.1.20: trading open for testers; early-sell topic held out on Flint's order, build without Q3)
+TEST CHECKLIST (v1.1.20: trading open for testers; early-sell topic held out by product decision, build without Q3)
 1. User asks: How does trading work on Prognos Labs?
    Expected: First, pick a market and choose Yes or No. Next, set a price and an amount. I will read the order back to you, and you say yes or no. Only after you say yes does anything move forward, and once you say yes, the order goes through.
 

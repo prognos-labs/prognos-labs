@@ -23,7 +23,7 @@ import xyz.prognoslabs.app.ui.AsrTranscript
  * identifier is sent, only the language code and the audio.
  *
  * Routing, automatic, no user toggle: VoiceEngine sends every language
- * to this provider first (v1.1.18, Flint's order), because the on-device
+ * to this provider first (v1.1.18, by product decision), because the on-device
  * tiny model keeps mishearing him and Groq heard him perfectly in the
  * live test. Everything else stays on-device only as the fallback when
  * the cloud misses. Igbo is never sent here: Whisper has no Igbo, so

@@ -6,7 +6,7 @@ import com.google.firebase.analytics.FirebaseAnalytics
 
 /**
  * v1.1.10: Firebase Analytics (Google Analytics) for the Prognos Labs
- * app, so Flint can track installs, signups and in-app activity.
+ * app, so installs, signups and in-app activity can be tracked.
  *
  * What is logged:
  * - Automatic (free from the SDK): first_open (installs), session

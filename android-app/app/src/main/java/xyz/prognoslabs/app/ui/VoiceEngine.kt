@@ -222,7 +222,7 @@ class VoiceEngine(
                                 val detected = result?.detectedLanguage
                                 // v1.1.28: the detector can mishear
                                 // accented speech as another language
-                                // entirely. Flint's English "Open my
+                                // entirely. the reported English "Open my
                                 // portfolio now" came back as
                                 // Portuguese "Ai, mas posso folio
                                 // não", and the app refused it. When

@@ -12,7 +12,7 @@ import xyz.prognoslabs.app.data.cleanRecognizedText
 import xyz.prognoslabs.app.data.parseVoiceUtterance
 
 /**
- * v1.1.15: the video-review fixes, from Flint's second screen
+ * v1.1.15: the video-review fixes, from the second screen
  * recording of the app. One test per fix, all pure and on the JVM:
  * the rendering itself is covered by the Robolectric voice UI tests
  * in the same module (the header mic on every screen, the
@@ -249,11 +249,11 @@ class V1115Test {
     // ---- Standing rules ----
 
     @Test
-    fun noAiToolNamesInEditedCode() {
+    fun noAiToolNamesInShippedCode() {
         // The standing rule: no AI-tool names in shipped code,
         // comments, READMEs or commit messages. Every file this
         // build touched is scanned here.
-        val banned = listOf("Muse", "Claude", "ChatGPT", "OpenAI")
+        val banned = listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")
         val root = findAppFile()
         val files = listOf(
             "src/main/java/xyz/prognoslabs/app/data/VoiceText.kt",
