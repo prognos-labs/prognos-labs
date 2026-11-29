@@ -47,6 +47,7 @@ import xyz.prognoslabs.app.data.FxRates
 import xyz.prognoslabs.app.data.FxRatesStore
 import xyz.prognoslabs.app.data.GREETING_HELLO_ANSWER
 import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
+import xyz.prognoslabs.app.data.IGBO_CANNOT_HEAR_YET
 import xyz.prognoslabs.app.data.LinkedReturn
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.data.OrderItem
@@ -403,6 +404,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * and it is cleared when the call ends. */
     private var voicePendingDisambiguation: PendingDisambiguation? = null
 
+    /** v1.1.33: the last few voice turns, so a follow-up can use
+     * the market, side and amount from an earlier turn. Session
+     * only: cleared when the call ends. */
+    private val voiceMemory = ArrayDeque<VoiceTurnMemory>(5)
+    private var lastVoiceSide: TradeSide? = null
+
+    /** v1.1.33: saved sell-on-profit instructions, persisted on
+     * the phone so they survive the app closing. */
+    private val profitTargets = mutableListOf<ProfitSellTarget>()
+    private var pendingProfitSell: ProfitSellTarget? = null
+    private var profitSellHit: ProfitSellTarget? = null
+
+    private data class VoiceTurnMemory(
+        val userText: String,
+        val appAnswer: String,
+        val marketId: String?,
+        val side: TradeSide?,
+        val amountUsd: Double?
+    )
+
+    private data class ProfitSellTarget(
+        val asset: String,
+        val positionLabel: String,
+        val marketId: String?,
+        val side: TradeSide,
+        val targetProfitUsd: Double
+    )
+
     /** True when the phone's language is one this build supports
      * for voice. When false the app says so plainly and listens
      * in English. */
@@ -538,6 +567,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             }
         }
         refreshRates()
+        loadProfitTargets()
         // v1.1.2: show the last real data instantly, then refresh in
         // the background. The old code started with a full network
         // refresh and a spinner, so the first screen took 10+ seconds.
@@ -570,6 +600,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 delay(10_000)
                 val ticker = runCatching { repo.loadTicker() }.getOrNull()
                 if (ticker != null) _home.value = _home.value.copy(ticker = ticker)
+                checkProfitTargets()
             }
         }
     }
@@ -1089,6 +1120,46 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         }
     }
 
+    /** v1.1.33: sells an open position (SELL + size). Same session
+     * and balance checks as placeOrder, same busy guard, so a close
+     * can never run twice or run without a linked wallet. */
+    fun closePosition(marketId: String, tokenId: String, quantity: String, onDone: (Boolean) -> Unit = {}) {
+        if (_tradeBusy.value) return
+        _tradeBusy.value = true
+        viewModelScope.launch {
+            try {
+                val state = _tradingState.value
+                if (state !is TradingState.Ready) {
+                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessageIsError.value = true
+                    onDone(false)
+                    return@launch
+                }
+                val session = tokens.tradingSession
+                if (session.isNullOrBlank()) {
+                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessageIsError.value = true
+                    onDone(false)
+                    return@launch
+                }
+                val (orderId, err) = tradingRepo.closePosition(state.address, session, tokenId, quantity)
+                if (err != null) {
+                    _tradeMessage.value = err
+                    _tradeMessageIsError.value = true
+                    if (err.contains("link your wallet")) refreshTrading(force = true)
+                    onDone(false)
+                } else {
+                    _tradeMessage.value = "Position sold" + (if (!orderId.isNullOrBlank()) " ($orderId)" else "") + ". It may take a moment to fill."
+                    _tradeMessageIsError.value = false
+                    loadTradingData(state.address, session)
+                    onDone(true)
+                }
+            } finally {
+                _tradeBusy.value = false
+            }
+        }
+    }
+
     // ---- Voice trading (v1.1.7) ----
 
     private fun hasMicPermission(): Boolean =
@@ -1206,6 +1277,10 @@ private fun restartListening() {
             voicePendingHeard = null
             voicePendingDisambiguation = null
             lastVoiceMarketId = null
+            voiceMemory.clear()
+            lastVoiceSide = null
+            pendingProfitSell = null
+            profitSellHit = null
         }
         _voiceSheet.value = null
     }
@@ -1326,6 +1401,114 @@ private fun restartListening() {
         }
     }
 
+    /** v1.1.33: records one voice turn in the session memory,
+     * keeping at most five. The market fallback itself rides on
+     * lastVoiceMarketId; this is the record of what was said. */
+    private fun recordVoiceMemory(
+        userText: String,
+        appAnswer: String,
+        marketId: String?,
+        side: TradeSide?,
+        amountUsd: Double?
+    ) {
+        if (voiceMemory.size >= 5) voiceMemory.removeFirst()
+        voiceMemory.addLast(VoiceTurnMemory(userText, appAnswer, marketId, side, amountUsd))
+    }
+
+    /** v1.1.33: sell-on-profit targets, stored as plain text lines
+     * (asset|position label|market id|side|target), no new library. */
+    private fun profitPrefs() = getApplication<Application>()
+        .getSharedPreferences("prognos_profit_targets", Context.MODE_PRIVATE)
+
+    private fun saveProfitTargets() {
+        val text = profitTargets.joinToString("\n") {
+            listOf(it.asset, it.positionLabel, it.marketId ?: "", it.side.name, it.targetProfitUsd.toString())
+                .joinToString("|")
+        }
+        profitPrefs().edit().putString("targets", text).apply()
+    }
+
+    private fun loadProfitTargets() {
+        profitTargets.clear()
+        val text = profitPrefs().getString("targets", "") ?: return
+        for (line in text.lines()) {
+            if (line.isBlank()) continue
+            val parts = line.split("|")
+            if (parts.size != 5) continue
+            val target = parts[4].toDoubleOrNull() ?: continue
+            val side = try { TradeSide.valueOf(parts[3]) } catch (e: Exception) { continue }
+            profitTargets.add(
+                ProfitSellTarget(parts[0], parts[1], parts[2].ifBlank { null }, side, target)
+            )
+        }
+    }
+
+    /** v1.1.33: the market a position belongs to, from the event id
+     * in its detail. Null when the market is not loaded. */
+    private fun marketForPosition(pos: PositionItem): Market? {
+        val first = pos.detail.substringBefore(" · ").trim()
+        if (first.isBlank() || first.startsWith("AVG")) return null
+        return _home.value.markets.find { it.id == first }
+    }
+
+    /** v1.1.33: the current profit of a position in dollars, from
+     * its average price (in detail as "AVG x"), its size, and the
+     * live Yes/No price of its market. Null when any piece is missing. */
+    private fun positionProfitUsd(pos: PositionItem, market: Market?): Double? {
+        val avg = Regex("AVG ([0-9.]+)").find(pos.detail)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
+            ?: return null
+        val qty = pos.quantity?.toDoubleOrNull() ?: return null
+        val isYes = pos.label.trimStart().startsWith("Yes", ignoreCase = true)
+        val current = if (isYes) market?.p0 else market?.p1
+        if (current == null) return null
+        return (current - avg) * qty
+    }
+
+    /** v1.1.33: checks saved sell-on-profit targets against live
+     * prices. A hit is announced at the next voice turn, or at once
+     * when a voice session is already open. Never sells on its own:
+     * the user still says yes and passes the biometric check. */
+    private fun checkProfitTargets() {
+        if (profitTargets.isEmpty()) return
+        val markets = _home.value.markets
+        val hit = profitTargets.firstOrNull { target ->
+            val pos = _positions.value.firstOrNull { it.label == target.positionLabel } ?: return@firstOrNull false
+            val market = target.marketId?.let { id -> markets.find { it.id == id } }
+                ?: markets.firstOrNull { it.asset == target.asset }
+            val profit = positionProfitUsd(pos, market) ?: return@firstOrNull false
+            profit >= target.targetProfitUsd
+        } ?: return
+        profitTargets.remove(hit)
+        saveProfitTargets()
+        if (_voiceSheet.value != null) {
+            pendingProfitSell = hit
+            val vocab = vocabFor(_voiceLanguage.value)
+            _voiceSheet.value = VoiceSheet.Conversation(
+                fill(vocab.sellNowPrompt, "asset" to hit.asset, "profit" to formatVoiceAmount(hit.targetProfitUsd))
+            )
+            restartListening()
+        } else {
+            profitSellHit = hit
+        }
+    }
+
+    /** v1.1.33: a close order for an open position, or null when the
+     * position has no token to sell. */
+    private fun closeOrderForPosition(pos: PositionItem, marketId: String?): VoiceOrder? {
+        val token = pos.tokenId ?: return null
+        val qty = pos.quantity?.toDoubleOrNull() ?: return null
+        if (qty <= 0) return null
+        return VoiceOrder(
+            marketId = marketId ?: "",
+            marketLabel = pos.label,
+            side = if (pos.label.trimStart().startsWith("Yes", ignoreCase = true)) TradeSide.UP else TradeSide.DOWN,
+            amountUsd = qty,
+            readback = "Sell your ${pos.label} at the current price",
+            isClose = true,
+            tokenId = token
+        )
+    }
+
     /** The words are in. The recognizer offers several candidates;
      * they are scored against the markets and the best parse wins,
      * so one misheard top result does not lose the order. Questions
@@ -1335,47 +1518,188 @@ private fun restartListening() {
      * session open for the follow-up, so the user never has to tap
      * the mic again mid-conversation. */
     private fun processVoiceFinal(event: VoiceEngine.Event.Final) {
+        val setLang = _voiceLanguage.value
+
+        // v1.1.33: a sell-on-profit target just hit while the user
+        // was away. Announce it first, before parsing this turn.
+        profitSellHit?.let { hit ->
+            profitSellHit = null
+            pendingProfitSell = hit
+            _voiceListeningText.value = event.text.take(200)
+            val vocab = vocabFor(setLang)
+            _voiceSheet.value = VoiceSheet.Conversation(
+                fill(vocab.sellNowPrompt, "asset" to hit.asset, "profit" to formatVoiceAmount(hit.targetProfitUsd))
+            )
+            restartListening()
+            return
+        }
+
+        // v1.1.33: the user is answering the sell-now prompt. A yes
+        // reads the close back and runs the normal voice check; a no
+        // cancels the sale and the session stays open.
+        pendingProfitSell?.let { hit ->
+            val turnLang = event.detectedLanguage ?: setLang
+            when (parseConfirmation(event.text, turnLang)) {
+                VoiceConfirmation.YES -> {
+                    pendingProfitSell = null
+                    val pos = _positions.value.firstOrNull { it.label == hit.positionLabel }
+                    val closeOrder = pos?.let { closeOrderForPosition(it, marketForPosition(it)?.id) }
+                    if (closeOrder == null) {
+                        _voiceSheet.value = VoiceSheet.Conversation(vocabFor(turnLang).noOpenPositions)
+                        restartListening()
+                    } else {
+                        startVoiceCheck(event.text, closeOrder)
+                    }
+                }
+                else -> {
+                    pendingProfitSell = null
+                    _voiceSheet.value = VoiceSheet.Conversation(vocabFor(turnLang).sellOrderCancelledAnswer)
+                    restartListening()
+                }
+            }
+            return
+        }
+
+        // v1.1.33: Igbo is not heard by the recognizer, so never act
+        // on a false English parse when Igbo is the set language or
+        // the detector reported it.
+        if (setLang == VoiceLanguage.IGBO || event.detectedLanguage == VoiceLanguage.IGBO) {
+            _voiceListeningText.value = event.text.take(200)
+            _voiceSheet.value = VoiceSheet.Conversation(IGBO_CANNOT_HEAR_YET)
+            restartListening()
+            return
+        }
+
+        // v1.1.33: if waiting on an amount with a suggested example
+        // (50), a yes accepts it.
+        val pending = voicePendingDisambiguation
+        if (pending != null && pending.suggestedAmountUsd != null && pending.marketId != null && pending.side != null) {
+            val turnLangCheck = event.detectedLanguage ?: setLang
+            if (parseConfirmation(event.text, turnLangCheck) == VoiceConfirmation.YES) {
+                val m = _home.value.markets.find { it.id == pending.marketId }
+                if (m != null) {
+                    voicePendingDisambiguation = null
+                    val amt = pending.suggestedAmountUsd
+                    val sideWord = if (pending.side == TradeSide.UP) "Yes" else "No"
+                    val verb = if (pending.side == TradeSide.UP) "Buy" else "Sell"
+                    val order = VoiceOrder(
+                        marketId = m.id,
+                        marketLabel = marketShortLabel(m),
+                        side = pending.side,
+                        amountUsd = amt,
+                        readback = "$verb ${formatVoiceAmount(amt)} $sideWord on ${marketShortLabel(m)}"
+                    )
+                    lastVoiceMarketId = m.id
+                    lastVoiceSide = pending.side
+                    startVoiceCheck(event.text, order)
+                    return
+                }
+            }
+        }
+
         // Reply language for this spoken turn only. The detected spoken
         // language wins when the recognizer reported one; otherwise the
         // language set in Settings. Never mutates _voiceLanguage.
-        // For Igbo: Groq does not support Igbo, so recognition runs as
-        // English and detectedLanguage is null (or English) unless a path
-        // truly signals Igbo.
-        val setLang = _voiceLanguage.value
-        // v1.1.28: when the cloud retry ran, every candidate carries
-        // its own language. Score each in its own language and
-        // answer in the winner's language, so a forced English retry
-        // that wins is answered in English, not in the Portuguese
-        // the detector first reported. Otherwise the old path: one
-        // language for the whole turn.
-        val (parsed, heard, turnLang) =
-            if (event.candidateLanguages.isNotEmpty() &&
-                event.candidateLanguages.size == event.candidates.size
-            ) {
-                parseBestVoiceUtteranceMulti(
-                    event.candidates.zip(event.candidateLanguages),
-                    _home.value.markets, _detail.value.market?.id ?: lastVoiceMarketId,
-                    voicePendingDisambiguation
-                )
-            } else {
-                val (p, h) = parseBestVoiceUtterance(
-                    event.candidates, _home.value.markets, _detail.value.market?.id ?: lastVoiceMarketId,
-                    event.detectedLanguage ?: setLang, voicePendingDisambiguation
-                )
-                Triple(p, h, event.detectedLanguage ?: setLang)
+        // v1.1.33: when the detected language differs from the set
+        // language, score each candidate in both languages and take
+        // the better parse, so a mis-detected clip cannot flip the
+        // reply language.
+        val activeMarketId = _detail.value.market?.id ?: lastVoiceMarketId
+        val (parsed, heard, turnLang) = if (
+            event.detectedLanguage != null && event.detectedLanguage != setLang
+        ) {
+            val pairs = event.candidates.flatMap { c ->
+                listOf(c to event.detectedLanguage, c to setLang)
             }
+            parseBestVoiceUtteranceMulti(pairs, _home.value.markets, activeMarketId, pending)
+        } else if (event.candidateLanguages.isNotEmpty() && event.candidateLanguages.size == event.candidates.size) {
+            parseBestVoiceUtteranceMulti(
+                event.candidates.zip(event.candidateLanguages),
+                _home.value.markets, activeMarketId, pending
+            )
+        } else {
+            val lang = event.detectedLanguage ?: setLang
+            val (p, h) = parseBestVoiceUtterance(
+                event.candidates, _home.value.markets, activeMarketId, lang, pending
+            )
+            Triple(p, h, lang)
+        }
         // v1.1.31: the pending disambiguation is single use. A new
         // ask-again carries a fresh one; anything else clears it,
         // so a later turn never answers a stale question.
         voicePendingDisambiguation = (parsed as? VoiceParseResult.AskAgain)?.pending
+        val vocab = vocabFor(turnLang)
         // v1.1.15: the words the user just said show as text in the
         // sheet. Partials only arrive while speaking, and a short
         // sentence ends before the first one, so the final result
         // is what puts the words on screen.
         _voiceListeningText.value = heard.take(200)
         when (parsed) {
+            is VoiceParseResult.ClearMemory -> {
+                voiceMemory.clear()
+                lastVoiceMarketId = null
+                lastVoiceSide = null
+                voicePendingDisambiguation = null
+                _voiceSheet.value = VoiceSheet.Conversation(vocab.memoryClearedAnswer)
+                restartListening()
+            }
+            is VoiceParseResult.CancelProfitSell -> {
+                profitTargets.clear()
+                saveProfitTargets()
+                _voiceSheet.value = VoiceSheet.Conversation(vocab.sellOrderCancelledAnswer)
+                restartListening()
+            }
+            is VoiceParseResult.ProfitSellRule -> {
+                val targetAsset = parsed.asset ?: _home.value.markets.find { it.id == activeMarketId }?.asset
+                val pos = _positions.value.firstOrNull { p ->
+                    val m = marketForPosition(p)
+                    targetAsset == null || m?.asset == targetAsset
+                }
+                if (pos == null) {
+                    _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
+                    restartListening()
+                } else {
+                    val assetName = targetAsset ?: marketForPosition(pos)?.asset ?: pos.label
+                    val side = if (pos.label.trimStart().startsWith("Yes", ignoreCase = true)) TradeSide.UP else TradeSide.DOWN
+                    profitTargets.add(
+                        ProfitSellTarget(assetName, pos.label, marketForPosition(pos)?.id, side, parsed.targetProfitUsd)
+                    )
+                    saveProfitTargets()
+                    val reply = fill(vocab.profitTargetSetAnswer, "asset" to assetName, "profit" to formatVoiceAmount(parsed.targetProfitUsd))
+                    _voiceSheet.value = VoiceSheet.Conversation(reply)
+                    restartListening()
+                }
+            }
+            is VoiceParseResult.QuickSell -> {
+                val open = _positions.value.filter { p ->
+                    parsed.asset == null || marketForPosition(p)?.asset == parsed.asset
+                }
+                when {
+                    open.isEmpty() -> {
+                        _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
+                        restartListening()
+                    }
+                    open.size == 1 -> {
+                        val pos = open.first()
+                        val closeOrder = closeOrderForPosition(pos, marketForPosition(pos)?.id)
+                        if (closeOrder == null) {
+                            _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
+                            restartListening()
+                        } else {
+                            startVoiceCheck(heard, closeOrder)
+                        }
+                    }
+                    else -> {
+                        val names = open.take(3).joinToString(" and ") { it.label }
+                        _voiceSheet.value = VoiceSheet.Conversation("You have $names. Which one do you want to sell?")
+                        restartListening()
+                    }
+                }
+            }
             is VoiceParseResult.Order -> {
                 lastVoiceMarketId = parsed.order.marketId
+                lastVoiceSide = parsed.order.side
+                recordVoiceMemory(heard, parsed.order.readback, parsed.order.marketId, parsed.order.side, parsed.order.amountUsd)
                 startVoiceCheck(heard, parsed.order)
             }
             is VoiceParseResult.Navigate -> {
@@ -1399,8 +1723,11 @@ private fun restartListening() {
             is VoiceParseResult.Question -> {
                 // For platform knowledge questions, enforce the exact 3-step fallback:
                 // detected language -> set language -> English.
+                // v1.1.33: the Igbo cannot-hear answer is used verbatim,
+                // never replaced by a platform answer for the misheard text.
                 val answer = if (parsed.question is VoiceQuestion.Knowledge) {
-                    resolvePlatformAnswer(
+                    if (parsed.question.answer == IGBO_CANNOT_HEAR_YET) parsed.question.answer
+                    else resolvePlatformAnswer(
                         heard.lowercase(),
                         event.detectedLanguage,
                         setLang
@@ -1624,11 +1951,13 @@ private fun restartListening() {
 
         val market = _home.value.markets.find { it.id == order.marketId }
             ?: _detail.value.market?.takeIf { it.id == order.marketId }
-        val tokenId = market?.let {
+        // v1.1.33: a close order carries its own position token, so
+        // it does not need the market to be loaded.
+        val tokenId = if (order.isClose) order.tokenId else market?.let {
             if (order.side == TradeSide.UP) it.outcomes.getOrNull(0)?.tokenId
             else it.outcomes.getOrNull(1)?.tokenId
         }
-        if (market == null || tokenId.isNullOrBlank()) {
+        if (tokenId.isNullOrBlank()) {
             _voiceSheet.value = VoiceSheet.Message(
                 "I could not find that market any more. Say it again.",
                 isError = true
@@ -1641,7 +1970,7 @@ private fun restartListening() {
             order = order,
             marketId = order.marketId,
             tokenId = tokenId,
-            asset = market.asset ?: "more"
+            asset = market?.asset ?: order.marketLabel.ifBlank { "more" }
         )
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
     }
@@ -1720,7 +2049,7 @@ private fun restartListening() {
     private fun executeConfirmedVoiceOrder(pending: PendingBiometricTrade.Voice) {
         val order = pending.order
         _voiceSheet.value = VoiceSheet.Executing(order)
-        placeOrder(order.marketId, pending.tokenId, order.side, formatVoiceAmount(order.amountUsd)) { ok ->
+        val onDone: (Boolean) -> Unit = { ok ->
             recordVoiceHistory(
                 order.readback,
                 if (ok) VoiceHistoryOutcome.TRADED else VoiceHistoryOutcome.CANCELLED
@@ -1743,6 +2072,13 @@ private fun restartListening() {
             if (_voiceSheet.value is VoiceSheet.Executing) {
                 _voiceSheet.value = VoiceSheet.Executed(order, ok, msg)
             }
+        }
+        // v1.1.33: a close order sells the position (SELL + size),
+        // never buys the other side.
+        if (order.isClose) {
+            closePosition(order.marketId, pending.tokenId, formatVoiceAmount(order.amountUsd), onDone)
+        } else {
+            placeOrder(order.marketId, pending.tokenId, order.side, formatVoiceAmount(order.amountUsd), onDone)
         }
     }
 

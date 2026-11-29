@@ -29,7 +29,11 @@ data class VoiceOrder(
     val side: TradeSide,
     val amountUsd: Double,
     /** Plain-words read-back, e.g. "Buy 50 Yes on BTC close above $90k". */
-    val readback: String
+    val readback: String,
+    /** v1.1.33: a close order sells an open position instead of opening one. */
+    val isClose: Boolean = false,
+    /** v1.1.33: the position token for a close order. */
+    val tokenId: String? = null
 )
 
 /** What the voice assistant understood a spoken question to be about. */
@@ -98,6 +102,14 @@ sealed class VoiceParseResult {
     data class AskAgain(val message: String, val pending: PendingDisambiguation? = null) : VoiceParseResult()
     /** Not about Prognos Labs trading: the voice does not answer it. */
     data class OutOfScope(val message: String) : VoiceParseResult()
+    /** v1.1.33: sell an open position, fast. */
+    data class QuickSell(val asset: String?) : VoiceParseResult()
+    /** v1.1.33: sell a position when its profit reaches the target. */
+    data class ProfitSellRule(val asset: String?, val targetProfitUsd: Double) : VoiceParseResult()
+    /** v1.1.33: cancel a saved sell-on-profit instruction. */
+    object CancelProfitSell : VoiceParseResult()
+    /** v1.1.33: clear the session conversation memory. */
+    object ClearMemory : VoiceParseResult()
 }
 
 /**
@@ -117,7 +129,11 @@ data class PendingDisambiguation(
     val asset: String?,
     val side: TradeSide?,
     val amountUsd: Double?,
-    val candidateIds: List<String>
+    val candidateIds: List<String>,
+    /** v1.1.33: the example amount the app suggested, so a yes can accept it. */
+    val suggestedAmountUsd: Double? = null,
+    /** v1.1.33: the market the suggested amount belongs to. */
+    val marketId: String? = null
 )
 
 /** The answer to a plain "hello" or "hi". No "how are you" in it. */
@@ -837,6 +853,10 @@ fun normalizeHeard(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH
  * cannot drift apart. */
 internal fun parseScore(parsed: VoiceParseResult): Int = when (parsed) {
     is VoiceParseResult.Order -> 3
+    is VoiceParseResult.QuickSell -> 3
+    is VoiceParseResult.ProfitSellRule -> 3
+    is VoiceParseResult.CancelProfitSell -> 3
+    is VoiceParseResult.ClearMemory -> 3
     is VoiceParseResult.Question -> 2
     is VoiceParseResult.Navigate -> 2
     is VoiceParseResult.AskAgain -> 1
@@ -1033,7 +1053,8 @@ private fun disambiguationScore(lower: String, market: Market, numbers: List<Spo
     for (n in numbers) if (numberAppearsIn(market.question, n.value)) score += 2
     if ((lower.contains("above") || lower.contains("over")) && market.question.lowercase().contains("above")) score += 1
     if ((lower.contains("below") || lower.contains("under")) && market.question.lowercase().contains("below")) score += 1
-    val time = Regex("""\d{1,2}:\d{2}""").find(lower)?.value
+    val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
+    val time = timeRaw?.replace('.', ':')
     if (time != null && market.question.contains(time)) score += 2
     return score
 }
@@ -1060,7 +1081,8 @@ private fun resolvePendingAnswer(
     val numbers = spokenNumbers(clean, language)
     val hasPriceWord = lower.contains("above") || lower.contains("over") ||
         lower.contains("below") || lower.contains("under")
-    val time = Regex("""\d{1,2}:\d{2}""").find(lower)?.value
+    val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
+    val time = timeRaw?.replace('.', ':')
     if (!hasPriceWord && time == null) return null
     val candidates = markets.filter { it.id in pending.candidateIds }
         .ifEmpty { markets.filter { it.asset == pending.asset } }
@@ -1113,7 +1135,10 @@ private fun resolvePendingAnswer(
                 numberAppearsIn(market.question, n.value)
         }.map { it.start }.toSet()
         numbers.firstOrNull { it.start !in strikeNumbers }?.value
-    } ?: return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+    } ?: return VoiceParseResult.AskAgain(
+        vocab.askAmount,
+        pending.copy(side = side, suggestedAmountUsd = 50.0, marketId = market.id)
+    )
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
@@ -1150,6 +1175,38 @@ fun parseVoiceUtterance(
     val clean = normalizeHeard(text, language).trim()
     if (clean.isEmpty()) return VoiceParseResult.AskAgain(vocab.askAgain)
     val lower = clean.lowercase()
+
+    // v1.1.33: Igbo is not heard by the recognizer, so never act on
+    // a false English parse of Igbo words ("Bia" heard as "Buy").
+    if (language == VoiceLanguage.IGBO && (lower.startsWith("bia") || lower.contains("igbo"))) {
+        return VoiceParseResult.Question(VoiceQuestion.Knowledge(IGBO_CANNOT_HEAR_YET), text)
+    }
+
+    // v1.1.33: "Forget that" clears the session memory.
+    if (vocab.forgetPhrases.any { lower.contains(it) }) {
+        return VoiceParseResult.ClearMemory
+    }
+
+    // v1.1.33: cancel a saved sell-on-profit instruction.
+    if (vocab.cancelSellOrderPhrases.any { lower.contains(it) }) {
+        return VoiceParseResult.CancelProfitSell
+    }
+
+    // v1.1.33: sell on profit ("sell my Bitcoin when I am 20 dollars
+    // in profit"). Profit words match as whole words only, so "ere"
+    // never fires inside "here".
+    val profitKeywords = setOf("profit", "ganancia", "bénéfice", "lucro", "gewinn", "kâr", "ربح", "uru", "ere", "riba", "רווח", "盈利", "利润")
+    if (containsAnyWord(lower, vocab.sellVerbs) && containsAnyWord(lower, profitKeywords)) {
+        val target = spokenNumbers(clean, language).firstOrNull()?.value
+        if (target != null && target > 0.0) {
+            return VoiceParseResult.ProfitSellRule(assetMention(clean)?.first, target)
+        }
+    }
+
+    // v1.1.33: quick sell ("sell my trade quickly", "close my trade").
+    if (vocab.quickSellPhrases.any { lower.contains(it) }) {
+        return VoiceParseResult.QuickSell(assetMention(clean)?.first)
+    }
 
     val startsQuestion = vocab.questionStarters.any { lower.startsWith(it) }
     // v1.1.29: "trade" is an order verb too. "Trade Bitcoin for me
@@ -1343,7 +1400,17 @@ fun parseVoiceUtterance(
     // number anywhere. Otherwise a number after the coin counts as the
     // amount only when it is not part of the market's price: "buy
     // bitcoin 50" is $50, "buy bitcoin above 90k" is not $90,000.
-    val amount = (amountNumber ?: return VoiceParseResult.AskAgain(vocab.askAmount)).value
+    val amount = (amountNumber ?: return VoiceParseResult.AskAgain(
+        vocab.askAmount,
+        PendingDisambiguation(
+            asset = market.asset,
+            side = resolvedSide,
+            amountUsd = null,
+            candidateIds = listOf(market.id),
+            suggestedAmountUsd = 50.0,
+            marketId = market.id
+        )
+    )).value
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount)
@@ -1537,6 +1604,31 @@ private fun parseVoiceQuestion(
     // dates instead of a bare trading-open line.
     val known = platformAnswer(lower, language)
     if (known != null) return VoiceParseResult.Question(VoiceQuestion.Knowledge(known), text)
+    // v1.1.33: a verbless order ("XRP of November 30, yes") names a
+    // market and a side but no verb and no amount. Ask for the amount
+    // instead of refusing it. A number must be present, so a plain
+    // question ("Is XRP up?") still falls through to out of scope.
+    if (mention != null && spokenNumbers(text, language).isNotEmpty()) {
+        val sideWord = when {
+            vocab.upWords.any { lower.contains(it) } -> TradeSide.UP
+            vocab.downWords.any { lower.contains(it) } -> TradeSide.DOWN
+            else -> null
+        }
+        if (sideWord != null) {
+            val ids = markets.filter { it.asset == mention.first }.map { it.id }
+            return VoiceParseResult.AskAgain(
+                vocab.askAmount,
+                PendingDisambiguation(
+                    asset = mention.first,
+                    side = sideWord,
+                    amountUsd = null,
+                    candidateIds = ids,
+                    suggestedAmountUsd = 50.0,
+                    marketId = ids.firstOrNull()
+                )
+            )
+        }
+    }
     // The recognizer finalized mid-sentence: a fragment like "how
     // are" is not a question to refuse, it is half a sentence. Ask
     // the user to repeat instead of answering out of scope. A

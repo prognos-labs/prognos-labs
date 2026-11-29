@@ -941,7 +941,10 @@ fun BalanceCard(
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
                         ) {
-                            Icon(Icons.Filled.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (TradingLock.depositsOpen) Icons.Filled.ArrowDownward else Icons.Filled.Lock,
+                                contentDescription = null, modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Deposit", fontWeight = FontWeight.Bold)
                         }
@@ -955,7 +958,10 @@ fun BalanceCard(
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
                         ) {
-                            Icon(Icons.Filled.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(
+                                if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock,
+                                contentDescription = null, modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Withdraw")
                         }

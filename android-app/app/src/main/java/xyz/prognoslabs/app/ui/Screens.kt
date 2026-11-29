@@ -711,11 +711,12 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 BalanceCard(
                     title = "Total balance",
-                    note = "Deposits open with trading.",
+                    note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
                     balanceText = balanceText,
                     btcText = btcText,
-                    onDeposit = { vm.openTradingSite() },
-                    onWithdraw = { vm.openTradingSite() }
+                    showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
+                    onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
+                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }
                 )
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -725,12 +726,14 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     QuickAction(
-                        Icons.Filled.ArrowDownward, "Deposit", { vm.openTradingSite() }, enabled = TradingLock.depositsOpen,
+                        if (TradingLock.depositsOpen) Icons.Filled.ArrowDownward else Icons.Filled.Lock, "Deposit",
+                        { if (TradingLock.depositsOpen) vm.openTradingSite() }, enabled = TradingLock.depositsOpen,
                         bg = if (dark) Color(0xFF232B12) else Color(0xFFF1F6DE),
                         tint = if (dark) Lime else c.grey
                     )
                     QuickAction(
-                        Icons.Filled.ArrowUpward, "Withdraw", { vm.openTradingSite() }, enabled = TradingLock.withdrawalsOpen,
+                        if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock, "Withdraw",
+                        { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }, enabled = TradingLock.withdrawalsOpen,
                         bg = if (dark) Color(0xFF1C1C1C) else Color(0xFFF1F6DE),
                         tint = if (dark) Color.White else c.grey
                     )
@@ -1048,11 +1051,12 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
         BalanceCard(
             title = "Total balance",
-            note = "Deposits open with trading.",
+            note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
             balanceText = balanceText,
             btcText = btcText,
-            onDeposit = { vm.openTradingSite() },
-            onWithdraw = { vm.openTradingSite() }
+            showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
+            onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
+            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }
         )
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Performance")

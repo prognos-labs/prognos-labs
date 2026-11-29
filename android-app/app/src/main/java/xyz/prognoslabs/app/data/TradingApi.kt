@@ -164,11 +164,31 @@ fun buildPlaceOrderBody(
     "total_cost" to totalCost
 )
 
+/** v1.1.33: body for closing a position: sells the position's own
+ * token for its size (shares), at the market price. The server
+ * accepts side SELL and forwards size to the broker. */
+fun buildCloseOrderBody(
+    address: String,
+    session: String,
+    tokenId: String,
+    quantity: String
+): Map<String, Any> = mapOf(
+    "address" to address,
+    "session" to session,
+    "token_id" to tokenId,
+    "side" to "SELL",
+    "order_mode" to "MARKET",
+    "order_type" to "GTC",
+    "size" to quantity
+)
+
 /** One open position, read leniently: the service reply shape is not fixed. */
 data class PositionItem(
     val label: String,
     val detail: String,
-    val quantity: String?
+    val quantity: String?,
+    /** v1.1.33: the token this position holds, so the voice can sell it. */
+    val tokenId: String? = null
 )
 
 data class OrderItem(
@@ -235,7 +255,7 @@ fun positionsFromJson(root: JsonObject?): List<PositionItem> {
         val ev = jsonString(p, "event_id", "condition_id") ?: ""
         val label = if (out.isNotEmpty()) "$out · ${qty ?: ""}".trim().trimEnd('·').trim() else tok
         val detail = listOf(ev, avg?.let { "AVG $it" }).filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")
-        PositionItem(label = label.ifBlank { tok.ifBlank { "Position" } }, detail = detail, quantity = qty)
+        PositionItem(label = label.ifBlank { tok.ifBlank { "Position" } }, detail = detail, quantity = qty, tokenId = tok.ifBlank { null })
     }
 }
 
@@ -396,6 +416,33 @@ class TradingRepository(
         if (tokenId.isBlank()) return null to "This market has no tradeable token for that side yet."
         return try {
             val r = api.placeOrder(body = buildPlaceOrderBody(address, session, tokenId, side, totalCost))
+            if (!r.isSuccessful) {
+                val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
+                val msg = when {
+                    r.code() == 401 || r.code() == 403 -> "Please link your wallet to Prognos Labs first."
+                    !serverMsg.isNullOrBlank() -> serverMsg
+                    else -> "Trading is not available right now. Please try again later."
+                }
+                return null to msg
+            }
+            val id = orderIdFromJson(r.body())
+            id to null
+        } catch (e: Exception) {
+            null to "Trading is not available right now. Please try again later."
+        }
+    }
+
+    /**
+     * v1.1.33: sells an open position. Returns the order id on success,
+     * or a plain error message. A null id with no message means trading
+     * is locked.
+     */
+    suspend fun closePosition(address: String, session: String, tokenId: String, quantity: String): Pair<String?, String?> {
+        val qty = quantity.toDoubleOrNull()
+        if (qty == null || qty <= 0) return null to "That position has no size to sell."
+        if (tokenId.isBlank()) return null to "This position has no tradeable token."
+        return try {
+            val r = api.placeOrder(body = buildCloseOrderBody(address, session, tokenId, quantity))
             if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 val msg = when {

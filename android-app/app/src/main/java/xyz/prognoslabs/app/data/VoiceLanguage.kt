@@ -139,7 +139,15 @@ data class LanguageVocab(
     val challengePhrases: List<String>,
     val challengeInstructionFirst: String,
     val challengeInstructionAgain: String,
-    val mishearings: List<Pair<Regex, String>>
+    val mishearings: List<Pair<Regex, String>>,
+    val forgetPhrases: Set<String>,
+    val quickSellPhrases: Set<String>,
+    val cancelSellOrderPhrases: Set<String>,
+    val noOpenPositions: String,
+    val memoryClearedAnswer: String,
+    val sellOrderCancelledAnswer: String,
+    val sellNowPrompt: String,
+    val profitTargetSetAnswer: String
 )
 
 fun vocabFor(language: VoiceLanguage): LanguageVocab = when (language) {
@@ -194,6 +202,9 @@ private val ENGLISH_NAV_TARGETS = mapOf(
     "notifications" to "notifications", "balance" to "dashboard"
 )
 
+const val IGBO_CANNOT_HEAR_YET =
+    "Enweghị m ike ịnụ Igbo ugbu a. Biko jiri asụsụ ọzọ ma ọ bụ bọtịnụ dị na ihuenyo."
+
 val ENGLISH_VOCAB = LanguageVocab(
     language = VoiceLanguage.ENGLISH,
     yesWords = setOf(
@@ -209,8 +220,8 @@ val ENGLISH_VOCAB = LanguageVocab(
         "that is not it", "thats not it", "that is wrong"
     ),
     cancelWords = setOf("cancel", "stop", "never mind", "nevermind", "forget it"),
-    buyVerbs = setOf("buy", "get", "pick up", "grab", "purchase", "acquire", "take", "by", "bye"),
-    sellVerbs = setOf("sell", "dump", "offload", "cell"),
+    buyVerbs = setOf("buy", "get", "pick up", "grab", "purchase", "acquire", "take", "by", "bye", "buyme", "getme"),
+    sellVerbs = setOf("sell", "dump", "offload", "cell", "sellme", "sellit", "closeit"),
     upWords = setOf("up", "yes", "higher", "above", "rise", "rising"),
     downWords = setOf("down", "no", "lower", "below", "fall", "falling"),
     helloPhrases = setOf(
@@ -298,8 +309,18 @@ val ENGLISH_VOCAB = LanguageVocab(
         Regex("\\byup\\b", RegexOption.IGNORE_CASE) to "yes",
         Regex("\\bnope\\b", RegexOption.IGNORE_CASE) to "no",
         Regex("\\bbeach\\s+coins?\\b", RegexOption.IGNORE_CASE) to "bitcoin",
-        Regex("\\bpizza\\s+going\\b", RegexOption.IGNORE_CASE) to "bitcoin"
-    )
+        Regex("\\bpizza\\s+going\\b", RegexOption.IGNORE_CASE) to "bitcoin",
+        Regex("\\bop\\b", RegexOption.IGNORE_CASE) to "up",
+        Regex("\\be[-\\s]?bow\\b", RegexOption.IGNORE_CASE) to "igbo",
+    ),
+    forgetPhrases = setOf("forget that", "clear memory", "start over"),
+    quickSellPhrases = setOf("sell my trade quickly", "sell my trade", "close my trade", "sell it now", "quick sell"),
+    cancelSellOrderPhrases = setOf("cancel the sell order", "cancel sell order", "stop watching"),
+    noOpenPositions = "You have no open positions.",
+    memoryClearedAnswer = "Okay, I forgot that. What would you like to do?",
+    sellOrderCancelledAnswer = "Sell order cancelled.",
+    sellNowPrompt = "Your {asset} is {profit} dollars in profit. Sell now?",
+    profitTargetSetAnswer = "Got it. I will watch {asset} and ask to sell at {profit} dollars profit."
 )
 
 val SPANISH_VOCAB = LanguageVocab(
@@ -316,8 +337,8 @@ val SPANISH_VOCAB = LanguageVocab(
         "para nada", "de ninguna manera"
     ),
     cancelWords = setOf("cancela", "cancelar", "para", "olvídalo", "olvidalo", "deja eso"),
-    buyVerbs = setOf("compra", "comprar", "quiero comprar", "consigue", "consigueme", "consígueme", "dame"),
-    sellVerbs = setOf("vende", "vender", "quiero vender"),
+    buyVerbs = setOf("compra", "comprar", "quiero comprar", "consigue", "consigueme", "consígueme", "dame", "comprame", "cómprame", "damelo", "dámelo"),
+    sellVerbs = setOf("vende", "vender", "quiero vender", "vendeme", "véndeme", "vendelo", "véndelo"),
     upWords = setOf("sí", "si", "sube", "subir", "arriba", "alza", "alto"),
     downWords = setOf("no", "baja", "bajar", "abajo", "caída", "caida"),
     helloPhrases = setOf(
@@ -438,7 +459,15 @@ val SPANISH_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("olvida eso", "olvidalo", "olvídalo", "empieza de nuevo"),
+    quickSellPhrases = setOf("vende mi operación rápido", "vende mi operacion rapido", "vende mi operación", "cierra mi operación", "véndelo ahora"),
+    cancelSellOrderPhrases = setOf("cancela la orden de venta", "cancelar orden de venta"),
+    noOpenPositions = "No tienes posiciones abiertas.",
+    memoryClearedAnswer = "De acuerdo, lo olvidé. ¿Qué quieres hacer?",
+    sellOrderCancelledAnswer = "Orden de venta cancelada.",
+    sellNowPrompt = "Tu {asset} tiene {profit} dólares de ganancia. ¿Vender ahora?",
+    profitTargetSetAnswer = "Listo. Vigilaré {asset} y te preguntaré para vender con {profit} dólares de ganancia."
 )
 
 val FRENCH_VOCAB = LanguageVocab(
@@ -455,8 +484,8 @@ val FRENCH_VOCAB = LanguageVocab(
         "pas du tout", "surtout pas"
     ),
     cancelWords = setOf("annule", "annuler", "arrête", "arrete", "laisse tomber", "oublie ça", "oublie ca"),
-    buyVerbs = setOf("achète", "achete", "acheter", "je veux acheter", "prends", "donne-moi", "donne moi"),
-    sellVerbs = setOf("vends", "vendre", "je veux vendre"),
+    buyVerbs = setOf("achète", "achete", "acheter", "je veux acheter", "prends", "donne-moi", "donne moi", "achetemoi", "achètemoi", "donnemoi"),
+    sellVerbs = setOf("vends", "vendre", "je veux vendre", "vendsmoi", "vendsle"),
     upWords = setOf("oui", "hausse", "monte", "monter", "haut", "au-dessus", "au dessus"),
     downWords = setOf("non", "baisse", "descend", "descendre", "bas", "en-dessous", "en dessous"),
     helloPhrases = setOf(
@@ -574,7 +603,15 @@ val FRENCH_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("oublie ça", "oublie ca", "recommence"),
+    quickSellPhrases = setOf("vends mon trade vite", "vends ma position", "ferme mon trade", "vends maintenant"),
+    cancelSellOrderPhrases = setOf("annule l'ordre de vente", "annuler l'ordre de vente"),
+    noOpenPositions = "Tu n'as aucune position ouverte.",
+    memoryClearedAnswer = "D'accord, j'ai oublié. Que veux-tu faire ?",
+    sellOrderCancelledAnswer = "Ordre de vente annulé.",
+    sellNowPrompt = "Ton {asset} est à {profit} dollars de profit. Vendre maintenant ?",
+    profitTargetSetAnswer = "C'est noté. Je surveille {asset} et je te demanderai de vendre à {profit} dollars de profit."
 )
 
 val PORTUGUESE_VOCAB = LanguageVocab(
@@ -591,8 +628,8 @@ val PORTUGUESE_VOCAB = LanguageVocab(
         "esse não", "esse nao", "de jeito nenhum"
     ),
     cancelWords = setOf("cancela", "cancelar", "para", "esquece", "deixa isso"),
-    buyVerbs = setOf("compra", "comprar", "quero comprar", "me dá", "me da", "pega"),
-    sellVerbs = setOf("vende", "vender", "quero vender"),
+    buyVerbs = setOf("compra", "comprar", "quero comprar", "me dá", "me da", "pega", "comprame", "meda", "medá"),
+    sellVerbs = setOf("vende", "vender", "quero vender", "vendeme", "vendelo"),
     upWords = setOf("sim", "sobe", "subir", "alta", "acima", "para cima"),
     downWords = setOf("não", "nao", "desce", "descer", "baixa", "abaixo", "para baixo"),
     helloPhrases = setOf(
@@ -713,7 +750,15 @@ val PORTUGUESE_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("esquece isso", "esqueça isso", "recomeça"),
+    quickSellPhrases = setOf("vende meu trade rápido", "vende meu trade", "fecha meu trade", "vende agora"),
+    cancelSellOrderPhrases = setOf("cancela a ordem de venda", "cancelar ordem de venda"),
+    noOpenPositions = "Você não tem posições abertas.",
+    memoryClearedAnswer = "Certo, esqueci isso. O que você quer fazer?",
+    sellOrderCancelledAnswer = "Ordem de venda cancelada.",
+    sellNowPrompt = "Seu {asset} está com {profit} dólares de lucro. Vender agora?",
+    profitTargetSetAnswer = "Entendido. Vou acompanhar {asset} e perguntar para vender com {profit} dólares de lucro."
 )
 
 val GERMAN_VOCAB = LanguageVocab(
@@ -730,8 +775,8 @@ val GERMAN_VOCAB = LanguageVocab(
         "auf keinen fall", "keinesfalls"
     ),
     cancelWords = setOf("abbrechen", "stopp", "vergiss es", "lass es"),
-    buyVerbs = setOf("kaufe", "kaufen", "ich will kaufen", "hol", "gib mir", "nimm"),
-    sellVerbs = setOf("verkaufe", "verkaufen", "ich will verkaufen"),
+    buyVerbs = setOf("kaufe", "kaufen", "ich will kaufen", "hol", "gib mir", "nimm", "kaufmir", "gibmir", "holmir"),
+    sellVerbs = setOf("verkaufe", "verkaufen", "ich will verkaufen", "verkaufmir", "verkaufs"),
     upWords = setOf("ja", "hoch", "steigt", "steigen", "oben", "über", "uber"),
     downWords = setOf("nein", "runter", "fällt", "fallt", "fallen", "unten", "unter"),
     helloPhrases = setOf(
@@ -853,7 +898,15 @@ val GERMAN_VOCAB = LanguageVocab(
         Regex("\\bprobe\\s+news\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("vergiss das", "vergiss es", "neu anfangen"),
+    quickSellPhrases = setOf("verkaufe meinen trade schnell", "verkaufe meinen trade", "schließe meinen trade", "jetzt verkaufen"),
+    cancelSellOrderPhrases = setOf("verkaufsauftrag abbrechen", "storniere den verkaufsauftrag"),
+    noOpenPositions = "Du hast keine offenen Positionen.",
+    memoryClearedAnswer = "Okay, vergessen. Was möchtest du tun?",
+    sellOrderCancelledAnswer = "Verkaufsauftrag abgebrochen.",
+    sellNowPrompt = "Dein {asset} ist {profit} Dollar im Gewinn. Jetzt verkaufen?",
+    profitTargetSetAnswer = "Verstanden. Ich beobachte {asset} und frage bei {profit} Dollar Gewinn nach."
 )
 
 val TURKISH_VOCAB = LanguageVocab(
@@ -869,8 +922,8 @@ val TURKISH_VOCAB = LanguageVocab(
         "bu değil", "bu degil", "hiç", "hic"
     ),
     cancelWords = setOf("iptal", "iptal et", "dur", "vazgeç", "vazgec", "unut gitsin"),
-    buyVerbs = setOf("al", "almak", "satın al", "satin al", "almak istiyorum", "bana al", "ver"),
-    sellVerbs = setOf("sat", "satmak", "satmak istiyorum"),
+    buyVerbs = setOf("al", "almak", "satın al", "satin al", "almak istiyorum", "bana al", "ver", "banaal", "satinal"),
+    sellVerbs = setOf("sat", "satmak", "satmak istiyorum", "banasat", "hemen sat"),
     upWords = setOf("evet", "yüksel", "yuksel", "yukarı", "yukari", "artış", "artis", "üst", "ust"),
     downWords = setOf("hayır", "hayir", "düş", "dus", "aşağı", "asagi", "düşüş", "dusus", "alt"),
     helloPhrases = setOf(
@@ -996,7 +1049,15 @@ val TURKISH_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("bunu unut", "unut gitsin", "baştan başla"),
+    quickSellPhrases = setOf("işlemimi hızlı sat", "islemimi hizli sat", "işlemimi sat", "pozisyonumu kapat", "hemen sat"),
+    cancelSellOrderPhrases = setOf("satış emrini iptal et", "satis emrini iptal et"),
+    noOpenPositions = "Açık pozisyonun yok.",
+    memoryClearedAnswer = "Tamam, unuttum. Ne yapmak istersin?",
+    sellOrderCancelledAnswer = "Satış emri iptal edildi.",
+    sellNowPrompt = "{asset} pozisyonun {profit} dolar kârda. Şimdi satılsın mı?",
+    profitTargetSetAnswer = "Tamam. {asset} takip edilecek ve {profit} dolar kârda satmak için soracağım."
 )
 
 val ARABIC_VOCAB = LanguageVocab(
@@ -1011,8 +1072,8 @@ val ARABIC_VOCAB = LanguageVocab(
         "ليس هذا", "ليس ذلك", "هذا ليس", "مستحيل"
     ),
     cancelWords = setOf("ألغ", "الغ", "إلغاء", "الغاء", "توقف", "انسى الأمر", "انسى الامر"),
-    buyVerbs = setOf("اشتر", "اشتري", "شراء", "أريد أن أشتري", "اريد ان اشتري", "خذ", "أعطني", "اعطني"),
-    sellVerbs = setOf("بع", "بيع", "أريد أن أبيع", "اريد ان ابيع"),
+    buyVerbs = setOf("اشتر", "اشتري", "شراء", "أريد أن أشتري", "اريد ان اشتري", "خذ", "أعطني", "اعطني", "اشترلي", "اشتريلي", "اعطيني"),
+    sellVerbs = setOf("بع", "بيع", "أريد أن أبيع", "اريد ان ابيع", "بعلي", "بيعلي"),
     upWords = setOf("نعم", "يرتفع", "ارتفاع", "أعلى", "اعلى", "فوق", "صعود"),
     downWords = setOf("لا", "ينخفض", "انخفاض", "أسفل", "اسفل", "تحت", "هبوط"),
     helloPhrases = setOf(
@@ -1132,7 +1193,15 @@ val ARABIC_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("انسى ذلك", "انس ذلك", "ابدأ من جديد"),
+    quickSellPhrases = setOf("بع صفقتي بسرعة", "أغلق صفقتي", "بعها الآن"),
+    cancelSellOrderPhrases = setOf("ألغ أمر البيع", "الغاء امر البيع"),
+    noOpenPositions = "ليس لديك مراكز مفتوحة.",
+    memoryClearedAnswer = "حسنا، نسيت ذلك. ماذا تريد أن تفعل؟",
+    sellOrderCancelledAnswer = "تم إلغاء أمر البيع.",
+    sellNowPrompt = "صفقتك على {asset} حققت ربحا قدره {profit} دولار. هل نبيع الآن؟",
+    profitTargetSetAnswer = "تم. سأراقب {asset} وأسألك للبيع عند ربح {profit} دولار."
 )
 
 val IGBO_VOCAB = LanguageVocab(
@@ -1140,8 +1209,8 @@ val IGBO_VOCAB = LanguageVocab(
     yesWords = setOf("ee", "e", "ewo", "ọ dị mma", "o di mma", "yes", "ok", "okay", "kwado", "mee ya"),
     noWords = setOf("mba", "no", "ọ bụghị ya", "o bughi ya", "ezighi ezi"),
     cancelWords = setOf("kagbuo", "kwụsị", "kwusi", "cancel", "stop", "hapụ ya", "hapu ya"),
-    buyVerbs = setOf("zụta", "zuta", "zụọ", "zuo", "buy", "gba"),
-    sellVerbs = setOf("ree", "re", "sell"),
+    buyVerbs = setOf("zụta", "zuta", "zụọ", "zuo", "buy", "gba", "zụtaram", "zutaram", "zụọram"),
+    sellVerbs = setOf("ree", "re", "sell", "reerem", "rerem"),
     upWords = setOf("ee", "elu", "yes", "up", "rịa", "ria"),
     downWords = setOf("mba", "ala", "no", "down", "daa"),
     helloPhrases = setOf("ndewo", "kedu", "ụtụtụ ọma", "ututu oma", "ehihie ọma", "mgbede ọma", "hello", "hi"),
@@ -1218,7 +1287,15 @@ val IGBO_VOCAB = LanguageVocab(
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bbeach\\s+coins?\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("chefuo nke ahụ", "chefuo ya", "forget that"),
+    quickSellPhrases = setOf("ree ahịa m ngwa ngwa", "mechie ahịa m", "sell my trade"),
+    cancelSellOrderPhrases = setOf("kagbuo iwu ire", "cancel the sell order"),
+    noOpenPositions = "Ị nweghị ọnọdụ mepere emepe.",
+    memoryClearedAnswer = "Ọ dị mma, echefuru m ya. Gịnị ka ị chọrọ ime?",
+    sellOrderCancelledAnswer = "Akagbuola iwu ire ahụ.",
+    sellNowPrompt = "{asset} gị nwere uru dollar {profit}. Ree ugbu a?",
+    profitTargetSetAnswer = "Anụrụ m. Aga m ele {asset} ma jụọ gị ịre ya na uru dollar {profit}."
 )
 
 val YORUBA_VOCAB = LanguageVocab(
@@ -1226,8 +1303,8 @@ val YORUBA_VOCAB = LanguageVocab(
     yesWords = setOf("bẹẹni", "beeni", "bẹ́ẹ̀ni", "yes", "ok", "okay", "o dara", "ṣe é", "se e", "jẹrisi", "jerisi"),
     noWords = setOf("rara", "rárá", "no", "kì í ṣe", "ki i se", "o ti"),
     cancelWords = setOf("fagilee", "duro", "cancel", "stop", "fi silẹ", "fi sile"),
-    buyVerbs = setOf("ra", "rà", "fẹ ra", "fe ra", "buy"),
-    sellVerbs = setOf("ta", "tà", "fẹ ta", "fe ta", "sell"),
+    buyVerbs = setOf("ra", "rà", "fẹ ra", "fe ra", "buy", "bamire", "bamira", "ba mi ra", "bá mi ra"),
+    sellVerbs = setOf("ta", "tà", "fẹ ta", "fe ta", "sell", "bamita", "ba mi ta", "bá mi ta"),
     upWords = setOf("bẹẹni", "beeni", "oke", "òkè", "yes", "up"),
     downWords = setOf("rara", "isale", "ìsàlẹ̀", "no", "down"),
     helloPhrases = setOf("bawo", "báwo", "ẹ n lẹ", "e n le", "ẹ kaarọ", "e kaaro", "ẹ kasan", "e kasan", "hello", "hi"),
@@ -1305,7 +1382,15 @@ val YORUBA_VOCAB = LanguageVocab(
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bbeach\\s+coins?\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("gbagbe yen", "gbàgbé yẹn", "forget that"),
+    quickSellPhrases = setOf("ta iṣowo mi ni kiakia", "ta isowo mi", "pa iṣowo mi", "sell my trade"),
+    cancelSellOrderPhrases = setOf("fagilee aṣẹ tita", "fagilee ase tita", "cancel the sell order"),
+    noOpenPositions = "O ko ni ipo ti o ṣii.",
+    memoryClearedAnswer = "O dara, mo ti gbagbe rẹ. Kini o fẹ ṣe?",
+    sellOrderCancelledAnswer = "A ti fagilee aṣẹ tita naa.",
+    sellNowPrompt = "{asset} rẹ ti ni ere dọla {profit}. Ta a bayii?",
+    profitTargetSetAnswer = "Mo gbọ. Ma tọju {asset} ki n si beere lati ta ni ere dọla {profit}."
 )
 
 val HAUSA_VOCAB = LanguageVocab(
@@ -1313,8 +1398,8 @@ val HAUSA_VOCAB = LanguageVocab(
     yesWords = setOf("eh", "i", "haka ne", "daidai", "tabbas", "yes", "ok", "okay", "tabbatar"),
     noWords = setOf("a'a", "aa", "babu", "no", "ba haka ba"),
     cancelWords = setOf("soke", "dakata", "cancel", "stop", "bar shi"),
-    buyVerbs = setOf("saya", "sayi", "sayo", "ina son saya", "buy"),
-    sellVerbs = setOf("sayar", "sai da", "ina son sayar", "sell"),
+    buyVerbs = setOf("saya", "sayi", "sayo", "ina son saya", "buy", "sayamin", "sayomin"),
+    sellVerbs = setOf("sayar", "sai da", "ina son sayar", "sell", "sayarmin", "saidamin"),
     upWords = setOf("eh", "sama", "hawa", "yes", "up"),
     downWords = setOf("a'a", "kasa", "ƙasa", "faduwa", "no", "down"),
     helloPhrases = setOf("sannu", "barka", "ina kwana", "ina wuni", "hello", "hi"),
@@ -1392,7 +1477,15 @@ val HAUSA_VOCAB = LanguageVocab(
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bbeach\\s+coins?\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("manta da haka", "manta da shi", "forget that"),
+    quickSellPhrases = setOf("sayar da cinikina da sauri", "sayar da cinikina", "rufe cinikina", "sell my trade"),
+    cancelSellOrderPhrases = setOf("soke odar sayarwa", "cancel the sell order"),
+    noOpenPositions = "Ba ka da matsayi a bude.",
+    memoryClearedAnswer = "To, na manta da haka. Me kake son yi?",
+    sellOrderCancelledAnswer = "An soke odar sayarwa.",
+    sellNowPrompt = "{asset} dinka yana da ribar dala {profit}. A sayar yanzu?",
+    profitTargetSetAnswer = "Na gane. Zan kalli {asset} kuma in tambaye ka a sayar idan riba ta kai dala {profit}."
 )
 
 val HEBREW_VOCAB = LanguageVocab(
@@ -1400,8 +1493,8 @@ val HEBREW_VOCAB = LanguageVocab(
     yesWords = setOf("כן", "נכון", "בסדר", "מאשר", "תאשר", "בטח", "יאללה", "yes", "ok"),
     noWords = setOf("לא", "ממש לא", "טעות", "לא נכון", "no"),
     cancelWords = setOf("בטל", "ביטול", "עצור", "תבטל", "cancel", "stop"),
-    buyVerbs = setOf("קנה", "לקנות", "תקנה", "אני רוצה לקנות", "buy"),
-    sellVerbs = setOf("מכור", "למכור", "תמכור", "אני רוצה למכור", "sell"),
+    buyVerbs = setOf("קנה", "לקנות", "תקנה", "אני רוצה לקנות", "buy", "תקנהלי", "קנהלי"),
+    sellVerbs = setOf("מכור", "למכור", "תמכור", "אני רוצה למכור", "sell", "תמכורלי", "מכורלי"),
     upWords = setOf("כן", "למעלה", "עולה", "מעל", "yes", "up"),
     downWords = setOf("לא", "למטה", "יורד", "מתחת", "no", "down"),
     helloPhrases = setOf("שלום", "היי", "אהלן", "בוקר טוב", "ערב טוב", "hello", "hi"),
@@ -1479,7 +1572,15 @@ val HEBREW_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("שכח מזה", "תשכח מזה", "התחל מחדש"),
+    quickSellPhrases = setOf("מכור את העסקה שלי מהר", "מכור את העסקה שלי", "סגור את העסקה שלי", "מכור עכשיו"),
+    cancelSellOrderPhrases = setOf("בטל את פקודת המכירה", "בטל פקודת מכירה"),
+    noOpenPositions = "אין לך פוזיציות פתוחות.",
+    memoryClearedAnswer = "בסדר, שכחתי מזה. מה תרצה לעשות?",
+    sellOrderCancelledAnswer = "פקודת המכירה בוטלה.",
+    sellNowPrompt = "{asset} שלך ברווח של {profit} דולר. למכור עכשיו?",
+    profitTargetSetAnswer = "הבנתי. אעקוב אחרי {asset} ואשאל אם למכור ברווח של {profit} דולר."
 )
 
 val CHINESE_VOCAB = LanguageVocab(
@@ -1487,8 +1588,8 @@ val CHINESE_VOCAB = LanguageVocab(
     yesWords = setOf("是", "是的", "对", "好", "好的", "确认", "确定", "没问题", "yes", "ok"),
     noWords = setOf("不", "不是", "不对", "不要", "no"),
     cancelWords = setOf("取消", "停止", "算了", "cancel", "stop"),
-    buyVerbs = setOf("买", "买入", "购买", "我想买", "buy"),
-    sellVerbs = setOf("卖", "卖出", "出售", "我想卖", "sell"),
+    buyVerbs = setOf("买", "买入", "购买", "我想买", "buy", "帮我买", "给我买"),
+    sellVerbs = setOf("卖", "卖出", "出售", "我想卖", "sell", "帮我卖", "给我卖", "平仓"),
     upWords = setOf("是", "涨", "看涨", "上", "高于", "yes", "up"),
     downWords = setOf("否", "跌", "看跌", "下", "低于", "no", "down"),
     helloPhrases = setOf("你好", "您好", "嗨", "早上好", "下午好", "晚上好", "hello", "hi"),
@@ -1563,5 +1664,13 @@ val CHINESE_VOCAB = LanguageVocab(
         Regex("\\bprognose\\b", RegexOption.IGNORE_CASE) to "prognos",
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
-    )
+    ),
+    forgetPhrases = setOf("忘掉那个", "忘记刚才的", "重新开始"),
+    quickSellPhrases = setOf("快速卖出我的交易", "卖出我的交易", "平掉我的仓位", "现在卖出"),
+    cancelSellOrderPhrases = setOf("取消卖出订单", "取消止盈"),
+    noOpenPositions = "你没有未平仓位。",
+    memoryClearedAnswer = "好的，我已经忘掉了。你想做什么？",
+    sellOrderCancelledAnswer = "卖出订单已取消。",
+    sellNowPrompt = "你的{asset}已盈利{profit}美元。现在卖出吗？",
+    profitTargetSetAnswer = "明白。我会关注{asset}，在盈利达到{profit}美元时询问你是否卖出。"
 )
