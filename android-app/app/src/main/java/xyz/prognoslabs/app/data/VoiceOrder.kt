@@ -1080,6 +1080,45 @@ private fun resolvePendingAnswer(
     language: VoiceLanguage
 ): VoiceParseResult? {
     val vocab = vocabFor(language)
+    // v1.1.34: the app asked "Which market?" and the answer names
+    // just the coin ("Bitcoin"). Continue the order the user already
+    // started instead of resetting: the side and amount from the
+    // pending carry over, and only the missing piece is asked next.
+    val namedAsset = assetMention(clean)?.first
+    if (pending.asset == null && namedAsset != null) {
+        val named = markets.filter { it.asset == namedAsset }
+        if (named.isEmpty()) return VoiceParseResult.AskAgain(vocab.askMarket, pending)
+        if (named.size > 1) {
+            return VoiceParseResult.AskAgain(
+                disambiguationMessage(namedAsset, named),
+                pending.copy(asset = namedAsset, candidateIds = named.map { it.id })
+            )
+        }
+        val market = named.first()
+        val side = pending.side ?: return VoiceParseResult.AskAgain(
+            "I did not catch whether to buy up or sell down. Say it again.",
+            pending.copy(asset = namedAsset, candidateIds = listOf(market.id), marketId = market.id)
+        )
+        val amount = pending.amountUsd ?: return VoiceParseResult.AskAgain(
+            vocab.askAmount,
+            pending.copy(asset = namedAsset, side = side, candidateIds = listOf(market.id), marketId = market.id, suggestedAmountUsd = 50.0)
+        )
+        val amountErr = orderAmountError(formatVoiceAmount(amount))
+        if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
+        if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+        val sideWord = if (side == TradeSide.UP) "Yes" else "No"
+        val verb = if (side == TradeSide.UP) "Buy" else "Sell"
+        val readback = "$verb ${formatVoiceAmount(amount)} $sideWord on ${marketShortLabel(market)}"
+        return VoiceParseResult.Order(
+            VoiceOrder(
+                marketId = market.id,
+                marketLabel = marketShortLabel(market),
+                side = side,
+                amountUsd = amount,
+                readback = readback
+            )
+        )
+    }
     val numbers = spokenNumbers(clean, language)
     val hasPriceWord = lower.contains("above") || lower.contains("over") ||
         lower.contains("below") || lower.contains("under")
@@ -1299,7 +1338,15 @@ fun parseVoiceUtterance(
 
     if (candidates.isEmpty()) {
         return if (asset == null) {
-            VoiceParseResult.AskAgain(vocab.askMarket)
+            // v1.1.34: the question carries the order so far, so the
+            // answer ("Bitcoin") continues it instead of resetting.
+            // The amount is the first number said, when no price
+            // limit owns it; otherwise the amount is asked next.
+            val saidAmount = if (limit == null) spokenNumbers(clean, language).firstOrNull()?.value else null
+            VoiceParseResult.AskAgain(
+                vocab.askMarket,
+                PendingDisambiguation(asset = null, side = side, amountUsd = saidAmount, candidateIds = emptyList())
+            )
         } else {
             VoiceParseResult.AskAgain("I could not find a $asset market open right now. Say it again.")
         }

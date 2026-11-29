@@ -507,7 +507,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
      * the order is refused). While set, final results are challenge
      * answers, not new orders. */
     private var voicePendingChallenge: String? = null
-    private var voiceChallengeAttempts = 0
+    private var voiceCheckAttempts = 0
     private var awaitingChallengeWords = false
 
     /** The confirm card is listening for a spoken yes or no. Two
@@ -1799,7 +1799,7 @@ private fun restartListening() {
     private fun clearChallengeState() {
         awaitingChallengeWords = false
         voicePendingChallenge = null
-        voiceChallengeAttempts = 0
+        voiceCheckAttempts = 0
     }
 
     /** Voice check pass, after the words: the app shows a fresh
@@ -1815,7 +1815,7 @@ private fun restartListening() {
     voicePendingChallenge = pickChallengePhrase(
         vocabFor(_voiceLanguage.value).challengePhrases, Random.Default
     )
-    voiceChallengeAttempts = 0
+    voiceCheckAttempts = 0
     awaitingChallengeWords = true
     val challenge = voicePendingChallenge ?: return
     _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.WORDS)
@@ -1830,24 +1830,19 @@ private fun restartListening() {
         mapOf(AnalyticsEvents.PARAM_SUCCESS to matched.toString())
     )
     if (!matched) {
-        voiceChallengeAttempts++
-        if (voiceChallengeAttempts >= 2) {
-            val heard = voicePendingHeard
-            if (heard != null) recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
-            voicePendingOrder = null
-            voicePendingHeard = null
-            clearChallengeState()
-            _voiceSheet.value = VoiceSheet.Message(
-                "That was not the phrase I asked for, so I will not place the order by voice. The tap buttons still work.",
-                isError = true
-            )
-            return
-        }
-        _voiceSheet.value = VoiceSheet.VoiceCheck(
-            challenge, VoiceCheckPhase.WORDS,
-            note = "That was not the phrase. Say it again."
+        // v1.1.34: a failed check retries the phrase with the order
+        // intact, up to three tries. Only the last failure cancels
+        // the order, so a misheard phrase no longer ends the call.
+        if (retryVoiceCheck("That was not the phrase. Say it again.")) return
+        val heard = voicePendingHeard
+        if (heard != null) recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
+        voicePendingOrder = null
+        voicePendingHeard = null
+        clearChallengeState()
+        _voiceSheet.value = VoiceSheet.Message(
+            "That was not the phrase I asked for, so I will not place the order by voice. The tap buttons still work.",
+            isError = true
         )
-        restartListening()
         return
     }
 
@@ -1870,14 +1865,27 @@ private fun restartListening() {
     }
 }
 
+    /** v1.1.34: a failed voice check retries the challenge phrase
+     * with the order intact, up to three tries in total across the
+     * phrase match and the voice match. Returns true when it
+     * retried; false means the order is cancelled by the caller. */
+    private fun retryVoiceCheck(note: String): Boolean {
+        voiceCheckAttempts++
+        if (voiceCheckAttempts >= 3) return false
+        val challenge = voicePendingChallenge ?: return false
+        awaitingChallengeWords = true
+        _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.WORDS, note = note)
+        restartListening()
+        return true
+    }
+
     private fun handleVoiceCheckResult(sample: VoiceEngine.VoiceSample, session: Int) {
         if (session != voiceSession) return // dismissed or moved on; ignore it
         val order = voicePendingOrder ?: return
         val heard = voicePendingHeard ?: return
         val challenge = voicePendingChallenge
-        voicePendingOrder = null
-        voicePendingHeard = null
-        voicePendingChallenge = null
+        // v1.1.34: the pending order stays put until the check
+        // passes or finally fails, so a retry still has it.
         viewModelScope.launch(Dispatchers.Default) {
             val pcm = (sample as? VoiceEngine.VoiceSample.Captured)?.pcm
             // The feature check runs on the challenge words, not the
@@ -1896,22 +1904,36 @@ private fun restartListening() {
     private fun onVoiceOrder(heard: String, order: VoiceOrder, check: VoiceCheck) {
         when (check) {
             VoiceCheck.UNAVAILABLE -> {
-                // No usable audio: the lock cannot check, so the order
-                // does not go through by voice. The tap buttons stay.
+                // No usable audio: retry the phrase with the order
+                // intact. Only the last failure cancels it.
+                if (retryVoiceCheck("I could not check your voice this time. Say the phrase again.")) return
                 recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
+                voicePendingOrder = null
+                voicePendingHeard = null
+                clearChallengeState()
                 _voiceSheet.value = VoiceSheet.Message(
                     "I could not check your voice this time, so I will not place the order by voice. The tap buttons still work.",
                     isError = true
                 )
             }
             VoiceCheck.NOT_MATCHED -> {
+                // v1.1.34: the voice did not match, but the order
+                // stays and the phrase can be tried again, up to
+                // three tries. Only the last failure locks it out.
+                if (retryVoiceCheck("That did not sound like your voice. Say the phrase again.")) return
                 recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
+                voicePendingOrder = null
+                voicePendingHeard = null
+                clearChallengeState()
                 _voiceSheet.value = VoiceSheet.Message(
                     "That did not sound like your voice. Voice trading is locked to the voice you set up.",
                     isError = true
                 )
             }
             VoiceCheck.MATCHED -> {
+                voicePendingOrder = null
+                voicePendingHeard = null
+                clearChallengeState()
                 val ready = _tradingState.value is TradingState.Ready
                 _voiceSheet.value = VoiceSheet.Confirm(order, ready)
                 // The read-back is on screen; the user answers it
@@ -1966,7 +1988,18 @@ private fun restartListening() {
         voiceSession++ // a pending listen result is stale; ignore it
         voiceEngine.stopListening()
         val order = sheet.order
-        if (!sheet.tradingReady || _tradingState.value !is TradingState.Ready) return
+        // v1.1.34: a yes when trading is not ready used to die
+        // silently, no biometric, no message, nothing. Say why.
+        if (!sheet.tradingReady || _tradingState.value !is TradingState.Ready) {
+            val reason = when (_tradingState.value) {
+                is TradingState.NotLinked -> "Please link your wallet to Prognos Labs first."
+                is TradingState.Linked -> "Your wallet is linked, but I have no trading session for it yet. Link it again from the Wallet screen."
+                is TradingState.Unreachable -> "I cannot reach the trading server right now. Try again in a moment."
+                else -> "Trading is not ready yet. Trading opens 2 December."
+            }
+            _voiceSheet.value = VoiceSheet.Message(reason, isError = true)
+            return
+        }
 
         val market = _home.value.markets.find { it.id == order.marketId }
             ?: _detail.value.market?.takeIf { it.id == order.marketId }

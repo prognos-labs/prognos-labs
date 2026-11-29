@@ -37,8 +37,8 @@ class V1114Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(43, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.33", BuildConfig.VERSION_NAME)
+        assertEquals(44, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.34", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: settings are compact drop-down rows ----

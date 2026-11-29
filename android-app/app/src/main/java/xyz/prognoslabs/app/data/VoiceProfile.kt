@@ -102,8 +102,21 @@ fun challengeMatches(heard: String, challenge: String, language: VoiceLanguage =
     val challengeWords = challenge.lowercase(Locale.US)
         .split(Regex("\\s+")).filter { it.isNotBlank() }
     if (challengeWords.isEmpty()) return false
-    if (heardWords.size < challengeWords.size) return false
-    return heardWords.windowed(challengeWords.size).any { it == challengeWords }
+    // v1.1.34: the recognizer mishears words, so the phrase need not
+    // match exactly. Most of the words, in order, is enough to know
+    // the user said the phrase; the voiceprint below is the real
+    // identity check, not this word match. A short phrase needs all
+    // but one word; a longer one needs two thirds of them.
+    var matched = 0
+    var hi = 0
+    for (cw in challengeWords) {
+        while (hi < heardWords.size && heardWords[hi] != cw) hi++
+        if (hi >= heardWords.size) break
+        matched++
+        hi++
+    }
+    val needed = (challengeWords.size * 2 + 2) / 3
+    return matched >= needed
 }
 
 data class VoiceFeatures(
@@ -364,10 +377,15 @@ fun voiceMatchDistance(profile: VoiceProfile, features: VoiceFeatures): Double {
  * Whether a fresh reading belongs to the enrolled voice. Pitch is
  * the most speaker-specific feature, so it gets its own stricter
  * check on top of the overall distance.
+ * v1.1.34: the limits were rejecting the enrolled voice itself.
+ * A real voice moves between readings (mic distance, background
+ * noise, a cold), and the challenge audio the features come from
+ * is short, so the limits are looser now. The phrase match and the
+ * read-back yes stay as the other checks.
  */
 fun voiceMatches(profile: VoiceProfile, features: VoiceFeatures): Boolean {
     val pitchZ = z(features.meanF0Hz, profile.means.meanF0Hz, profile.stds.meanF0Hz, 12.0)
-    return pitchZ < 2.5 && voiceMatchDistance(profile, features) < 2.0
+    return pitchZ < 3.5 && voiceMatchDistance(profile, features) < 3.0
 }
 
 /** The voice-lock decision for one spoken order. */
