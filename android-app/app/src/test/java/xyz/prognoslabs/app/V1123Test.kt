@@ -38,8 +38,8 @@ class V1123Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 44"))
-        assertTrue(gradle.contains("versionName = \"1.1.34\""))
+        assertTrue(gradle.contains("versionCode = 45"))
+        assertTrue(gradle.contains("versionName = \"1.1.35\""))
     }
 
     // ---- The hint: only the languages Groq cannot detect ----

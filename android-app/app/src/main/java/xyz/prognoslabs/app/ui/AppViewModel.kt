@@ -177,8 +177,11 @@ sealed class VoiceSheet {
     /** Read-back: the order in plain words, answered by voice.
      * v1.1.16: no Confirm / Cancel buttons any more, so no price
      * or share count is carried: you say yes or no out loud, and
-     * hanging up cancels. */
-    data class Confirm(val order: VoiceOrder, val tradingReady: Boolean) : VoiceSheet()
+     * hanging up cancels. v1.1.35: [note] is a plain line shown
+     * under the read-back when the order reached it after a failed
+     * voice check, so the user knows the fingerprint will confirm
+     * it is them. */
+    data class Confirm(val order: VoiceOrder, val tradingReady: Boolean, val note: String? = null) : VoiceSheet()
 
     /** v1.1.14: the order is being placed, visibly inside the sheet:
      * the order card stays on screen with a spinner while the same
@@ -1246,10 +1249,22 @@ private fun restartListening() {
         }
     }
 
-    voiceEngine.startListening { event ->
+    voiceEngine.startListening(shortAnswer = shortAnswerListen) { event ->
         viewModelScope.launch { handleVoiceEvent(event, session) }
     }
 }
+
+    /**
+     * v1.1.35: true when this listen expects a short answer, so the
+     * mic closes sooner and the answer comes back faster: picking
+     * between markets, saying the challenge phrase, or answering
+     * the read-back with yes or no. A full question or order keeps
+     * the long silence, so a pause between two sentences does not
+     * cut it off.
+     */
+    private val shortAnswerListen: Boolean
+        get() = voicePendingDisambiguation != null ||
+            awaitingChallengeWords || awaitingConfirmation
 
     /** Stops listening. Stops whichever voice pass is running: the
      * words pass, or the voice check pass. Stopping the check pass
@@ -1860,7 +1875,11 @@ private fun restartListening() {
     _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.VOICE)
     voiceSession++
     val session = voiceSession
-    voiceEngine.startVoiceCapture(maxSeconds = 5) { sample ->
+    // v1.1.35: the challenge phrase is two words, so the mic
+    // closes after 700 ms of silence, same as the other short
+    // answers. The first pass (above) uses the same short silence
+    // through restartListening.
+    voiceEngine.startVoiceCapture(maxSeconds = 5, shortAnswer = true) { sample ->
         viewModelScope.launch { handleVoiceCheckResult(sample, session) }
     }
 }
@@ -1905,29 +1924,23 @@ private fun restartListening() {
         when (check) {
             VoiceCheck.UNAVAILABLE -> {
                 // No usable audio: retry the phrase with the order
-                // intact. Only the last failure cancels it.
+                // intact. Only the last failure moves on, and it
+                // moves on to the read-back, not a cancellation.
                 if (retryVoiceCheck("I could not check your voice this time. Say the phrase again.")) return
-                recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
-                voicePendingOrder = null
-                voicePendingHeard = null
-                clearChallengeState()
-                _voiceSheet.value = VoiceSheet.Message(
-                    "I could not check your voice this time, so I will not place the order by voice. The tap buttons still work.",
-                    isError = true
+                proceedToConfirmAfterVoiceMiss(
+                    order,
+                    "I could not check your voice this time, so your fingerprint will confirm it is you."
                 )
             }
             VoiceCheck.NOT_MATCHED -> {
                 // v1.1.34: the voice did not match, but the order
                 // stays and the phrase can be tried again, up to
-                // three tries. Only the last failure locks it out.
+                // three tries. Only the last failure moves on, and
+                // it moves on to the read-back, not a cancellation.
                 if (retryVoiceCheck("That did not sound like your voice. Say the phrase again.")) return
-                recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
-                voicePendingOrder = null
-                voicePendingHeard = null
-                clearChallengeState()
-                _voiceSheet.value = VoiceSheet.Message(
-                    "That did not sound like your voice. Voice trading is locked to the voice you set up.",
-                    isError = true
+                proceedToConfirmAfterVoiceMiss(
+                    order,
+                    "I could not match your voice this time, so your fingerprint will confirm it is you."
                 )
             }
             VoiceCheck.MATCHED -> {
@@ -1945,6 +1958,29 @@ private fun restartListening() {
                 restartListening()
             }
         }
+    }
+
+    /**
+     * v1.1.35: after three failed voice checks, the order still
+     * goes to the read-back. The voice similarity check is a first
+     * check, not the proof: the challenge words plus the read-back
+     * yes plus the fingerprint before any trade executes still
+     * gate every trade, and a voice miss must never cancel an
+     * order the user asked for. Flint's own voice failed the check
+     * three times in his phone test, and the order died each time
+     * with nothing to show for it. No CANCELLED history entry is
+     * recorded: nothing was cancelled.
+     */
+    private fun proceedToConfirmAfterVoiceMiss(order: VoiceOrder, note: String) {
+        voicePendingOrder = null
+        voicePendingHeard = null
+        clearChallengeState()
+        val ready = _tradingState.value is TradingState.Ready
+        _voiceSheet.value = VoiceSheet.Confirm(order, ready, note = note)
+        awaitingConfirmation = true
+        confirmUnclearTries = 0
+        _confirmListening.value = true
+        restartListening()
     }
 
     /** The user confirmed the read-back: place it through the same
@@ -2375,7 +2411,9 @@ private fun restartListening() {
         _enrollState.value = _enrollState.value.copy(current = index, listening = true, error = null)
         voiceSession++
         val session = voiceSession
-        voiceEngine.startVoiceCapture(maxSeconds = 10) { sample ->
+        // v1.1.35: one short phrase per capture, so the mic closes
+        // after 700 ms of silence.
+        voiceEngine.startVoiceCapture(maxSeconds = 10, shortAnswer = true) { sample ->
             viewModelScope.launch { handleEnrollCapture(sample, session, index) }
         }
     }

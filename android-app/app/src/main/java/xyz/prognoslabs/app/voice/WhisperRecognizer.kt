@@ -46,6 +46,12 @@ class WhisperRecognizer(
          * same 1200 ms, so the two paths cannot drift apart. */
         const val SILENCE_TO_FINAL_MS = 1200L
 
+        /** v1.1.35: the short-answer version of the same silence.
+         * A short answer ("yes", a time, the challenge phrase) has
+         * no second sentence coming, so 700 ms is enough, and the
+         * answer reaches the user about half a second sooner. */
+        const val SILENCE_TO_FINAL_SHORT_MS = 700L
+
         /** Hard cap on a single utterance segment. */
         const val MAX_SEGMENT_SECONDS = 30
 
@@ -103,9 +109,10 @@ class WhisperRecognizer(
         fun shouldFinalize(
             speechHeard: Boolean,
             silenceMs: Long,
-            segmentMs: Long
+            segmentMs: Long,
+            silenceToFinalMs: Long = SILENCE_TO_FINAL_MS
         ): Boolean =
-            (speechHeard && silenceMs >= SILENCE_TO_FINAL_MS) ||
+            (speechHeard && silenceMs >= silenceToFinalMs) ||
                 segmentMs >= MAX_SEGMENT_SECONDS * 1000L
     }
 
@@ -126,6 +133,15 @@ class WhisperRecognizer(
      * means the constructor lambda decides, as before.
      */
     private var languageOverride: String? = null
+
+    /**
+     * v1.1.35: true when this listen expects a short answer ("yes",
+     * a time, the challenge phrase). The gate then closes the mic
+     * after 700 ms of silence instead of 1200 ms. Set by the
+     * engine before each listen; a full question keeps the long
+     * silence.
+     */
+    var shortAnswer: Boolean = false
 
     fun setLanguageCode(code: String?) {
         languageOverride = code
@@ -244,6 +260,8 @@ class WhisperRecognizer(
     private fun runLoop(rec: AudioRecord) {
         val segment = ByteArrayOutputStream()
         val gate = VoiceGate()
+        gate.silenceToFinalMs =
+            if (shortAnswer) SILENCE_TO_FINAL_SHORT_MS else SILENCE_TO_FINAL_MS
 
         // Pre-roll: frames heard before the gate confirms speech
         // (calibration frames and the first onset frame) are kept,

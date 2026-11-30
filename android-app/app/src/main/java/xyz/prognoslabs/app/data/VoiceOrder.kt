@@ -1043,21 +1043,149 @@ private fun disambiguationMessage(asset: String?, candidates: List<Market>): Str
     return "I found more than one $asset market. Say the price or the time."
 }
 
+/** Month names, so a date is never mistaken for an amount: "buy
+ * Bitcoin November 30" names the day, not $30. Full names and the
+ * usual three-letter forms. */
+private val MONTH_NAMES = setOf(
+    "january", "jan", "february", "feb", "march", "mar", "april", "apr",
+    "may", "june", "jun", "july", "jul", "august", "aug", "september",
+    "sep", "sept", "october", "oct", "november", "nov", "december", "dec"
+)
+
+private val MONTH_FULL_NAMES = mapOf(
+    "jan" to "january", "feb" to "february", "mar" to "march",
+    "apr" to "april", "jun" to "june", "jul" to "july",
+    "aug" to "august", "sep" to "september", "sept" to "september",
+    "oct" to "october", "nov" to "november", "dec" to "december"
+)
+
+/** True when [number] is the day of a month ("November 30", "30
+ * November"), not an amount or a price. The token right before or
+ * right after the number must be a month name. */
+private fun isDateNumber(text: String, number: SpokenNumber): Boolean {
+    val tokens = tokenize(text)
+    val before = tokens.filter { it.end <= number.start }.maxByOrNull { it.end }
+    if (before != null && before.word.lowercase() in MONTH_NAMES) return true
+    val after = tokens.filter { it.start >= number.end }.minByOrNull { it.start }
+    if (after != null && after.word.lowercase() in MONTH_NAMES) return true
+    return false
+}
+
+/** The month and day the user named ("November 30"), with the month
+ * in full, or null when the sentence names no date. */
+private fun namedMonthDay(lower: String): Pair<String, Int>? {
+    val tokens = tokenize(lower)
+    for (i in tokens.indices) {
+        val w = tokens[i].word.lowercase()
+        if (w in MONTH_NAMES) {
+            val full = MONTH_FULL_NAMES[w] ?: w
+            val next = tokens.getOrNull(i + 1)?.word?.let { digitNumber(it)?.toInt() }
+            if (next != null) return full to next
+            val prev = tokens.getOrNull(i - 1)?.word?.let { digitNumber(it)?.toInt() }
+            if (prev != null) return full to prev
+        }
+    }
+    return null
+}
+
+/** The date inside a market question ("December 1"), or null when
+ * the question names no date. */
+private fun marketDate(question: String): String? {
+    val m = Regex("""(january|february|march|april|may|june|july|august|september|october|november|december)\s+(\d{1,2})""", RegexOption.IGNORE_CASE)
+        .find(question) ?: return null
+    return "${m.groupValues[1].lowercase()} ${m.groupValues[2].toInt()}"
+}
+
+/**
+ * v1.1.35: when the user names a date and no open market for the
+ * coin is on that date, say so instead of silently offering another
+ * date's windows. Flint said "November 30" and the app offered
+ * December 1 windows without a word, then read back a December 1
+ * order. Empty when no date was named or the date matches.
+ */
+private fun dateMismatchNote(asset: String?, candidates: List<Market>, lower: String): String {
+    val named = namedMonthDay(lower) ?: return ""
+    val namedText = "${named.first.replaceFirstChar { it.uppercase() }} ${named.second}"
+    if (candidates.any { it.question.lowercase().contains(namedText.lowercase()) }) return ""
+    val next = candidates.firstNotNullOfOrNull { marketDate(it.question) } ?: return ""
+    val nextText = next.replaceFirstChar { it.uppercase() }
+    val coin = asset ?: "Bitcoin"
+    return "I don't see a $namedText $coin market open right now. The next ones are $nextText. "
+}
+
+/** One time of day as spoken or as written in a market question. */
+private data class TimeOfDay(val hour: Int, val minute: Int, val ampm: String?)
+
+/** True when two times name the same moment. A missing am/pm on
+ * either side is a wildcard: "9.05" matches "9:05AM". */
+private fun timesMatch(a: TimeOfDay, b: TimeOfDay): Boolean =
+    a.hour == b.hour && a.minute == b.minute &&
+        (a.ampm == null || b.ampm == null || a.ampm == b.ampm)
+
+/** Every time in a sentence ("9.05am to 9.10am" gives two), in
+ * order. The am/pm marker is optional. */
+private fun namedTimes(lower: String): List<TimeOfDay> {
+    val re = Regex("""(\d{1,2})[:.](\d{2})(?:\s*([ap])\.?\s*m\.?)?""")
+    return re.findAll(lower).map {
+        TimeOfDay(
+            it.groupValues[1].toInt(),
+            it.groupValues[2].toInt(),
+            it.groupValues[3].takeIf { s -> s.isNotEmpty() }
+        )
+    }.toList()
+}
+
+/** The start and end of the time window in a market question
+ * ("9:00AM-9:05AM"), or null when the question has no window. */
+private fun marketWindowTimes(question: String): Pair<TimeOfDay, TimeOfDay>? {
+    val times = namedTimes(question.lowercase())
+    if (times.size < 2) return null
+    return times[0] to times[1]
+}
+
+/**
+ * v1.1.35: when several markets tie, prefer the one whose window
+ * starts at the first time the user named. "9:05 to 9:10" must not
+ * fall to the 9:00-9:05 window just because it expires sooner.
+ */
+private fun preferNamedWindow(tied: List<Market>, lower: String): Market? {
+    val named = namedTimes(lower)
+    if (named.isEmpty()) return null
+    val starts = tied.filter { m ->
+        val w = marketWindowTimes(m.question)
+        w != null && timesMatch(named[0], w.first)
+    }
+    if (starts.isEmpty()) return null
+    return starts.minByOrNull { if (it.end > 0) it.end else Long.MAX_VALUE }
+}
+
 /**
  * v1.1.31: one market's score when the user is picking between
  * markets for the same coin. A number from the market's own
  * question counts most; the above/below word counts a little; a
  * time the user named ("the 6:35 one") counts as much as the
  * number, because the 5-minute markets differ by time, not price.
+ *
+ * v1.1.35: a time range names TWO times, and one time matches both
+ * the window that ends at it and the window that starts at it
+ * ("9:05" is in "9:00AM-9:05AM" and in "9:05AM-9:10AM"). The old
+ * score looked at the first time only, so "9.05am to 9.10am" tied
+ * the two windows and the soonest-expiring tie-break picked the
+ * 9:00-9:05 market, the wrong one. Score the whole range: the
+ * start and the end each count, so the named window wins outright.
  */
 private fun disambiguationScore(lower: String, market: Market, numbers: List<SpokenNumber>): Int {
     var score = 0
     for (n in numbers) if (numberAppearsIn(market.question, n.value)) score += 2
     if ((lower.contains("above") || lower.contains("over")) && market.question.lowercase().contains("above")) score += 1
     if ((lower.contains("below") || lower.contains("under")) && market.question.lowercase().contains("below")) score += 1
-    val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
-    val time = timeRaw?.replace('.', ':')
-    if (time != null && market.question.contains(time)) score += 2
+    val named = namedTimes(lower)
+    val window = marketWindowTimes(market.question)
+    if (named.isNotEmpty() && window != null) {
+        if (timesMatch(named[0], window.first)) score += 2
+        if (named.size >= 2 && timesMatch(named[1], window.second)) score += 2
+        if (named.size == 1 && timesMatch(named[0], window.second)) score += 1
+    }
     return score
 }
 
@@ -1119,7 +1247,7 @@ private fun resolvePendingAnswer(
             )
         )
     }
-    val numbers = spokenNumbers(clean, language)
+    val numbers = spokenNumbers(clean, language).filter { !isDateNumber(clean, it) }
     val hasPriceWord = lower.contains("above") || lower.contains("over") ||
         lower.contains("below") || lower.contains("under")
     val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
@@ -1143,13 +1271,19 @@ private fun resolvePendingAnswer(
         }
     }
     if (best == null || bestScore == 0) {
-        return VoiceParseResult.AskAgain(disambiguationMessage(pending.asset, candidates), pending)
+        return VoiceParseResult.AskAgain(
+            dateMismatchNote(pending.asset, candidates, lower) +
+                disambiguationMessage(pending.asset, candidates),
+            pending
+        )
     }
     if (tied.size > 1) {
-        // Same price, different windows: the soonest-expiring
-        // market, and the read-back names its window, so the user
-        // can still say no.
-        best = tied.minByOrNull { if (it.end > 0) it.end else Long.MAX_VALUE } ?: best
+        // Same price, different windows: the window that starts at
+        // the time the user named first (v1.1.35), otherwise the
+        // soonest-expiring market, and the read-back names its
+        // window, so the user can still say no.
+        best = preferNamedWindow(tied, lower)
+            ?: tied.minByOrNull { if (it.end > 0) it.end else Long.MAX_VALUE } ?: best
     }
     val market = best!!
     // No limit phrase is stripped here: "above" in "above 58k"
@@ -1342,7 +1476,9 @@ fun parseVoiceUtterance(
             // answer ("Bitcoin") continues it instead of resetting.
             // The amount is the first number said, when no price
             // limit owns it; otherwise the amount is asked next.
-            val saidAmount = if (limit == null) spokenNumbers(clean, language).firstOrNull()?.value else null
+            // v1.1.35: a date number is never an amount.
+            val saidAmount = if (limit == null) spokenNumbers(clean, language)
+                .firstOrNull { !isDateNumber(clean, it) }?.value else null
             VoiceParseResult.AskAgain(
                 vocab.askMarket,
                 PendingDisambiguation(asset = null, side = side, amountUsd = saidAmount, candidateIds = emptyList())
@@ -1399,7 +1535,7 @@ fun parseVoiceUtterance(
     // A price limit's number never counts as the amount either:
     // "below 35" is the price, not $35.
     val numbers = spokenNumbers(clean, language).filter { n ->
-        limit == null || n.start != limit.numberStart
+        (limit == null || n.start != limit.numberStart) && !isDateNumber(clean, n)
     }
     // v1.1.31: the fallback is the smallest number that is not part
     // of any market's price, not the first. "Buy BTC down, 90k,
@@ -1436,12 +1572,17 @@ fun parseVoiceUtterance(
         }
         if (best == null || bestScore == 0) {
             return VoiceParseResult.AskAgain(
-                disambiguationMessage(asset, candidates),
+                dateMismatchNote(asset, candidates, lower) +
+                    disambiguationMessage(asset, candidates),
                 PendingDisambiguation(asset, resolvedSide, amountNumber?.value, candidates.map { it.id })
             )
         }
         if (tied.size > 1) {
-            best = tied.minByOrNull { if (it.end > 0) it.end else Long.MAX_VALUE } ?: best
+            // v1.1.35: the window that starts at the time the user
+            // named first; the soonest-expiring one is only the
+            // fallback, so "9:05 to 9:10" does not land on 9:00-9:05.
+            best = preferNamedWindow(tied, lower)
+                ?: tied.minByOrNull { if (it.end > 0) it.end else Long.MAX_VALUE } ?: best
         }
         best
     }

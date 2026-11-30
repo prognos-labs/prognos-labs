@@ -182,7 +182,8 @@ fun VoiceSheetHost(
                             order = current.order,
                             tradingReady = current.tradingReady,
                             confirmListening = confirmListening,
-                            listeningText = listeningText
+                            listeningText = listeningText,
+                            note = current.note
                         )
                         is VoiceSheet.Executing -> VoiceExecutingContent(
                             order = current.order
@@ -452,7 +453,8 @@ private fun VoiceConfirmContent(
     order: VoiceOrder,
     tradingReady: Boolean,
     confirmListening: Boolean,
-    listeningText: String
+    listeningText: String,
+    note: String? = null
 ) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -467,6 +469,10 @@ private fun VoiceConfirmContent(
         AppBubble("${order.readback}. Say yes to trade.")
         Spacer(modifier = Modifier.height(12.dp))
         Text("Say yes or no", fontSize = 14.sp, color = c.grey)
+        if (note != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(note, fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center)
+        }
         if (!tradingReady) {
             Spacer(modifier = Modifier.height(8.dp))
             Text("Please link your wallet to Prognos Labs first.", fontSize = 13.sp, color = c.grey)

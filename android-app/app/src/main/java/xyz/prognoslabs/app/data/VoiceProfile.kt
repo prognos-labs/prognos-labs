@@ -186,18 +186,71 @@ fun StoredVoiceProfile.toProfile(): VoiceProfile = VoiceProfile(
 private const val MIN_VOICED_RMS = 0.005
 
 /**
+ * v1.1.35: trims a captured clip to the voice in it, so the features
+ * measure the voice and not the silence around it. A cloud capture
+ * is up to a second of pre-roll plus the speech plus 1.2 seconds of
+ * silence while the gate waits to finalize, so a two-word phrase
+ * arrives as a three-second clip that is mostly quiet. Measured on
+ * Flint's own "warm summer" takes, that padding alone moved the
+ * loudness by about 7 dB, the speaking rate from 3.6 to 0.7 words a
+ * second, and the brightness by over 1,000 Hz, while the enrollment
+ * clips are tight recordings the user stops by hand. The check
+ * compared the two and failed the enrolled voice for the padding.
+ * The threshold is relative to this clip (a quarter of its loudest
+ * frame), because a noisy room sits far above any fixed floor: on
+ * one of his takes the "silent" gap between turns was louder than
+ * the fixed floor. 100 ms of margin each side keeps no word edge.
+ */
+fun trimVoicedPcm(pcm: ShortArray, sampleRate: Int): ShortArray {
+    if (pcm.isEmpty() || sampleRate <= 0) return pcm
+    val frame = sampleRate / 40 // 25 ms
+    val hop = sampleRate / 100 // 10 ms
+    val x = DoubleArray(pcm.size) { pcm[it] / 32768.0 }
+    val frameRms = mutableListOf<Double>()
+    var s = 0
+    var peak = 0.0
+    while (s + frame <= x.size) {
+        var energy = 0.0
+        for (i in s until s + frame) energy += x[i] * x[i]
+        val rms = sqrt(energy / frame)
+        frameRms.add(rms)
+        if (rms > peak) peak = rms
+        s += hop
+    }
+    if (peak <= 0.0) return pcm
+    val threshold = maxOf(MIN_VOICED_RMS, peak * 0.25)
+    var first = -1
+    var last = -1
+    for (i in frameRms.indices) {
+        if (frameRms[i] >= threshold) {
+            if (first < 0) first = i * hop
+            last = i * hop + frame
+        }
+    }
+    if (first < 0 || last <= first) return pcm
+    val margin = sampleRate / 10
+    val from = (first - margin).coerceAtLeast(0)
+    val to = (last + margin).coerceAtMost(pcm.size)
+    return pcm.copyOfRange(from, to)
+}
+
+/**
  * Measures the voice features of a mono 16-bit clip. Returns null
  * when the clip is too quiet or has no voiced speech: the app must
  * ask the user to say the phrase again, not build a profile from
- * silence.
+ * silence. v1.1.35: the clip is trimmed to the voice first (see
+ * trimVoicedPcm), so enrollment and challenge readings are measured
+ * the same way whatever padding the capture added.
  */
 fun extractVoiceFeatures(
     pcm: ShortArray,
     sampleRate: Int,
     wordsSpoken: Int = 0
 ): VoiceFeatures? {
-    if (pcm.size < sampleRate / 2 || sampleRate <= 0) return null
-    val x = DoubleArray(pcm.size) { pcm[it] / 32768.0 }
+    if (sampleRate <= 0) return null
+    val trimmed = trimVoicedPcm(pcm, sampleRate)
+    if (trimmed.size < sampleRate / 2) return null
+    val x = DoubleArray(trimmed.size) { trimmed[it] / 32768.0 }
     var sumSq = 0.0
     for (v in x) sumSq += v * v
     val rms = sqrt(sumSq / x.size)
@@ -216,28 +269,41 @@ fun extractVoiceFeatures(
     val f0Std = sqrt(f0s.sumOf { (it - meanF0) * (it - meanF0) } / f0s.size)
 
     val centroid = spectralCentroid(x, sampleRate)
-    val durationSec = pcm.size.toDouble() / sampleRate
+    val durationSec = trimmed.size.toDouble() / sampleRate
     val wps = if (wordsSpoken > 0 && durationSec > 0) wordsSpoken / durationSec else 0.0
     return VoiceFeatures(meanF0, f0Std, centroid, zcr, rmsDb, wps)
 }
 
 /**
- * Pitch per 25 ms frame by autocorrelation, 50..400 Hz. A frame
- * counts only when it is loud enough and the autocorrelation peak is
- * clear, so silence and noise do not set the pitch.
+ * Pitch per 25 ms frame by autocorrelation, 50..400 Hz. v1.1.35: a
+ * frame only counts when it is clearly voiced for THIS clip (loud
+ * enough relative to the clip's own peak, with a clear
+ * autocorrelation peak). The old fixed floor sat below a noisy
+ * room, so room noise fed the autocorrelation random pitches and
+ * one voice's pitch spread looked huge between readings.
  */
 private fun estimateF0PerFrame(x: DoubleArray, sampleRate: Int): List<Double> {
     val frame = sampleRate / 40 // 25 ms
     val hop = sampleRate / 100 // 10 ms
     val minLag = sampleRate / 400
     val maxLag = sampleRate / 50
+    val frameRms = mutableListOf<Double>()
+    var s = 0
+    var peak = 0.0
+    while (s + frame <= x.size) {
+        var energy = 0.0
+        for (i in s until s + frame) energy += x[i] * x[i]
+        val rms = sqrt(energy / frame)
+        frameRms.add(rms)
+        if (rms > peak) peak = rms
+        s += hop
+    }
+    val voicedThreshold = maxOf(MIN_VOICED_RMS * 2, peak * 0.3)
     val out = mutableListOf<Double>()
     var start = 0
+    var fi = 0
     while (start + frame <= x.size) {
-        var energy = 0.0
-        for (i in start until start + frame) energy += x[i] * x[i]
-        val frameRms = sqrt(energy / frame)
-        if (frameRms >= MIN_VOICED_RMS) {
+        if (frameRms[fi] >= voicedThreshold) {
             var bestLag = -1
             var bestCorr = 0.0
             var corr0 = 0.0
@@ -253,35 +319,63 @@ private fun estimateF0PerFrame(x: DoubleArray, sampleRate: Int): List<Double> {
                     }
                 }
             }
-            if (bestLag > 0 && bestCorr > 0.3) out.add(sampleRate.toDouble() / bestLag)
+            if (bestLag > 0 && bestCorr > 0.5) out.add(sampleRate.toDouble() / bestLag)
         }
         start += hop
+        fi++
     }
     return out
 }
 
-/** Rough brightness: energy-weighted mean frequency from a 256-point FFT. */
+/**
+ * Rough brightness: the mean frequency of the voiced frames, each
+ * from a 256-point FFT. v1.1.35: the old version read two fixed
+ * positions in the clip (a quarter and a half), which land on
+ * silence on a padded clip and collapse the brightness toward
+ * zero. Averaging the voiced frames measures the voice itself.
+ */
 private fun spectralCentroid(x: DoubleArray, sampleRate: Int): Double {
     val n = 256
-    val frames = listOf(x.size / 4, x.size / 2)
+    val frame = sampleRate / 40
+    val hop = sampleRate / 100
+    val frameRms = mutableListOf<Double>()
+    var s = 0
+    var peak = 0.0
+    while (s + frame <= x.size) {
+        var energy = 0.0
+        for (i in s until s + frame) energy += x[i] * x[i]
+        val rms = sqrt(energy / frame)
+        frameRms.add(rms)
+        if (rms > peak) peak = rms
+        s += hop
+    }
+    val voicedThreshold = maxOf(MIN_VOICED_RMS * 2, peak * 0.3)
     var weightedSum = 0.0
     var total = 0.0
-    for (centre in frames) {
-        val start = (centre - n / 2).coerceIn(0, x.size - n)
-        if (start < 0) continue
-        val re = DoubleArray(n)
-        val im = DoubleArray(n)
-        for (i in 0 until n) {
-            val w = 0.5 * (1 - cos(2 * PI * i / (n - 1)))
-            re[i] = x[start + i] * w
+    var start = 0
+    var fi = 0
+    while (start + frame <= x.size) {
+        if (frameRms[fi] >= voicedThreshold) {
+            val centre = start + frame / 2
+            val fftStart = (centre - n / 2).coerceIn(0, x.size - n)
+            if (fftStart >= 0) {
+                val re = DoubleArray(n)
+                val im = DoubleArray(n)
+                for (i in 0 until n) {
+                    val w = 0.5 * (1 - cos(2 * PI * i / (n - 1)))
+                    re[i] = x[fftStart + i] * w
+                }
+                fft(re, im)
+                for (k in 1 until n / 2) {
+                    val mag = sqrt(re[k] * re[k] + im[k] * im[k])
+                    val freq = k.toDouble() * sampleRate / n
+                    weightedSum += freq * mag
+                    total += mag
+                }
+            }
         }
-        fft(re, im)
-        for (k in 1 until n / 2) {
-            val mag = sqrt(re[k] * re[k] + im[k] * im[k])
-            val freq = k.toDouble() * sampleRate / n
-            weightedSum += freq * mag
-            total += mag
-        }
+        start += hop
+        fi++
     }
     return if (total > 0) weightedSum / total else 0.0
 }

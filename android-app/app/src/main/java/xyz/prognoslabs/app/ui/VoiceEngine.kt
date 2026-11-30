@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.cleanRecognizedText
+import xyz.prognoslabs.app.data.trimVoicedPcm
 import xyz.prognoslabs.app.data.voiceLanguageForLocale
 import xyz.prognoslabs.app.data.voiceLanguageSupported
 import xyz.prognoslabs.app.data.whisperCodeFor
@@ -83,14 +84,27 @@ class VoiceEngine(
     companion object {
         val RECOGNITION_LOCALE: Locale = Locale.US
         const val CAPTURE_SILENCE_TO_STOP_MS = 1200L
+        /**
+         * v1.1.35: a short answer ("yes", a time, the challenge
+         * phrase) needs far less silence before the mic closes
+         * than a full question. 700 ms is enough for the pause
+         * between two short words, and it cuts about half a
+         * second of dead air off every short turn, which Flint
+         * felt as the slow response. Full questions keep 1200 ms
+         * so a two-sentence question is not cut off mid-thought.
+         */
+        const val CAPTURE_SILENCE_TO_STOP_SHORT_MS = 700L
         const val CLOUD_MAX_SECONDS = 15
 
         /** A captured clip shorter than this is a fragment, not a
          * word: keep listening instead of transcribing it. */
         const val MIN_CAPTURE_SECONDS = 0.8
 
-        fun shouldStopCapture(speechHeard: Boolean, silenceMs: Long): Boolean =
-            speechHeard && silenceMs >= CAPTURE_SILENCE_TO_STOP_MS
+        fun shouldStopCapture(
+            speechHeard: Boolean,
+            silenceMs: Long,
+            silenceToStopMs: Long = CAPTURE_SILENCE_TO_STOP_MS
+        ): Boolean = speechHeard && silenceMs >= silenceToStopMs
 
         fun isStaleCaptureSession(session: Int, currentSession: Int): Boolean =
             session != currentSession
@@ -156,38 +170,38 @@ class VoiceEngine(
             whisperModel.isModelReady() ||
             whisperModel.hasBundledModel()
 
-    fun startListening(onEvent: (Event) -> Unit) {
+    fun startListening(onEvent: (Event) -> Unit, shortAnswer: Boolean = false) {
         this.onEvent = onEvent
         val lang = voiceLanguage()
 
         // Cloud transcriber runs first for every language except Igbo.
         if (lang != VoiceLanguage.IGBO && cloudAsr != null) {
-            startCloudListening(lang, onEvent)
+            startCloudListening(lang, onEvent, shortAnswer)
             return
         }
 
-        startOnDeviceListening(onEvent)
+        startOnDeviceListening(onEvent, shortAnswer = shortAnswer)
     }
 
-    private fun startOnDeviceListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false) {
+    private fun startOnDeviceListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false, shortAnswer: Boolean = false) {
         if (!WhisperNative.isAvailable) {
             onEvent(Event.Unavailable)
             return
         }
         if (whisperModel.isModelReady()) {
-            startWhisperListening(onEvent, autoDetect)
+            startWhisperListening(onEvent, autoDetect, shortAnswer)
             return
         }
         whisperScope.launch {
             val ready = whisperModel.ensureModel()
             withContext(Dispatchers.Main) {
-                if (ready) startWhisperListening(onEvent, autoDetect)
+                if (ready) startWhisperListening(onEvent, autoDetect, shortAnswer)
                 else onEvent(Event.Unavailable)
             }
         }
     }
 
-    private fun startCloudListening(lang: VoiceLanguage, onEvent: (Event) -> Unit) {
+    private fun startCloudListening(lang: VoiceLanguage, onEvent: (Event) -> Unit, shortAnswer: Boolean = false) {
         stopListening()
         listening = true
         // Only Yoruba, Hausa, and Hebrew send a language hint.
@@ -195,7 +209,7 @@ class VoiceEngine(
             VoiceLanguage.YORUBA, VoiceLanguage.HAUSA, VoiceLanguage.HEBREW -> lang.code
             else -> ""
         }
-        startVoiceCapture(maxSeconds = CLOUD_MAX_SECONDS) { sample ->
+        startVoiceCapture(maxSeconds = CLOUD_MAX_SECONDS, shortAnswer = shortAnswer) { sample ->
             listening = false
             when (sample) {
                 is VoiceSample.Unavailable -> mainHandler.post { onEvent(Event.Unavailable) }
@@ -204,8 +218,17 @@ class VoiceEngine(
                 }
                 is VoiceSample.Captured -> {
                     whisperScope.launch {
+                        // v1.1.35: send only the voice, not the
+                        // silence around it. The capture is up to
+                        // a second of pre-roll plus 1.2 seconds of
+                        // silence after the words, and all of it
+                        // was uploaded and transcribed before. A
+                        // shorter upload is a faster answer, and
+                        // the voice check then measures the same
+                        // clean clip the transcription came from.
+                        val pcm = trimVoicedPcm(sample.pcm, sample.sampleRate)
                         val result = runCatching {
-                            cloudAsr?.transcribe(sample.pcm, sample.sampleRate, hintCode)
+                            cloudAsr?.transcribe(pcm, sample.sampleRate, hintCode)
                         }.getOrNull()
                         val cleaned = result?.text?.let { cleanRecognizedText(it) }
                         withContext(Dispatchers.Main) {
@@ -242,7 +265,7 @@ class VoiceEngine(
                                 var candidateLanguages = listOf<VoiceLanguage>()
                                 if (detected != null && detected != lang && lang != VoiceLanguage.IGBO) {
                                     val forced = runCatching {
-                                        cloudAsr?.transcribe(sample.pcm, sample.sampleRate, lang.code)
+                                        cloudAsr?.transcribe(pcm, sample.sampleRate, lang.code)
                                     }.getOrNull()
                                     val forcedCleaned = forced?.text?.let { cleanRecognizedText(it) }
                                     if (!forcedCleaned.isNullOrBlank() && forcedCleaned != cleaned) {
@@ -254,7 +277,7 @@ class VoiceEngine(
                                     Event.Final(
                                         cleaned,
                                         candidates,
-                                        sample.pcm,
+                                        pcm,
                                         detectedLanguage = detected,
                                         candidateLanguages = candidateLanguages
                                     )
@@ -267,7 +290,7 @@ class VoiceEngine(
         }
     }
 
-    private fun startWhisperListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false) {
+    private fun startWhisperListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false, shortAnswer: Boolean = false) {
         stopListening()
         val rec = whisperRecognizer ?: WhisperRecognizer(
             modelManager = whisperModel,
@@ -279,6 +302,9 @@ class VoiceEngine(
         // language set in Settings; otherwise the language set in
         // Settings, as before.
         rec.setLanguageCode(if (autoDetect) "auto" else whisperCodeFor(voiceLanguage()))
+        // v1.1.35: a short answer closes the mic sooner, same as
+        // the cloud path, so the two paths do not drift apart.
+        rec.shortAnswer = shortAnswer
         listening = true
         rec.start { event ->
             if (event is Event.Final || event is Event.Error || event is Event.Unavailable) {
@@ -299,7 +325,7 @@ class VoiceEngine(
         stopCaptureSignal()
     }
 
-    fun startVoiceCapture(maxSeconds: Int, onResult: (VoiceSample) -> Unit) {
+    fun startVoiceCapture(maxSeconds: Int, shortAnswer: Boolean = false, onResult: (VoiceSample) -> Unit) {
         captureSession++
         stopCaptureSignal()
         val session = captureSession
@@ -323,7 +349,7 @@ class VoiceEngine(
         }
         captureExecutor().execute {
             try {
-                runCapture(minBuf, maxSeconds, session)
+                runCapture(minBuf, maxSeconds, session, shortAnswer)
             } finally {
                 captureDone.set(true)
             }
@@ -371,7 +397,7 @@ class VoiceEngine(
      * fragment. Returns NoAudio if no real speech passed the gate,
      * or if the clip is shorter than a real word.
      */
-    private fun runCapture(minBuf: Int, maxSeconds: Int, session: Int) {
+    private fun runCapture(minBuf: Int, maxSeconds: Int, session: Int, shortAnswer: Boolean = false) {
         if (isStaleCaptureSession(session, captureSession)) {
             deliverCapture(session, VoiceSample.NoAudio)
             return
@@ -458,7 +484,11 @@ class VoiceEngine(
                     preRoll.clear()
                     preRollBytes = 0
                 }
-                if (shouldStopCapture(speechHeard, gate.silenceMs(nowMs))) break
+                if (shouldStopCapture(
+                        speechHeard,
+                        gate.silenceMs(nowMs),
+                        if (shortAnswer) CAPTURE_SILENCE_TO_STOP_SHORT_MS else CAPTURE_SILENCE_TO_STOP_MS
+                    )) break
                 synchronized(captureLock) {
                     if (!isStaleCaptureSession(session, captureSession) && capturedBytes.size() < maxBytes) {
                         capturedBytes.write(buf, 0, minOf(read, maxBytes - capturedBytes.size()))

@@ -75,8 +75,8 @@ class V1128Test {
     @Test
     fun versionIs1128() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 44"))
-        assertTrue(gradle.contains("versionName = \"1.1.34\""))
+        assertTrue(gradle.contains("versionCode = 45"))
+        assertTrue(gradle.contains("versionName = \"1.1.35\""))
     }
 
     // ---- The silence that ends a turn: 1200 ms, not 750/800 ----

@@ -24,6 +24,13 @@ class VoiceStore(
     private val prefs: SharedPreferences
     val encrypted: Boolean
 
+    companion object {
+        /** The voice measurement version. v1.1.35 is the first
+         * versioned one: earlier profiles were built with the old
+         * measurement and must not be compared against new readings. */
+        const val PROFILE_VERSION = 2
+    }
+
     init {
         val enc = encryptedFactory(context, "prognos_voice")
         encrypted = enc != null
@@ -31,6 +38,13 @@ class VoiceStore(
     }
 
     fun loadProfile(): VoiceProfile? {
+        // v1.1.35: how the voice is measured changed (trimmed clips,
+        // relative voiced gating, brightness averaged over voiced
+        // frames), so a profile built the old way no longer matches
+        // a fresh reading. An old profile is ignored and the user
+        // enrolls again once, three phrases, instead of the check
+        // failing him forever on stale numbers.
+        if (prefs.getInt("voice_profile_version", 0) != PROFILE_VERSION) return null
         val json = prefs.getString("voice_profile", null) ?: return null
         return try {
             gson.fromJson(json, StoredVoiceProfile::class.java)?.toProfile()
@@ -40,11 +54,12 @@ class VoiceStore(
     }
 
     fun saveProfile(profile: VoiceProfile) {
-        prefs.edit().putString("voice_profile", gson.toJson(profile.toStored())).apply()
+        prefs.edit().putString("voice_profile", gson.toJson(profile.toStored()))
+            .putInt("voice_profile_version", PROFILE_VERSION).apply()
     }
 
     fun clearProfile() {
-        prefs.edit().remove("voice_profile").apply()
+        prefs.edit().remove("voice_profile").remove("voice_profile_version").apply()
     }
 
     /**

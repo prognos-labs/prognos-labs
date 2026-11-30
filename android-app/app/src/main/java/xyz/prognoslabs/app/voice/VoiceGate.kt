@@ -125,6 +125,14 @@ class VoiceGate {
 
     fun silenceMs(nowMs: Long): Long = if (speechHeard) nowMs - lastSpeechMs else 0L
 
+    /**
+     * v1.1.35: the silence that ends an utterance, set by the
+     * caller per listen. Full questions keep 1200 ms; a short
+     * answer ("yes", a time, the challenge phrase) closes at
+     * 700 ms, so the answer does not sit in dead air.
+     */
+    var silenceToFinalMs: Long = WhisperRecognizer.SILENCE_TO_FINAL_MS
+
     fun shouldFinalize(nowMs: Long, elapsedMs: Long): Boolean =
-        WhisperRecognizer.shouldFinalize(speechHeard, silenceMs(nowMs), elapsedMs)
+        WhisperRecognizer.shouldFinalize(speechHeard, silenceMs(nowMs), elapsedMs, silenceToFinalMs)
 }
