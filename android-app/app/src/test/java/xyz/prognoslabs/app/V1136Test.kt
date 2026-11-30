@@ -114,8 +114,11 @@ class V1136Test {
 
     @Test
     fun yorubaSideAskIsYoruba() {
-        // A coin and an amount but no side: the ask must be Yoruba.
-        val parsed = parseVoiceUtterance("Bitcoin 50", twoWindows, null, VoiceLanguage.YORUBA)
+        // A trade verb and an amount but no side: the ask must be
+        // Yoruba. "Sowo" is the Yoruba trade word; a bare coin and
+        // amount with no verb takes the question path instead, so
+        // the verb is what puts this on the order path.
+        val parsed = parseVoiceUtterance("Sowo Bitcoin 50", twoWindows, null, VoiceLanguage.YORUBA)
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message
         assertTrue("expected the Yoruba side ask, got: $message", message.contains("ra soke"))

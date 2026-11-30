@@ -249,14 +249,19 @@ class V117Test {
 
     @Test
     fun notReadyMessagesElsewhereArePlain() {
+        // v1.1.36: the link-wallet lines are vocab references now,
+        // in the spoken language. The English words must still
+        // exist, in the vocab.
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue("The trade message must ask for a linked wallet", vm.contains("Please link your wallet to Prognos Labs first."))
+        assertTrue("The trade message must ask for a linked wallet", vm.contains("linkWalletFirst"))
         assertTrue(
             "A failed wallet link must say the app could not be reached",
             vm.contains("Could not reach Prognos Labs. Please try again later.")
         )
         val screens = readSource("java/xyz/prognoslabs/app/ui/VoiceScreens.kt")
-        assertTrue("The confirm card must keep a plain link-wallet line", screens.contains("Please link your wallet to Prognos Labs first."))
+        assertTrue("The confirm card must keep a plain link-wallet line", screens.contains("confirmVocab.linkWalletFirst"))
+        val vocab = readSource("java/xyz/prognoslabs/app/data/VoiceLanguage.kt")
+        assertTrue("The wallet ask must exist in English", vocab.contains("Please link your wallet to Prognos Labs first."))
     }
 
     // ---- 7. The cleanup: no version numbers, no status rows, no essays ----

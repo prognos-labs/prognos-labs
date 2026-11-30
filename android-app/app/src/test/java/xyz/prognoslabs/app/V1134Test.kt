@@ -72,7 +72,7 @@ class V1134Test {
     fun versionIs1134() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 46"))
-        assertTrue(gradle.contains("versionName = \"1.1.35\""))
+        assertTrue(gradle.contains("versionName = \"1.1.36\""))
     }
 
     @Test
@@ -170,14 +170,21 @@ class V1134Test {
         // Saying yes on the read-back when trading is not ready
         // used to die silently: no biometric, no message. It must
         // say why, naming the wallet link or the launch date.
+        // v1.1.36: the reasons are vocab references in the order's
+        // language; the English words live in the vocab.
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
         val start = vm.indexOf("fun confirmVoiceOrder()")
         assertTrue(start > 0)
         val body = vm.substring(start, (start + 2500).coerceAtMost(vm.length))
-        assertTrue(body.contains("Please link your wallet to Prognos Labs first."))
-        assertTrue(body.contains("Trading opens 2 December."))
+        assertTrue(body.contains("vocabFor(order.language).linkWalletFirst"))
+        assertTrue(body.contains("vocabFor(order.language).tradingNotOpen"))
         assertTrue(body.contains("VoiceSheet.Message(reason"))
+        val vocab = readSource(
+            "app/src/main/java/xyz/prognoslabs/app/data/VoiceLanguage.kt"
+        )
+        assertTrue(vocab.contains("Please link your wallet to Prognos Labs first."))
+        assertTrue(vocab.contains("Trading opens 2 December."))
     }
 }

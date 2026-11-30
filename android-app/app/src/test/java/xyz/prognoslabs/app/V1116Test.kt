@@ -228,8 +228,8 @@ class V1116Test {
         assertTrue("The mic must show Listening...", voice.contains("\"Listening...\""))
         assertTrue("Your words must be a right bubble", voice.contains("fun UserBubble("))
         assertTrue("The app reply must be a left bubble", voice.contains("fun AppBubble("))
-        assertTrue("Yes and no are spoken, not tapped", voice.contains("Say yes or no"))
-        assertTrue("The read-back must invite a spoken yes", voice.contains("Say yes to trade."))
+        assertTrue("Yes and no are spoken, not tapped", voice.contains("confirmVocab.sayYesOrNo"))
+        assertTrue("The read-back must invite a spoken yes", voice.contains("confirmVocab.sayYesToTrade"))
         assertTrue("The mic must have waveform bars", voice.contains("fun VoiceWaveform("))
     }
 
@@ -283,7 +283,12 @@ class V1116Test {
 
     @Test
     fun tradingNeedsLinkedWallet() {
+        // v1.1.36: the ask is no longer a literal in the ViewModel;
+        // it comes from the vocab in the spoken language. The
+        // English words must still exist, in the vocab.
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue("Trading must ask for a linked wallet", vm.contains("Please link your wallet to Prognos Labs first."))
+        assertTrue("Trading must ask for a linked wallet", vm.contains("linkWalletFirst"))
+        val vocab = readSource("java/xyz/prognoslabs/app/data/VoiceLanguage.kt")
+        assertTrue("The wallet ask must exist in English", vocab.contains("Please link your wallet to Prognos Labs first."))
     }
 }

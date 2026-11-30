@@ -92,7 +92,7 @@ class V1135Test {
     fun versionIs1135() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 46"))
-        assertTrue(gradle.contains("versionName = \"1.1.35\""))
+        assertTrue(gradle.contains("versionName = \"1.1.36\""))
     }
 
     @Test
@@ -256,6 +256,8 @@ class V1135Test {
         // order with a dead-end message. It must now go to the
         // read-back with a note, so the fingerprint confirms it is
         // the user, and nothing is recorded as cancelled.
+        // v1.1.36: the notes are vocab references in the order's
+        // language; the English words live in the vocab.
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
@@ -265,9 +267,14 @@ class V1135Test {
         val body = vm.substring(onOrder, (onOrder + 4000).coerceAtMost(vm.length))
         assertTrue(body.contains("proceedToConfirmAfterVoiceMiss"))
         assertTrue(body.contains("VoiceSheet.Confirm(order, ready, note = note)"))
-        assertTrue(body.contains("I could not match your voice this time, so your fingerprint will confirm it is you."))
-        assertTrue(body.contains("I could not check your voice this time, so your fingerprint will confirm it is you."))
+        assertTrue(body.contains("vocabFor(order.language).voiceMissNote"))
+        assertTrue(body.contains("vocabFor(order.language).voiceUnavailableNote"))
         assertTrue(!body.contains("VoiceHistoryOutcome.CANCELLED"))
+        val vocab = readSource(
+            "app/src/main/java/xyz/prognoslabs/app/data/VoiceLanguage.kt"
+        )
+        assertTrue(vocab.contains("I could not match your voice this time, so your fingerprint will confirm it is you."))
+        assertTrue(vocab.contains("I could not check your voice this time, so your fingerprint will confirm it is you."))
     }
 
     @Test
