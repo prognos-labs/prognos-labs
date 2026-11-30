@@ -45,10 +45,10 @@ class V1123Test {
     // ---- The hint: only the languages Groq cannot detect ----
 
     @Test
-    fun languageHintOnlyForYoHaHe() {
+    fun languageHintOnlyForYoHaTl() {
         assertEquals("yo", GroqAsrProvider.groqLanguageHeader("yo"))
         assertEquals("ha", GroqAsrProvider.groqLanguageHeader("ha"))
-        assertEquals("he", GroqAsrProvider.groqLanguageHeader("he"))
+        assertEquals("tl", GroqAsrProvider.groqLanguageHeader("tl"))
         assertEquals("en", GroqAsrProvider.groqLanguageHeader("en"))
         assertEquals("es", GroqAsrProvider.groqLanguageHeader("es"))
     }

@@ -83,7 +83,7 @@ class V1125Test {
     fun greetingInAnyLanguageIsAnswered() {
         for (word in listOf(
             "bonjour", "salut", "hola", "ciao", "hallo", "olá",
-            "merhaba", "selam", "shalom", "salam", "ni hao",
+            "merhaba", "selam", "kumusta", "kamusta", "salam", "ni hao",
             "bawo", "sannu", "ndewo"
         )) {
             val (res, _) = parseBestVoiceUtterance(listOf(word), emptyList())
