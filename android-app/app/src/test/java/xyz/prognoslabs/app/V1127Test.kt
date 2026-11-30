@@ -57,7 +57,7 @@ class V1127Test {
     fun versionIs1127() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 47"))
-        assertTrue(gradle.contains("versionName = \"1.1.37\""))
+        assertTrue(gradle.contains("versionName = \"1.1.38\""))
     }
 
     // ---- the Portuguese case, with and without a loaded market ----

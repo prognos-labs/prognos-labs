@@ -61,6 +61,7 @@ import xyz.prognoslabs.app.data.TradeSizeStore
 import xyz.prognoslabs.app.data.TradingRepository
 import xyz.prognoslabs.app.data.TradingState
 import xyz.prognoslabs.app.data.TradeSide
+import xyz.prognoslabs.app.data.TradeVerb
 import xyz.prognoslabs.app.data.VoiceCheck
 import xyz.prognoslabs.app.data.VoiceConfirmation
 import xyz.prognoslabs.app.data.VoiceFeedbackReporter
@@ -1619,13 +1620,15 @@ private fun restartListening() {
                 if (m != null) {
                     voicePendingDisambiguation = null
                     val amt = pending.suggestedAmountUsd
+                    val verb = pending.verb ?: TradeVerb.BUY
                     val order = VoiceOrder(
                         marketId = m.id,
                         marketLabel = marketShortLabel(m),
                         side = pending.side,
                         amountUsd = amt,
-                        readback = buildReadback(vocabFor(turnLangCheck), pending.side, amt, marketShortLabel(m)),
-                        language = turnLangCheck
+                        readback = buildReadback(vocabFor(turnLangCheck), pending.side, amt, marketShortLabel(m), verb),
+                        language = turnLangCheck,
+                        verb = verb
                     )
                     lastVoiceMarketId = m.id
                     lastVoiceSide = pending.side

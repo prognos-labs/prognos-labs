@@ -22,6 +22,14 @@ import xyz.prognoslabs.app.model.parseNum
  * answered; it comes back as OutOfScope with a short plain decline.
  */
 
+/** v1.1.38: the action verb the user said: buying a contract or
+ * selling one. The read-back says what the user said, so "Buy
+ * Bitcoin down" reads back as "Buy ... No", never "Sell". The
+ * side alone cannot carry this, because down is a direction,
+ * not a sale. Opening a position always buys a contract (Yes or
+ * No); only the word "sell" makes it a sale. */
+enum class TradeVerb { BUY, SELL }
+
 /** One parsed voice order, ready to fill the buy form. */
 data class VoiceOrder(
     val marketId: String,
@@ -36,7 +44,11 @@ data class VoiceOrder(
     val tokenId: String? = null,
     /** v1.1.36: the language the order was spoken in, so the read-back
      * and the confirm screen answer in that language, not in English. */
-    val language: VoiceLanguage = VoiceLanguage.ENGLISH
+    val language: VoiceLanguage = VoiceLanguage.ENGLISH,
+    /** v1.1.38: the action verb the user said. Defaults to BUY:
+     * opening a position buys a contract, and a close order never
+     * renders through the open read-back. */
+    val verb: TradeVerb = TradeVerb.BUY
 )
 
 /** What the voice assistant understood a spoken question to be about. */
@@ -136,7 +148,11 @@ data class PendingDisambiguation(
     /** v1.1.33: the example amount the app suggested, so a yes can accept it. */
     val suggestedAmountUsd: Double? = null,
     /** v1.1.33: the market the suggested amount belongs to. */
-    val marketId: String? = null
+    val marketId: String? = null,
+    /** v1.1.38: the action verb the user said in the first turn,
+     * so a follow-up answer keeps it: "Buy Bitcoin down" still
+     * reads back as "Buy" after the time question is answered. */
+    val verb: TradeVerb? = null
 )
 
 /** The answer to a plain "hello" or "hi". No "how are you" in it. */
@@ -1022,6 +1038,24 @@ private fun marketStrike(question: String): String? {
     return null
 }
 
+/** v1.1.38: the action verb in a sentence. A sell verb means
+ * SELL; anything else opens as a BUY, because opening a position
+ * always buys a contract (Yes or No) and only the word "sell"
+ * makes it a sale. A bare "trade Bitcoin down" is a buy. */
+private fun actionVerb(lower: String, language: VoiceLanguage): TradeVerb {
+    val vocab = vocabFor(language)
+    return if (containsAnyWord(lower, vocab.sellVerbs)) TradeVerb.SELL else TradeVerb.BUY
+}
+
+/** The spoken read-back in the language of the turn, e.g. Yoruba
+ * "Ra 50 Yes lori Bitcoin". The verb and the side word come from
+ * the vocab, so the sentence is never half English. */
+fun buildReadback(vocab: LanguageVocab, side: TradeSide, amount: Double, marketLabel: String, verb: TradeVerb = TradeVerb.BUY): String {
+    val verbWord = if (verb == TradeVerb.SELL) vocab.verbSell else vocab.verbBuy
+    val sideWord = if (side == TradeSide.UP) vocab.sideYes else vocab.sideNo
+    return fill(vocab.readbackOrder, "verb" to verbWord, "amount" to formatVoiceAmount(amount), "side" to sideWord, "market" to marketLabel)
+}
+
 /**
  * v1.1.31: the question the app asks when two markets for one coin
  * cannot be told apart. It asks for what actually differs between
@@ -1030,15 +1064,6 @@ private fun marketStrike(question: String): String? {
  * 90k market existed and the markets differed by time, not price,
  * so the user answered a price and the app asked for a price again.
  */
-/** The spoken read-back in the language of the turn, e.g. Yoruba
- * "Ra 50 Yes lori Bitcoin". The verb and the side word come from
- * the vocab, so the sentence is never half English. */
-fun buildReadback(vocab: LanguageVocab, side: TradeSide, amount: Double, marketLabel: String): String {
-    val verb = if (side == TradeSide.UP) vocab.verbBuy else vocab.verbSell
-    val sideWord = if (side == TradeSide.UP) vocab.sideYes else vocab.sideNo
-    return fill(vocab.readbackOrder, "verb" to verb, "amount" to formatVoiceAmount(amount), "side" to sideWord, "market" to marketLabel)
-}
-
 private fun disambiguationMessage(asset: String?, candidates: List<Market>, language: VoiceLanguage): String {
     val vocab = vocabFor(language)
     val windows = candidates.mapNotNull { marketWindow(it.question, language) }.distinct()
@@ -1081,6 +1106,20 @@ private fun isDateNumber(text: String, number: SpokenNumber): Boolean {
     val after = tokens.filter { it.start >= number.end }.minByOrNull { it.start }
     if (after != null && after.word.lowercase() in MONTH_NAMES) return true
     return false
+}
+
+/** v1.1.38: true when [number] is part of a clock time ("6:30",
+ * "6.30 pm"), not an amount or a price. The recognizer writes
+ * times dotted ("6.30pm"), so the number reads as a decimal
+ * (6.3). A time answer must never become the amount: Flint
+ * answered the which-time question with "6:30 p.m." and the app
+ * read back a $6.30 order he never asked for. A time-shaped
+ * number sits inside a digits-colon-or-dot-digits match; the
+ * number's span overlaps that match, whether the recognizer
+ * wrote a colon ("6:30", two tokens) or a dot ("6.30", one). */
+private fun isTimeNumber(text: String, number: SpokenNumber): Boolean {
+    val re = Regex("""\d{1,2}[:.]\d{2}""")
+    return re.findAll(text).any { it.range.first < number.end && number.start <= it.range.last }
 }
 
 /** The month and day the user named ("November 30"), with the month
@@ -1247,7 +1286,8 @@ private fun resolvePendingAnswer(
         val amountErr = orderAmountError(formatVoiceAmount(amount))
         if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
         if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
-        val readback = buildReadback(vocab, side, amount, marketShortLabel(market))
+        val verb = pending.verb ?: actionVerb(lower, language)
+        val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
         return VoiceParseResult.Order(
             VoiceOrder(
                 marketId = market.id,
@@ -1255,11 +1295,12 @@ private fun resolvePendingAnswer(
                 side = side,
                 amountUsd = amount,
                 readback = readback,
-                language = language
+                language = language,
+                verb = verb
             )
         )
     }
-    val numbers = spokenNumbers(clean, language).filter { !isDateNumber(clean, it) }
+    val numbers = spokenNumbers(clean, language).filter { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }
     val hasPriceWord = lower.contains("above") || lower.contains("over") ||
         lower.contains("below") || lower.contains("under")
     val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
@@ -1329,7 +1370,8 @@ private fun resolvePendingAnswer(
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
-    val readback = buildReadback(vocab, side, amount, marketShortLabel(market))
+    val verb = pending.verb ?: actionVerb(lower, language)
+    val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
     return VoiceParseResult.Order(
         VoiceOrder(
             marketId = market.id,
@@ -1337,7 +1379,8 @@ private fun resolvePendingAnswer(
             side = side,
             amountUsd = amount,
             readback = readback,
-            language = language
+            language = language,
+            verb = verb
         )
     )
 }
@@ -1489,10 +1532,10 @@ fun parseVoiceUtterance(
             // limit owns it; otherwise the amount is asked next.
             // v1.1.35: a date number is never an amount.
             val saidAmount = if (limit == null) spokenNumbers(clean, language)
-                .firstOrNull { !isDateNumber(clean, it) }?.value else null
+                .firstOrNull { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }?.value else null
             VoiceParseResult.AskAgain(
                 vocab.askMarket,
-                PendingDisambiguation(asset = null, side = side, amountUsd = saidAmount, candidateIds = emptyList())
+                PendingDisambiguation(asset = null, side = side, amountUsd = saidAmount, candidateIds = emptyList(), verb = actionVerb(lower, language))
             )
         } else {
             VoiceParseResult.AskAgain(fill(vocab.answerNoMarketOpen, "asset" to asset))
@@ -1546,7 +1589,7 @@ fun parseVoiceUtterance(
     // A price limit's number never counts as the amount either:
     // "below 35" is the price, not $35.
     val numbers = spokenNumbers(clean, language).filter { n ->
-        (limit == null || n.start != limit.numberStart) && !isDateNumber(clean, n)
+        (limit == null || n.start != limit.numberStart) && !isDateNumber(clean, n) && !isTimeNumber(clean, n)
     }
     // v1.1.31: the fallback is the smallest number that is not part
     // of any market's price, not the first. "Buy BTC down, 90k,
@@ -1585,7 +1628,7 @@ fun parseVoiceUtterance(
             return VoiceParseResult.AskAgain(
                 dateMismatchNote(asset, candidates, lower, language) +
                     disambiguationMessage(asset, candidates, language),
-                PendingDisambiguation(asset, resolvedSide, amountNumber?.value, candidates.map { it.id })
+                PendingDisambiguation(asset, resolvedSide, amountNumber?.value, candidates.map { it.id }, verb = actionVerb(lower, language))
             )
         }
         if (tied.size > 1) {
@@ -1611,14 +1654,16 @@ fun parseVoiceUtterance(
             amountUsd = null,
             candidateIds = listOf(market.id),
             suggestedAmountUsd = 50.0,
-            marketId = market.id
+            marketId = market.id,
+            verb = actionVerb(lower, language)
         )
     )).value
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount)
 
-    val readback = buildReadback(vocab, resolvedSide, amount, marketShortLabel(market))
+    val verb = actionVerb(lower, language)
+    val readback = buildReadback(vocab, resolvedSide, amount, marketShortLabel(market), verb)
     return VoiceParseResult.Order(
         VoiceOrder(
             marketId = market.id,
@@ -1626,7 +1671,8 @@ fun parseVoiceUtterance(
             side = resolvedSide,
             amountUsd = amount,
             readback = readback,
-            language = language
+            language = language,
+            verb = verb
         )
     )
 }
@@ -1827,7 +1873,8 @@ private fun parseVoiceQuestion(
                     amountUsd = null,
                     candidateIds = ids,
                     suggestedAmountUsd = 50.0,
-                    marketId = ids.firstOrNull()
+                    marketId = ids.firstOrNull(),
+                    verb = actionVerb(lower, language)
                 )
             )
         }
