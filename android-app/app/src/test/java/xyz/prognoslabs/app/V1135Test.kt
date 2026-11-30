@@ -284,7 +284,8 @@ class V1135Test {
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
-        assertTrue(vm.contains("voiceEngine.startListening(shortAnswer = shortAnswerListen)"))
+        assertTrue(vm.contains("shortAnswer = shortAnswerListen"))
+        assertTrue(vm.contains("voiceEngine.startListening("))
         assertTrue(vm.contains("voicePendingDisambiguation != null"))
         assertTrue(vm.contains("awaitingChallengeWords || awaitingConfirmation"))
         val gate = readSource(

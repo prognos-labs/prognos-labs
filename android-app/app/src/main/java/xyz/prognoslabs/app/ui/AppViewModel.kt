@@ -1249,9 +1249,12 @@ private fun restartListening() {
         }
     }
 
-    voiceEngine.startListening(shortAnswer = shortAnswerListen) { event ->
-        viewModelScope.launch { handleVoiceEvent(event, session) }
-    }
+    voiceEngine.startListening(
+        onEvent = { event ->
+            viewModelScope.launch { handleVoiceEvent(event, session) }
+        },
+        shortAnswer = shortAnswerListen
+    )
 }
 
     /**
