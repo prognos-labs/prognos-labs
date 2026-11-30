@@ -94,7 +94,11 @@ class V1111Test {
         assertTrue("Silence must run 1200 ms before finalizing", recognizer.contains("1200L"))
         assertTrue(
             "The finalize rule must need speech heard",
-            recognizer.contains("speechHeard && silenceMs >= SILENCE_TO_FINAL_MS")
+            recognizer.contains("speechHeard && silenceMs >= silenceToFinalMs")
+        )
+        assertTrue(
+            "The default silence is still 1200 ms: short answers pass 700 ms explicitly",
+            recognizer.contains("silenceToFinalMs: Long = SILENCE_TO_FINAL_MS")
         )
         // Partials are still never acted on: only Final reaches the parser.
         // v1.1.14: a partial is cleaned first, so silence is never
