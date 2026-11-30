@@ -1852,14 +1852,17 @@ private fun restartListening() {
         // v1.1.34: a failed check retries the phrase with the order
         // intact, up to three tries. Only the last failure cancels
         // the order, so a misheard phrase no longer ends the call.
-        if (retryVoiceCheck(vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voiceWrongPhrase)) return
+        // v1.1.36: the language is read before the pending order
+        // is cleared, or the final message falls back to English.
+        val orderLang = voicePendingOrder?.language ?: _voiceLanguage.value
+        if (retryVoiceCheck(vocabFor(orderLang).voiceWrongPhrase)) return
         val heard = voicePendingHeard
         if (heard != null) recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
         voicePendingOrder = null
         voicePendingHeard = null
         clearChallengeState()
         _voiceSheet.value = VoiceSheet.Message(
-            vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voicePhraseFailed,
+            vocabFor(orderLang).voicePhraseFailed,
             isError = true
         )
         return
