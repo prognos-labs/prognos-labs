@@ -272,7 +272,10 @@ class V1111Test {
         // so the spoken instruction text is gone from the view model.
         assertFalse(vm.contains("challengeInstructionFirst"))
         assertTrue(vm.contains("AnalyticsEvents.VOICE_CHALLENGE"))
-        assertTrue("Two wrong tries refuse the order", vm.contains("voiceChallengeAttempts >= 2"))
+        // v1.1.34: a failed check retries the phrase with the order
+        // intact. Three wrong tries across the phrase match and the
+        // voice match refuse the order, not two.
+        assertTrue("Three wrong tries refuse the order", vm.contains("voiceCheckAttempts >= 3"))
     }
 
     @Test

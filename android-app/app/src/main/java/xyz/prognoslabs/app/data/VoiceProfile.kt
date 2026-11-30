@@ -106,14 +106,18 @@ fun challengeMatches(heard: String, challenge: String, language: VoiceLanguage =
     // match exactly. Most of the words, in order, is enough to know
     // the user said the phrase; the voiceprint below is the real
     // identity check, not this word match. A short phrase needs all
-    // but one word; a longer one needs two thirds of them.
+    // but one word; a longer one needs two thirds of them. A word
+    // that is missed does not stop the count: the words after it
+    // still count when they appear in order.
     var matched = 0
     var hi = 0
     for (cw in challengeWords) {
-        while (hi < heardWords.size && heardWords[hi] != cw) hi++
-        if (hi >= heardWords.size) break
-        matched++
-        hi++
+        var j = hi
+        while (j < heardWords.size && heardWords[j] != cw) j++
+        if (j < heardWords.size) {
+            matched++
+            hi = j + 1
+        }
     }
     val needed = (challengeWords.size * 2 + 2) / 3
     return matched >= needed
