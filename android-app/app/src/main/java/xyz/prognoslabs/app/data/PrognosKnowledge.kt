@@ -576,44 +576,43 @@ VoiceLanguage.HAUSA -> when {
     else -> null
 }
 
-VoiceLanguage.HEBREW -> when {
-    has("איך עובד המסחר", "שלב אחר שלב") ->
-        "קודם בוחרים שוק ובוחרים כן או לא. אחר כך קובעים מחיר וסכום. אני מקריא את הפקודה בחזרה ואתה אומר כן או לא. רק אחרי שאתה אומר כן משהו מתקדם."
-    has("להיכנס לשוק", "לבחור שוק") ->
-        "מצא שוק באפליקציה, למשל שוק ששואל אם משהו יקרה עד תאריך מסוים. בחר כן אם אתה חושב שזה יקרה. בחר לא אם אתה חושב שלא."
-    has("מחיר וסכום", "לקבוע מחיר", "סכום") && has("מחיר") ->
-        "מחיר הוא מה שאתה משלם על מניה אחת באותו שוק, והוא המחיר שמוצג בתרשים. סכום הוא כמה כסף אתה שם. הסכום המינימלי הוא $5, ואין סכום מקסימלי. אמור את הצד, המחיר והסכום בפקודה הקולית, ואני אקריא הכול בחזרה לפני שקורה משהו."
-    has("אחרי שאני אומר כן", "לאחר אישור") ->
-        "כשאתה אומר כן, הפקודה מתמלאת והפוזיציה שלך עד שהשוק נסגר או שאתה מוכר מוקדם. אם תאמר לא, שום דבר לא קורה."
-    has("תיק", "פוזיציות", "portfolio") && has("איך", "איפה", "מה") ->
-        "התיק שלך נמצא בלשונית תיק. הוא מציג את היתרה והפוזיציות שלך והוא ריק עד שתפקיד."
-    has("נסגר", "זכיות", "תשלום", "משלמים") ->
-        "כשהאירוע מוכרע, השוק נסגר. אדם מכריע את התוצאה, לא האפליקציה לבדה. מניות מנצחות מקבלות תשלום והאחרות לא. הזכיות משולמות תוך 30 ימים, ב-USDT. הזכיות חוזרות אליך באפליקציה שמחוברת לארנק שלך, כי אנחנו לא מחזיקים בכספים."
-    has("פוזיציות פתוחות", "הפוזיציה שלי") ->
-        "אתה יכול לשאול אילו פוזיציות פתוחות יש לך. אני יכול לומר לך את השוק, הצד שבחרת, הסכום ששמת ואם היא עדיין פתוחה. אם אין לי נתונים חיים כרגע, אומר לך שאיני רואה פוזיציה פתוחה."
-    has("בצע את העסקה עכשיו") ->
-        "המסחר פתוח. תגיד לי את השוק, הצד, המחיר והסכום, ואני אקריא את הפקודה בחזרה לפני שמשהו קורה."
-    has("המסחר סגור") ->
-        "המסחר פתוח עכשיו."
-    has("מה לקנות", "ייעוץ", "בלי לשאול", "מה אתה לא יכול") ->
-        "אני לעולם לא סוחר בלי הקראה חוזרת וכן ממך. אני לעולם לא יוצר או מכריע שוק, ולא נותן ייעוץ פיננסי או המלצת קנייה. אני לעולם לא מציין את ספק הנזילות או אחוז עמלה, רק שיש עמלה קטנה בכל עסקה. אם תרצה, אוכל להסביר איך השוק עובד."
-    isPrognos(t) && has("מה זה", "מהי", "תגיד לי", "ספר לי", "על") ->
-        "Prognos Labs היא פלטפורמת שווקי תחזיות עם תחזיות AI מובנות. לכל שוק יש תחזית קצרה בשפה פשוטה, וכשהשוק נסגר התחזית נמדדת מול התוצאה האמיתית כדי שהבאה תהיה חדה יותר. אנשים מכריעים כל שוק; ה-AI שלנו לעולם לא יוצר או מכריע שוק. המשתמשים שומרים את הארנק והמפתחות שלהם, ואנחנו לעולם לא מחזיקים בכספים."
-    has("תחזית", "תחזיות", "ai", "בינה") && has("איך", "מה") ->
-        "לכל שוק יש תחזית קצרה שמסבירה מה קורה ומה עשוי לקרות. כשהשוק נסגר על התוצאה האמיתית, התחזית מקבלת ציון מול התוצאה כדי שהתחזית הבאה תהיה מדויקת יותר. אנשים מכריעים כל שוק; ה-AI שלנו לעולם לא יוצר או מכריע שוק."
-    has("ארנק", "однако", "wallet") && has("לחבר", "חיבור", "לקשר", "איך") ->
-        "Prognos Labs היא לא משמורתית. אתה מחבר את הארנק שלך ושומר את המפתחות אצלך. אנחנו לעולם לא רואים את המפתח הפרטי שלך ולא מחזיקים בכספים שלך."
-    has("הפקדה", "להפקיד", "هفكدا", "deposit") ->
-        "ההפקדות הן ב-USDT על רשת BSC, על השרשרת, דרך הארנק שלך. אתה חותם על ההפקדה מהארנק שלך והכספים נשארים שלך."
-    has("השקה", "מתי נפתח", "launch", "הרשמה") ->
-        "הגשת הארנקים פתוחה כעת ונסגרת ב-1 בדצמבר, לפני ההשקה הציבורית ב-2 בדצמבר. המסחר פתוח עכשיו."
-    has("עמלה", "עמלות", "αμαλά", "איך אתם מרוויחים", "fee") ->
-        "לכל עסקה ב-Prognos Labs יש עמלה קטנה, וכך אנחנו מרוויחים. אנחנו לא מוכרים נתוני משתמשים."
-    has("נקודות", "nekudot", "הפניה", "הפניות", "חבר מביא חבר", "point", "referral") ->
-        "ל-Prognos Labs יש מערכת נקודות, ואתה צובר נקודות על הבאת משתמשים דרך קישור ההפניה שלך. הנקודות עוקבות אחרי המסחר וההפניות שלך."
+VoiceLanguage.FILIPINO -> when {
+    has("paano mag-trade", "hakbang-hakbang") ->
+        "Una, pumili ka ng merkado at pumili ng Oo o Hindi. Pagkatapos, magtakda ka ng presyo at halaga. Babasahin ko ang order at sasabihin mo ang oo o hindi. Kapag sinabi mo ang oo lang saka may mangyayari."
+    has("pumasok sa merkado", "pumili ng merkado") ->
+        "Maghanap ka ng merkado sa app, halimbawa isang merkado na nagtatanong kung may mangyayari bago ang isang petsa. Piliin mo ang Oo kung sa tingin mo mangyayari ito. Piliin mo ang Hindi kung sa tingin mo hindi."
+    has("presyo at halaga", "magtakda ng presyo", "halaga") && has("presyo") ->
+        "Ang presyo ay kung magkano ang isang share sa merkadong iyan, at ito ang presyong nasa chart. Ang halaga ay kung magkano ang pera na ilalagay mo. Ang pinakamaliit na halaga ay $5, at walang pinakamataas na halaga. Sabihin mo ang panig, presyo at halaga sa voice order, at babasahin ko ang lahat bago may mangyari."
+    has("pagkatapos kong sabihin ang oo", "pagkatapos ng kumpirmasyon") ->
+        "Kapag sinabi mo ang oo, mapupunan ang order at sa iyo ang posisyon hanggang magsara ang merkado o ibenta mo ito nang maaga. Kapag sinabi mo ang hindi, walang mangyayari."
+    has("portfolio", "posisyon") && has("paano", "saan", "ano") ->
+        "Ang portfolio mo ay nasa tab ng portfolio. Ipinapakita nito ang balanse at mga posisyon mo, at wala itong laman hanggat hindi ka nagde-deposito."
+    has("nagsara", "panalo", "bayad", "binabayaran") ->
+        "Kapag may desisyon na ang pangyayari, magsasara ang merkado. Tao ang nagdedesisyon sa resulta, hindi ang app lang. Ang mga panalong share ay mababayaran at ang iba ay hindi. Ang mga panalo ay binabayaran sa loob ng 30 araw, sa USDT. Ang mga panalo ay babalik sa iyo sa app na naka-link sa wallet mo, dahil hindi kami humahawak ng pera."
+    has("bukas na posisyon", "posisyon ko") ->
+        "Maaari mong itanong kung anong mga bukas na posisyon ang mayroon ka. Masasabi ko sa iyo ang merkado, ang panig na pinili mo, ang halagang inilagay mo at kung bukas pa ito. Kung wala akong live na datos ngayon, sasabihin ko na wala akong nakikitang bukas na posisyon."
+    has("ilagay mo ang trade ngayon") ->
+        "Bukas ang trading. Sabihin mo sa akin ang merkado, panig, presyo at halaga, at babasahin ko ang order bago may mangyari."
+    has("sarado ang trading") ->
+        "Bukas na ang trading ngayon."
+    has("ano ang bibilhin", "payo", "nang hindi nagtatanong", "ano ang hindi mo magagawa") ->
+        "Hindi ako kailanman nagte-trade nang walang read-back at oo mula sa iyo. Hindi ako kailanman gumagawa o nagdedesisyon ng merkado, at hindi ako nagbibigay ng payo sa pananalapi o rekomendasyon kung ano ang bibilhin. Hindi ko kailanman binabanggit ang nagbibigay ng liquidity o porsyento ng bayad, tanging may maliit na bayad sa bawat trade. Kung gusto mo, maipapaliwanag ko kung paano gumagana ang merkado."
+    isPrognos(t) && has("ano ito", "ano ang", "sabihin mo sa akin", "sabihin mo", "tungkol sa") ->
+        "Ang Prognos Labs ay isang prediction market platform na may built-in na AI forecast. Bawat merkado ay may maikling hula sa simpleng salita, at kapag nagsara ang merkado, sinusukat ang hula laban sa totoong resulta para mas maging matalas ang susunod. Tao ang nagdedesisyon sa bawat merkado; ang AI namin ay hindi kailanman gumagawa o nagdedesisyon ng merkado. Ang mga user ang may hawak ng wallet at mga key nila, at hindi kami kailanman humahawak ng pera."
+    has("hula", "mga hula", "ai") && has("paano", "ano") ->
+        "Bawat merkado ay may maikling hula na nagpapaliwanag kung ano ang nangyayari at ano ang maaaring mangyari. Kapag nagsara ang merkado sa totoong resulta, binibigyan ng marka ang hula laban sa resulta para mas maging tumpak ang susunod na hula. Tao ang nagdedesisyon sa bawat merkado; ang AI namin ay hindi kailanman gumagawa o nagdedesisyon ng merkado."
+    has("wallet", "pitaka") && has("i-link", "pag-link", "paano") ->
+        "Hindi custodial ang Prognos Labs. I-link mo ang wallet mo at ikaw ang may hawak ng mga key mo. Hindi namin kailanman nakikita ang private key mo at hindi namin hinahawakan ang pera mo."
+    has("deposito", "magdeposito", "deposit") ->
+        "Ang mga deposito ay sa USDT sa BSC network, on-chain, sa pamamagitan ng wallet mo. Pumipirma ka sa deposito mula sa wallet mo at sa iyo ang pera."
+    has("launch", "kailan magbubukas", "pagpaparehistro") ->
+        "Bukas na ngayon ang pagpaparehistro ng wallet at magsasara ito sa Disyembre 1, bago ang public launch sa Disyembre 2. Bukas na ang trading ngayon."
+    has("bayad", "mga bayad", "paano kayo kumikita", "fee") ->
+        "Bawat trade sa Prognos Labs ay may maliit na bayad, at ganoon kami kumikita. Hindi kami nagbebenta ng datos ng mga user."
+    has("points", "referral", "mag-imbita", "point") ->
+        "May sistema ng points ang Prognos Labs, at nakakakuha ka ng points kapag nagdadala ka ng mga tao sa pamamagitan ng referral link mo. Sinusundan ng mga points ang trading mo at ang mga taong inimbitahan mo."
     else -> null
 }
-
 VoiceLanguage.CHINESE -> when {
     has("怎么交易", "交易步骤", "一步一步") ->
         "首先选择一个市场并选择是或否。然后设置价格和金额。我会把订单读给你听，你说确认或取消。只有你说确认后才会继续。"

@@ -42,7 +42,7 @@ data class AsrTranscript(
 
 /**
  * Optional cloud ASR provider for languages where on-device ggml-tiny
- * has low accuracy (e.g. Igbo, Yoruba, Hausa, Hebrew).
+ * has low accuracy (e.g. Igbo, Yoruba, Hausa, Filipino).
  */
 fun interface AsrProvider {
     /**
@@ -204,9 +204,9 @@ class VoiceEngine(
     private fun startCloudListening(lang: VoiceLanguage, onEvent: (Event) -> Unit, shortAnswer: Boolean = false) {
         stopListening()
         listening = true
-        // Only Yoruba, Hausa, and Hebrew send a language hint.
+        // Only Yoruba, Hausa, and Filipino send a language hint.
         val hintCode = when (lang) {
-            VoiceLanguage.YORUBA, VoiceLanguage.HAUSA, VoiceLanguage.HEBREW -> lang.code
+            VoiceLanguage.YORUBA, VoiceLanguage.HAUSA, VoiceLanguage.FILIPINO -> lang.code
             else -> ""
         }
         startVoiceCapture(maxSeconds = CLOUD_MAX_SECONDS, shortAnswer = shortAnswer) { sample ->

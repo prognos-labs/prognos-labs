@@ -178,7 +178,7 @@ class V1119Test {
     @Test
     fun parseDetectedLanguageCode() {
         assertEquals(VoiceLanguage.YORUBA, parseDetectedLanguageCode("yo"))
-        assertEquals(VoiceLanguage.HEBREW, parseDetectedLanguageCode("iw"))
+        assertEquals(VoiceLanguage.FILIPINO, parseDetectedLanguageCode("tl"))
         assertEquals(VoiceLanguage.IGBO, parseDetectedLanguageCode("ig"))
         assertEquals(VoiceLanguage.CHINESE, parseDetectedLanguageCode("zh"))
         assertNull(parseDetectedLanguageCode("xx"))

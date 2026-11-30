@@ -31,7 +31,7 @@ import xyz.prognoslabs.app.ui.AsrTranscript
  * on-device English.
  *
  * v1.1.23: the language is a hint, not a lock. Only Yoruba, Hausa and
- * Hebrew get one, because Groq cannot detect them on its own (real
+ * Filipino get one, because Groq cannot detect them on its own (real
  * FLEURS speech, 26 Nov: auto-detect heard nothing in Hausa and
  * hallucinated English in Yoruba, while the hint brought both back).
  * Every other language is sent with no hint, so Groq detects what was
@@ -56,7 +56,7 @@ class GroqAsrProvider(
         // Whisper languages this provider can actually transcribe. Igbo is
         // deliberately absent: it is not a Whisper language.
         private val SUPPORTED = setOf(
-            "en", "es", "fr", "pt", "de", "tr", "ar", "yo", "ha", "he", "zh"
+            "en", "es", "fr", "pt", "de", "tr", "ar", "yo", "ha", "tl", "zh"
         )
 
         /**
@@ -161,7 +161,7 @@ fun parseDetectedLanguageCode(raw: String?): VoiceLanguage? {
         "ig", "igbo" -> VoiceLanguage.IGBO
         "yo", "yoruba" -> VoiceLanguage.YORUBA
         "ha", "hausa" -> VoiceLanguage.HAUSA
-        "he", "iw", "hebrew" -> VoiceLanguage.HEBREW
+        "tl", "fil", "tagalog", "filipino" -> VoiceLanguage.FILIPINO
         "zh", "chinese" -> VoiceLanguage.CHINESE
         else -> {
             val locale = Locale(code)

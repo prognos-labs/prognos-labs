@@ -157,7 +157,7 @@ val HELLO_WORDS_ANY_LANGUAGE: Set<String> = setOf(
     "hallo", // German
     "merhaba", "selam", // Turkish
     "salam", "marhaba", // Arabic
-    "shalom", // Hebrew
+    "kumusta", "kamusta", // Filipino
     "ni hao", // Chinese
     "bawo", // Yoruba
     "sannu", // Hausa
@@ -233,7 +233,7 @@ private fun numberConnectors(language: VoiceLanguage): Set<String> = when (langu
     VoiceLanguage.IGBO -> setOf("na")
     VoiceLanguage.YORUBA -> setOf("ati", "le")
     VoiceLanguage.HAUSA -> setOf("da")
-    VoiceLanguage.HEBREW -> setOf("ו")
+    VoiceLanguage.FILIPINO -> setOf("at")
     VoiceLanguage.CHINESE -> emptySet()
 }
 
@@ -249,7 +249,7 @@ private fun decimalWords(language: VoiceLanguage): Set<String> = when (language)
     VoiceLanguage.IGBO -> setOf("point")
     VoiceLanguage.YORUBA -> setOf("point")
     VoiceLanguage.HAUSA -> setOf("point")
-    VoiceLanguage.HEBREW -> setOf("נקודה")
+    VoiceLanguage.FILIPINO -> setOf("tuldok", "punto")
     VoiceLanguage.CHINESE -> setOf("点")
 }
 
@@ -265,7 +265,7 @@ private fun howWord(language: VoiceLanguage): String = when (language) {
     VoiceLanguage.IGBO -> "kedu"
     VoiceLanguage.YORUBA -> "bawo"
     VoiceLanguage.HAUSA -> "yaya"
-    VoiceLanguage.HEBREW -> "איך"
+    VoiceLanguage.FILIPINO -> "paano"
     VoiceLanguage.CHINESE -> "怎么"
 }
 
@@ -283,7 +283,7 @@ private fun fractionWords(language: VoiceLanguage): Set<String> = when (language
     VoiceLanguage.IGBO -> setOf("ọkara", "okara", "niile", "half", "all")
     VoiceLanguage.YORUBA -> setOf("idaji", "gbogbo", "half", "all")
     VoiceLanguage.HAUSA -> setOf("rabi", "duka", "half", "all")
-    VoiceLanguage.HEBREW -> setOf("חצי", "הכל")
+    VoiceLanguage.FILIPINO -> setOf("kalahati", "lahat", "half", "all")
     VoiceLanguage.CHINESE -> setOf("一半", "全部", "所有")
 }
 
@@ -435,7 +435,7 @@ fun assetAvailableAnswer(asset: String, language: VoiceLanguage = VoiceLanguage.
         VoiceLanguage.ARABIC -> "نعم، يمكن تداول $name على Prognos Labs."
         VoiceLanguage.YORUBA -> "Bẹẹni, a le ṣowo $name lori Prognos Labs."
         VoiceLanguage.HAUSA -> "Eh, ana iya ciniki $name a Prognos Labs."
-        VoiceLanguage.HEBREW -> "כן, אפשר לסחור ב$name ב-Prognos Labs."
+        VoiceLanguage.FILIPINO -> "Oo, puwedeng i-trade ang $name sa Prognos Labs."
         VoiceLanguage.CHINESE -> "可以，${name}可以在Prognos Labs上交易。"
         VoiceLanguage.IGBO -> "Ee, a pụrụ ịzụ ahịa $name na Prognos Labs."
     }
@@ -459,7 +459,7 @@ private fun tradeWords(language: VoiceLanguage): Set<String> = when (language) {
     VoiceLanguage.ARABIC -> setOf("تداول", "التداول", "أتداول", "اتداول", "تداولات")
     VoiceLanguage.YORUBA -> setOf("ṣowo", "sowo", "iṣowo", "isowo")
     VoiceLanguage.HAUSA -> setOf("ciniki", "kasuwanci")
-    VoiceLanguage.HEBREW -> setOf("לסחור", "מסחר", "סחר")
+    VoiceLanguage.FILIPINO -> setOf("mag-trade", "trade", "trading")
     VoiceLanguage.CHINESE -> setOf("交易", "买卖")
     VoiceLanguage.IGBO -> setOf("ịzụ ahịa", "izu ahia", "ahịa", "ahia")
 }
@@ -475,7 +475,7 @@ private fun limitBelowWords(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("أقل", "اقل", "تحت")
     VoiceLanguage.YORUBA -> setOf("lábẹ́", "labe")
     VoiceLanguage.HAUSA -> setOf("ƙasa", "kasa")
-    VoiceLanguage.HEBREW -> setOf("מתחת")
+    VoiceLanguage.FILIPINO -> setOf("sa ibaba", "ibaba", "mas mababa", "below")
     VoiceLanguage.CHINESE -> setOf("低于")
     VoiceLanguage.IGBO -> setOf("n'okpuru", "nokpuru")
 }
@@ -491,7 +491,7 @@ private fun limitAboveWords(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("فوق", "أعلى", "اعلى")
     VoiceLanguage.YORUBA -> setOf("lókè", "loke")
     VoiceLanguage.HAUSA -> setOf("sama")
-    VoiceLanguage.HEBREW -> setOf("מעל")
+    VoiceLanguage.FILIPINO -> setOf("sa itaas", "itaas", "mas mataas", "above")
     VoiceLanguage.CHINESE -> setOf("高于")
     VoiceLanguage.IGBO -> setOf("n'elu", "nelu")
 }
@@ -569,7 +569,7 @@ private fun canTradePhrases(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("هل يمكنني التداول", "هل أستطيع التداول", "هل استطيع التداول", "يمكنني التداول")
     VoiceLanguage.YORUBA -> setOf("ṣe mo le ṣowo", "se mo le sowo", "ṣe mo le ra", "se mo le ra")
     VoiceLanguage.HAUSA -> setOf("zan iya ciniki", "zan iya saya", "ina iya ciniki")
-    VoiceLanguage.HEBREW -> setOf("האם אני יכול לסחור", "אני יכול לסחור", "אפשר לסחור")
+    VoiceLanguage.FILIPINO -> setOf("puwede ba akong mag-trade", "pwede ba akong mag-trade", "maaari ba akong mag-trade")
     VoiceLanguage.CHINESE -> setOf("我可以交易吗", "我可以交易", "可以交易吗")
     VoiceLanguage.IGBO -> setOf("enwere m ike ịzụ ahịa", "enwere m ike izu ahia", "m nwere ike ịzụ ahịa", "m nwere ike izu ahia")
 }
@@ -577,7 +577,7 @@ private fun canTradePhrases(language: VoiceLanguage): Set<String> = when (langua
 /**
  * "In" or "on Prognos Labs" in one language. Matched as a plain
  * substring, because every phrase carries the brand name, so a
- * false hit is not possible. Turkish and Hebrew glue the
+ * false hit is not possible. Turkish glues the
  * preposition onto the name, so those forms are listed as written.
  */
 private fun inPrognosPhrases(language: VoiceLanguage): Set<String> = when (language) {
@@ -590,7 +590,7 @@ private fun inPrognosPhrases(language: VoiceLanguage): Set<String> = when (langu
     VoiceLanguage.ARABIC -> setOf("في prognos", "على prognos", "في بروغنوس", "على بروغنوس")
     VoiceLanguage.YORUBA -> setOf("ni prognos", "lori prognos", "ninu prognos")
     VoiceLanguage.HAUSA -> setOf("a prognos", "cikin prognos")
-    VoiceLanguage.HEBREW -> setOf("בprognos", "בפרוגנוס", "על prognos")
+    VoiceLanguage.FILIPINO -> setOf("sa prognos", "ng prognos")
     VoiceLanguage.CHINESE -> setOf("在prognos", "在 prognos", "prognos上", "prognos上有")
     VoiceLanguage.IGBO -> setOf("na prognos", "n'ime prognos", "nime prognos")
 }
@@ -608,7 +608,7 @@ private fun isAreStarters(language: VoiceLanguage): Set<String> = when (language
     VoiceLanguage.ARABIC -> setOf("هل ")
     VoiceLanguage.YORUBA -> setOf("ṣe ", "se ", "ǹjẹ́ ", "nje ")
     VoiceLanguage.HAUSA -> setOf("shin ", "akwai ")
-    VoiceLanguage.HEBREW -> setOf("האם ")
+    VoiceLanguage.FILIPINO -> setOf("nasa ")
     VoiceLanguage.CHINESE -> emptySet()
     VoiceLanguage.IGBO -> setOf("ọ bụ ", "o bu ", "enwere ")
 }
@@ -631,7 +631,7 @@ private fun tellAboutPhrases(language: VoiceLanguage): Set<String> = when (langu
     VoiceLanguage.IGBO -> setOf("gwa m maka", "banyere")
     VoiceLanguage.YORUBA -> setOf("sọ fun mi nípa", "so fun mi nipa", "nípa", "nipa")
     VoiceLanguage.HAUSA -> setOf("faɗa mini game da", "fada mini game da", "game da")
-    VoiceLanguage.HEBREW -> setOf("ספר לי על", "מה עם")
+    VoiceLanguage.FILIPINO -> setOf("sabihin mo sa akin ang tungkol sa", "sabihin mo sa akin", "tungkol sa")
     VoiceLanguage.CHINESE -> setOf("告诉我", "关于")
 }
 
@@ -1918,9 +1918,10 @@ private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean
             "portfolio dina",
             "walat dina"
         )
-        VoiceLanguage.HEBREW -> setOf(
-            "התיק שלי",
-            "הפוזיציות שלי"
+        VoiceLanguage.FILIPINO -> setOf(
+            "portfolio ko",
+            "wallet ko",
+            "posisyon ko"
         )
         VoiceLanguage.CHINESE -> setOf(
             "我的投资组合",

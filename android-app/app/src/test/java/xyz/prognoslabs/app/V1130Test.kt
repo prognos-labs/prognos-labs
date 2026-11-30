@@ -44,8 +44,8 @@ class V1130Test {
     @Test
     fun versionIs1130() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 46"))
-        assertTrue(gradle.contains("versionName = \"1.1.36\""))
+        assertTrue(gradle.contains("versionCode = 47"))
+        assertTrue(gradle.contains("versionName = \"1.1.37\""))
     }
 
     @Test
@@ -61,7 +61,7 @@ class V1130Test {
         assertEquals("Türkçe", VoiceLanguage.TURKISH.nativeName)
         assertEquals("العربية", VoiceLanguage.ARABIC.nativeName)
         assertEquals("Yorùbá", VoiceLanguage.YORUBA.nativeName)
-        assertEquals("עברית", VoiceLanguage.HEBREW.nativeName)
+        assertEquals("Filipino", VoiceLanguage.FILIPINO.nativeName)
         assertEquals("中文", VoiceLanguage.CHINESE.nativeName)
     }
 

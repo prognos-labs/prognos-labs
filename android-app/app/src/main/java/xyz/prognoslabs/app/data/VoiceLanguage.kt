@@ -35,7 +35,7 @@ enum class VoiceLanguage(
     IGBO("ig", "Igbo", "Igbo", requiresCloudAsr = true),
     YORUBA("yo", "Yoruba", "Yorùbá", requiresCloudAsr = true),
     HAUSA("ha", "Hausa", "Hausa", requiresCloudAsr = true),
-    HEBREW("he", "Hebrew", "עברית", requiresCloudAsr = true),
+    FILIPINO("tl", "Filipino", "Filipino", requiresCloudAsr = true),
     CHINESE("zh", "Chinese", "中文", requiresCloudAsr = false)
 }
 
@@ -54,7 +54,7 @@ fun voiceLanguageForLocale(locale: Locale): VoiceLanguage =
         "ig" -> VoiceLanguage.IGBO
         "yo" -> VoiceLanguage.YORUBA
         "ha" -> VoiceLanguage.HAUSA
-        "he", "iw" -> VoiceLanguage.HEBREW
+        "tl", "fil" -> VoiceLanguage.FILIPINO
         "zh" -> VoiceLanguage.CHINESE
         else -> VoiceLanguage.ENGLISH
     }
@@ -64,7 +64,7 @@ fun voiceLanguageForLocale(locale: Locale): VoiceLanguage =
  * voice. Anything else falls back to English. */
 fun voiceLanguageSupported(locale: Locale): Boolean =
     locale.language.lowercase(Locale.US) in
-        setOf("en", "es", "fr", "pt", "de", "tr", "ar", "ig", "yo", "ha", "he", "iw", "zh")
+        setOf("en", "es", "fr", "pt", "de", "tr", "ar", "ig", "yo", "ha", "tl", "fil", "zh")
 
 
 /** Plain note for a phone whose language is not supported yet.
@@ -76,7 +76,7 @@ const val IGBO_FALLBACK_NOTE =
     "Igbo voice recognition is not available on-device yet, so voice listens in English for now."
 
 fun whisperCodeFor(language: VoiceLanguage): String = when (language) {
-    VoiceLanguage.HEBREW -> "iw"
+    VoiceLanguage.FILIPINO -> "tl"
     VoiceLanguage.IGBO -> "en" // whisper.cpp has no Igbo; falls back to English
     else -> language.code
 }
@@ -191,7 +191,7 @@ fun vocabFor(language: VoiceLanguage): LanguageVocab = when (language) {
     VoiceLanguage.IGBO -> IGBO_VOCAB
     VoiceLanguage.YORUBA -> YORUBA_VOCAB
     VoiceLanguage.HAUSA -> HAUSA_VOCAB
-    VoiceLanguage.HEBREW -> HEBREW_VOCAB
+    VoiceLanguage.FILIPINO -> FILIPINO_VOCAB
     VoiceLanguage.CHINESE -> CHINESE_VOCAB
 }
 
@@ -1818,78 +1818,84 @@ val HAUSA_VOCAB = LanguageVocab(
     readbackClose = "Ka sayar da {label} ɗinka a farashin yanzu"
 )
 
-val HEBREW_VOCAB = LanguageVocab(
-    language = VoiceLanguage.HEBREW,
-    yesWords = setOf("כן", "נכון", "בסדר", "מאשר", "תאשר", "בטח", "יאללה", "yes", "ok"),
-    noWords = setOf("לא", "ממש לא", "טעות", "לא נכון", "no"),
-    cancelWords = setOf("בטל", "ביטול", "עצור", "תבטל", "cancel", "stop"),
-    buyVerbs = setOf("קנה", "לקנות", "תקנה", "אני רוצה לקנות", "buy", "תקנהלי", "קנהלי"),
-    sellVerbs = setOf("מכור", "למכור", "תמכור", "אני רוצה למכור", "sell", "תמכורלי", "מכורלי"),
-    upWords = setOf("כן", "למעלה", "עולה", "מעל", "yes", "up"),
-    downWords = setOf("לא", "למטה", "יורד", "מתחת", "no", "down"),
-    helloPhrases = setOf("שלום", "היי", "אהלן", "בוקר טוב", "ערב טוב", "hello", "hi"),
-    howAreYouPhrases = setOf("מה שלומך", "מה נשמע", "איך הולך"),
-    checkInPhrases = setOf("אתה שומע אותי", "שומע אותי", "אתה פה"),
-    questionStarters = setOf("מה", "איך", "מתי", "איפה", "למה", "כמה", "תגיד לי", "תראה לי"),
-    priceWords = setOf("מחיר", "כמה עולה", "שער", "price"),
-    liquidWords = setOf("נזיל", "נזילות", "נפח", "הכי נזיל"),
-    newsWords = setOf("חדשות", "עדכונים", "news"),
-    balanceWords = setOf("יתרה", "היתרה שלי", "כמה כסף יש לי", "balance"),
-    marketWords = setOf("שוק", "שווקים", "market"),
-    tradingOpenWords = setOf("מתי המסחר נפתח", "מתי נפתח"),
-    navVerbs = setOf("פתח", "תפתח", "תראה", "לך ל", "open", "show"),
+val FILIPINO_VOCAB = LanguageVocab(
+    language = VoiceLanguage.FILIPINO,
+    yesWords = setOf("oo", "opo", "sige", "tama", "yes", "ok"),
+    noWords = setOf("hindi", "hinde", "no"),
+    cancelWords = setOf("kanselahin", "kansela", "itigil", "hinto", "cancel", "stop"),
+    buyVerbs = setOf("bumili", "bili", "bilhin", "bibili", "gusto kong bumili", "buy"),
+    sellVerbs = setOf("magbenta", "benta", "ibenta", "magbebenta", "gusto kong magbenta", "sell"),
+    upWords = setOf("oo", "tumaas", "pataas", "mataas", "yes", "up"),
+    downWords = setOf("hindi", "bumaba", "pababa", "mababa", "no", "down"),
+    helloPhrases = setOf("kumusta", "kamusta", "hello", "hi", "magandang umaga", "magandang hapon", "magandang gabi"),
+    howAreYouPhrases = setOf("kumusta ka", "kamusta ka", "musta ka"),
+    checkInPhrases = setOf("naririnig mo ba ako", "nandiyan ka ba", "naririnig mo ako"),
+    questionStarters = setOf("ano", "paano", "kailan", "saan", "bakit", "magkano", "sabihin mo", "ipakita mo"),
+    priceWords = setOf("presyo", "magkano", "price"),
+    liquidWords = setOf("likido", "volume", "pinaka-malaki ang volume"),
+    newsWords = setOf("balita", "mga balita", "news"),
+    balanceWords = setOf("balanse", "balanse ko", "magkano ang pera ko", "balance"),
+    marketWords = setOf("merkado", "mga merkado", "market"),
+    tradingOpenWords = setOf("kailan magbubukas ang trading", "kailan magsisimula ang trading"),
+    navVerbs = setOf("buksan", "pumunta sa", "ipakita", "open", "show"),
     navTargets = mapOf(
-        "שווקים" to "markets", "שוק" to "markets",
-        "ראשי" to "dashboard", "לוח בקרה" to "dashboard",
-        "תיק" to "portfolio", "פוזיציות" to "portfolio",
-        "ארנק" to "wallet", "הגדרות" to "settings",
-        "התראות" to "notifications", "יתרה" to "dashboard"
+        "merkado" to "markets", "mga merkado" to "markets",
+        "dashboard" to "dashboard", "home" to "dashboard",
+        "portfolio" to "portfolio", "posisyon" to "portfolio",
+        "pitaka" to "wallet", "wallet" to "wallet",
+        "settings" to "settings", "mga setting" to "settings",
+        "notipikasyon" to "notifications", "balanse" to "dashboard"
     ),
     numberWords = mapOf(
-        "אפס" to 0.0, "אחד" to 1.0, "אחת" to 1.0, "שתיים" to 2.0, "שניים" to 2.0,
-        "שלוש" to 3.0, "שלושה" to 3.0, "ארבע" to 4.0, "ארבעה" to 4.0, "חמש" to 5.0, "חמישה" to 5.0,
-        "שש" to 6.0, "שבע" to 7.0, "שמונה" to 8.0, "תשע" to 9.0, "עשר" to 10.0, "עשרה" to 10.0,
-        "עשרים" to 20.0, "שלושים" to 30.0, "ארבעים" to 40.0, "חמישים" to 50.0,
-        "שישים" to 60.0, "שבעים" to 70.0, "שמונים" to 80.0, "תשעים" to 90.0,
-        "מאה" to 100.0, "אלף" to 1000.0
+        "wala" to 0.0, "isa" to 1.0, "dalawa" to 2.0, "tatlo" to 3.0,
+        "apat" to 4.0, "lima" to 5.0, "anim" to 6.0, "pito" to 7.0,
+        "walo" to 8.0, "siyam" to 9.0, "sampu" to 10.0,
+        "labing-isa" to 11.0, "labindalawa" to 12.0, "labintatlo" to 13.0,
+        "labing-apat" to 14.0, "labinlima" to 15.0,
+        "dalawampu" to 20.0, "tatlumpu" to 30.0, "apatnapu" to 40.0,
+        "limampu" to 50.0, "animnapu" to 60.0, "pitumpu" to 70.0,
+        "walumpu" to 80.0, "siyamnapu" to 90.0,
+        "daan" to 100.0, "isang daan" to 100.0,
+        "libo" to 1000.0, "isang libo" to 1000.0,
+        "milyon" to 1_000_000.0, "isang milyon" to 1_000_000.0
     ),
-    truncatedTailWords = setOf("מה", "איך", "מתי", "כמה", "של", "על", "את", "ב", "ל"),
-    greetingAnswer = "שלום. מה תרצה לעשות?",
-    howAreYouAnswer = "הכול טוב. מה תרצה לעשות?",
-    checkInAnswer = "כן, אני שומע אותך. מה תרצה לעשות?",
-    outOfScopeAnswer = "אני עוזר רק במסחר ב-Prognos Labs.",
-    askAmount = "לא קלטתי את הסכום. אמור שוב, למשל קנה 50 כן.",
-    askAmountFraction = "כמה בדולרים? אמור את הסכום, למשל מכור 50 לא.",
-    askMarket = "איזה שוק? אמור את המטבע, למשל ביטקוין.",
-    askPrice = "מחיר של איזה מטבע? אמור למשל ביטקוין.",
-    askNews = "חדשות על איזה מטבע? אמור למשל ביטקוין.",
-    askAgain = "לא הבנתי. תגיד שוב.",
-    answerLimitBelow = "זה מעל {limit} שביקשת. תגיד שוב עם סכום.",
-    answerLimitAbove = "זה מתחת ל-{limit} שביקשת. תגיד שוב עם סכום.",
-    answerPrice = "המחיר של {label} הוא {price}.",
-    answerLiquid = "השוק הנזיל ביותר ב-Prognos Labs כרגע הוא {market}, עם נפח של {volume} ב-24 שעות.",
-    answerNews = "החדשות האחרונות על {label}: {title}{source}.{more}",
-    answerBalance = "היתרה שלך היא {balance}.",
-    answerMarket = "{question} כן ב-{yes}, לא ב-{no}.",
-    answerTradingOpen = "המסחר פתוח עכשיו.",
-    answerHowToTrade = "בחר שוק, בחר קנייה למעלה או מכירה למטה, הזן סכום ואשר.",
-    answerNoPrice = "אין לי מחיר עבור {label} כרגע.",
-    answerNoBalance = "היתרה שלך לא זמינה כרגע.",
-    answerNoMarkets = "השווקים לא נטענו כרגע.",
-    answerNoVolume = "אין לי נתוני נפח כרגע.",
-    answerNoNews = "אין חדשות על {label} כרגע.{extra}",
-    answerNoMarket = "לא מצאתי את השוק הזה כרגע.",
+    truncatedTailWords = setOf("ano", "paano", "kailan", "magkano", "ng", "sa", "ang", "na", "ay"),
+    greetingAnswer = "Kumusta. Ano ang gusto mong gawin?",
+    howAreYouAnswer = "Mabuti naman. Ano ang gusto mong gawin?",
+    checkInAnswer = "Oo, naririnig kita. Ano ang gusto mong gawin?",
+    outOfScopeAnswer = "Tungkol lang sa trading sa Prognos Labs ang sinasagot ko.",
+    askAmount = "Hindi ko narinig ang halaga. Ulitin mo, halimbawa bumili ng 50 Oo.",
+    askAmountFraction = "Magkano sa dolyar? Sabihin mo ang halaga, halimbawa magbenta ng 50 Hindi.",
+    askMarket = "Anong merkado? Sabihin mo ang coin, halimbawa Bitcoin.",
+    askPrice = "Presyo ng aling coin? Halimbawa Bitcoin.",
+    askNews = "Balita tungkol sa aling coin? Halimbawa Bitcoin.",
+    askAgain = "Hindi ko naintindihan. Ulitin mo.",
+    answerLimitBelow = "Mas mataas iyan sa {limit} na hiniling mo. Ulitin mo at magdagdag ng halaga.",
+    answerLimitAbove = "Mas mababa iyan sa {limit} na hiniling mo. Ulitin mo at magdagdag ng halaga.",
+    answerPrice = "Ang presyo ng {label} ay {price}.",
+    answerLiquid = "Ang pinaka-likidong merkado sa Prognos Labs ngayon ay {market}, na may volume na {volume} sa loob ng 24 oras.",
+    answerNews = "Ang pinakabagong balita tungkol sa {label}: {title}{source}.{more}",
+    answerBalance = "Ang balanse mo ay {balance}.",
+    answerMarket = "{question} Oo sa {yes}, Hindi sa {no}.",
+    answerTradingOpen = "Bukas na ang trading.",
+    answerHowToTrade = "Pumili ng merkado, pumili ng bumili pataas o magbenta pababa, maglagay ng halaga at kumpirmahin.",
+    answerNoPrice = "Wala akong presyo para sa {label} ngayon.",
+    answerNoBalance = "Hindi makuha ang balanse mo ngayon.",
+    answerNoMarkets = "Hindi pa na-load ang mga merkado.",
+    answerNoVolume = "Wala akong datos ng volume ngayon.",
+    answerNoNews = "Walang balita tungkol sa {label} ngayon.{extra}",
+    answerNoMarket = "Hindi ko nakita ang merkadong iyan.",
     enrollPhrases = listOf(
-        "קנה חמישים כן על ביטקוין",
-        "מכור עשרים לא על אתריום",
-        "מה היתרה שלי"
+        "Bumili ng limampung Oo sa Bitcoin",
+        "Magbenta ng dalawampung Hindi sa Ethereum",
+        "Magkano ang balanse ko"
     ),
     challengePhrases = listOf(
-        "נהר כחול", "תפוח ירוק", "אור בוקר", "ירח כסוף",
-        "גשר זהב", "מים שקטים", "כוכב בהיר", "גשם קל"
+        "Asul na ilog", "Berdeng mansanas", "Sikat ng umaga", "Pilak na buwan",
+        "Gintong tulay", "Tahimik na tubig", "Maliwanag na bituin", "Mahinang ulan"
     ),
-    challengeInstructionFirst = "אמור \"{phrase}\" כדי שהאפליקציה תוודא שזה אתה.",
-    challengeInstructionAgain = "אמור \"{phrase}\" שוב כדי שהאפליקציה תבדוק את הקול שלך.",
+    challengeInstructionFirst = "Sabihin mo \"{phrase}\" para ma-verify ng app na ikaw ito.",
+    challengeInstructionAgain = "Sabihin mo ulit \"{phrase}\" para ma-check ng app ang boses mo.",
     mishearings = listOf(
         // v1.1.20: brand-name mishearings from the multilingual real-speech test (25 Nov).
         Regex("\\bpronios\\b", RegexOption.IGNORE_CASE) to "prognos",
@@ -1903,46 +1909,45 @@ val HEBREW_VOCAB = LanguageVocab(
         Regex("\\bbit\\s+coin\\b", RegexOption.IGNORE_CASE) to "bitcoin",
         Regex("\\bprogno" + "sis\\b", RegexOption.IGNORE_CASE) to "prognos"
     ),
-    forgetPhrases = setOf("שכח מזה", "תשכח מזה", "התחל מחדש"),
-    quickSellPhrases = setOf("מכור את העסקה שלי מהר", "מכור את העסקה שלי", "סגור את העסקה שלי", "מכור עכשיו"),
-    cancelSellOrderPhrases = setOf("בטל את פקודת המכירה", "בטל פקודת מכירה"),
-    noOpenPositions = "אין לך פוזיציות פתוחות.",
-    memoryClearedAnswer = "בסדר, שכחתי מזה. מה תרצה לעשות?",
-    sellOrderCancelledAnswer = "פקודת המכירה בוטלה.",
-    sellNowPrompt = "{asset} שלך ברווח של {profit} דולר. למכור עכשיו?",
-    profitTargetSetAnswer = "הבנתי. אעקוב אחרי {asset} ואשאל אם למכור ברווח של {profit} דולר.",
-    askWhichTime = "מצאתי יותר משוק אחד של {asset}. באיזו שעה? {options}?",
-    askWhichPrice = "מצאתי יותר משוק אחד של {asset}. אמור את המחיר, למשל {dir} {strike}.",
-    askWhichPriceOrTime = "מצאתי יותר משוק אחד של {asset}. אמור את המחיר או את השעה.",
-    askSide = "לא הבנתי אם לקנות בעלייה או למכור בירידה. תגיד שוב.",
-    answerNoMarketOpen = "לא מצאתי שוק {asset} פתוח כרגע. תגיד שוב.",
-    dateMismatchNote = "אני לא רואה שוק {coin} של {date} פתוח כרגע. הבאים הם {next}. ",
-    readbackOrder = "{verb} {amount} {side} על {market}",
-    verbBuy = "קנה",
-    verbSell = "מכור",
-    sideYes = "כן",
-    sideNo = "לא",
-    aboveWord = "מעל",
-    belowWord = "מתחת ל",
-    timeToWord = "עד",
-    orWord = "או",
-    sayYesToTrade = "אמור כן כדי לסחור.",
-    sayYesOrNo = "אמור כן או לא",
-    voiceNotMatched = "זה לא נשמע כמו הקול שלך. אמור את המשפט שוב.",
-    voiceCheckFailed = "לא הצלחתי לבדוק את הקול שלך הפעם. אמור את המשפט שוב.",
-    voiceWrongPhrase = "זה לא היה המשפט. אמור אותו שוב.",
-    voicePhraseFailed = "זה לא היה המשפט שביקשתי, אז לא אבצע את ההזמנה בקול. הכפתורים עדיין עובדים.",
-    voicePhraseUnclear = "לא קלטתי את המשפט, אז לא אבצע את ההזמנה בקול. הכפתורים עדיין עובדים.",
-    voiceMissNote = "לא הצלחתי לזהות את הקול שלך הפעם, אז טביעת האצבע שלך תאשר שזה אתה.",
-    voiceUnavailableNote = "לא הצלחתי לבדוק את הקול שלך הפעם, אז טביעת האצבע שלך תאשר שזה אתה.",
-    linkWalletFirst = "קודם חבר את הארנק שלך ל-Prognos Labs.",
-    noTradingSession = "הארנק שלך מחובר, אבל אין לי עדיין הפעלת מסחר עבורו. חבר אותו שוב ממסך הארנק.",
-    serverUnreachable = "אני לא מצליח להגיע לשרת המסחר כרגע. נסה שוב בעוד רגע.",
-    tradingNotOpen = "המסחר עדיין לא מוכן. המסחר נפתח ב-2 בדצמבר.",
-    marketGone = "אני כבר לא מוצא את השוק הזה. תגיד שוב.",
-    readbackClose = "מכור את {label} שלך במחיר הנוכחי"
+    forgetPhrases = setOf("kalimutan mo na iyan", "kalimutan mo na", "magsimula ulit"),
+    quickSellPhrases = setOf("ibenta mo agad ang trade ko", "ibenta mo ang trade ko", "isara mo ang trade ko", "magbenta ka ngayon"),
+    cancelSellOrderPhrases = setOf("kanselahin mo ang sell order", "kanselahin ang sell order"),
+    noOpenPositions = "Wala kang bukas na posisyon.",
+    memoryClearedAnswer = "Sige, nakalimutan ko na. Ano ang gusto mong gawin?",
+    sellOrderCancelledAnswer = "Kinansela na ang sell order.",
+    sellNowPrompt = "Ang {asset} mo ay kumita ng {profit} dolyar. Ibenta na ba?",
+    profitTargetSetAnswer = "Naintindihan ko. Babantayan ko ang {asset} at tatanungin kita kung ibebenta sa kita na {profit} dolyar.",
+    askWhichTime = "Nakita ko ang higit sa isang merkado ng {asset}. Anong oras? {options}?",
+    askWhichPrice = "Nakita ko ang higit sa isang merkado ng {asset}. Sabihin mo ang presyo, halimbawa {dir} {strike}.",
+    askWhichPriceOrTime = "Nakita ko ang higit sa isang merkado ng {asset}. Sabihin mo ang presyo o ang oras.",
+    askSide = "Hindi ko narinig kung bibili ka pataas o magbebenta pababa. Ulitin mo.",
+    answerNoMarketOpen = "Wala akong nakitang bukas na merkado ng {asset}. Ulitin mo.",
+    dateMismatchNote = "Wala akong nakikitang bukas na merkado ng {coin} sa {date}. Ang susunod ay {next}. ",
+    readbackOrder = "{verb} {amount} {side} sa {market}",
+    verbBuy = "Bumili",
+    verbSell = "Magbenta",
+    sideYes = "Oo",
+    sideNo = "Hindi",
+    aboveWord = "mataas sa",
+    belowWord = "mababa sa",
+    timeToWord = "hanggang",
+    orWord = "o",
+    sayYesToTrade = "Sabihin mong oo para mag-trade.",
+    sayYesOrNo = "Sabihin mo oo o hindi",
+    voiceNotMatched = "Hindi iyan tunog ng boses mo. Ulitin mo ang parirala.",
+    voiceCheckFailed = "Hindi ko na-check ang boses mo ngayon. Ulitin mo ang parirala.",
+    voiceWrongPhrase = "Hindi iyan ang parirala. Ulitin mo.",
+    voicePhraseFailed = "Hindi iyan ang pariralang hiniling ko, kaya hindi ko ilalagay ang order gamit ang boses. Gumagana pa rin ang mga button.",
+    voicePhraseUnclear = "Hindi ko narinig ang parirala, kaya hindi ko ilalagay ang order gamit ang boses. Gumagana pa rin ang mga button.",
+    voiceMissNote = "Hindi ko na-match ang boses mo ngayon, kaya ang fingerprint mo ang magpapatunay na ikaw ito.",
+    voiceUnavailableNote = "Hindi ko na-check ang boses mo ngayon, kaya ang fingerprint mo ang magpapatunay na ikaw ito.",
+    linkWalletFirst = "I-link mo muna ang wallet mo sa Prognos Labs.",
+    noTradingSession = "Naka-link na ang wallet mo, pero wala pa akong trading session para dito. I-link mo ulit mula sa wallet screen.",
+    serverUnreachable = "Hindi ko maabot ang trading server ngayon. Subukan mo ulit mamaya.",
+    tradingNotOpen = "Hindi pa handa ang trading. Magbubukas ang trading sa Disyembre 2.",
+    marketGone = "Hindi ko na makita ang merkadong iyan. Ulitin mo.",
+    readbackClose = "Ibenta ang {label} mo sa kasalukuyang presyo"
 )
-
 val CHINESE_VOCAB = LanguageVocab(
     language = VoiceLanguage.CHINESE,
     yesWords = setOf("是", "是的", "对", "好", "好的", "确认", "确定", "没问题", "yes", "ok"),
