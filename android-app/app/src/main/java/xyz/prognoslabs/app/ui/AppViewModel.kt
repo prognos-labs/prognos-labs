@@ -98,6 +98,7 @@ import xyz.prognoslabs.app.data.parseBestVoiceUtteranceMulti
 import xyz.prognoslabs.app.data.parseConfirmation
 import xyz.prognoslabs.app.data.parseFxRates
 import xyz.prognoslabs.app.data.parseLinkedReturn
+import xyz.prognoslabs.app.data.buildReadback
 import xyz.prognoslabs.app.data.parseVoiceUtterance
 import xyz.prognoslabs.app.data.pickChallengePhrase
 import xyz.prognoslabs.app.data.pickEnrollPhrases
@@ -1093,14 +1094,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             try {
                 val state = _tradingState.value
                 if (state !is TradingState.Ready) {
-                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessage.value = vocabFor(_voiceLanguage.value).linkWalletFirst
                     _tradeMessageIsError.value = true
                     onDone(false)
                     return@launch
                 }
                 val session = tokens.tradingSession
                 if (session.isNullOrBlank()) {
-                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessage.value = vocabFor(_voiceLanguage.value).linkWalletFirst
                     _tradeMessageIsError.value = true
                     onDone(false)
                     return@launch
@@ -1133,14 +1134,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             try {
                 val state = _tradingState.value
                 if (state !is TradingState.Ready) {
-                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessage.value = vocabFor(_voiceLanguage.value).linkWalletFirst
                     _tradeMessageIsError.value = true
                     onDone(false)
                     return@launch
                 }
                 val session = tokens.tradingSession
                 if (session.isNullOrBlank()) {
-                    _tradeMessage.value = "Please link your wallet to Prognos Labs first."
+                    _tradeMessage.value = vocabFor(_voiceLanguage.value).linkWalletFirst
                     _tradeMessageIsError.value = true
                     onDone(false)
                     return@launch
@@ -1386,7 +1387,7 @@ private fun restartListening() {
                 } else if (awaitingChallengeWords) {
                     clearChallengeState()
                     _voiceSheet.value = VoiceSheet.Message(
-                        "I did not catch the phrase, so I will not place the order by voice. The tap buttons still work.",
+                        vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voicePhraseUnclear,
                         isError = true
                     )
                 } else if (event.silent &&
@@ -1531,7 +1532,7 @@ private fun restartListening() {
 
     /** v1.1.33: a close order for an open position, or null when the
      * position has no token to sell. */
-    private fun closeOrderForPosition(pos: PositionItem, marketId: String?): VoiceOrder? {
+    private fun closeOrderForPosition(pos: PositionItem, marketId: String?, language: VoiceLanguage): VoiceOrder? {
         val token = pos.tokenId ?: return null
         val qty = pos.quantity?.toDoubleOrNull() ?: return null
         if (qty <= 0) return null
@@ -1540,9 +1541,10 @@ private fun restartListening() {
             marketLabel = pos.label,
             side = if (pos.label.trimStart().startsWith("Yes", ignoreCase = true)) TradeSide.UP else TradeSide.DOWN,
             amountUsd = qty,
-            readback = "Sell your ${pos.label} at the current price",
+            readback = fill(vocabFor(language).readbackClose, "label" to pos.label),
             isClose = true,
-            tokenId = token
+            tokenId = token,
+            language = language
         )
     }
 
@@ -1580,7 +1582,7 @@ private fun restartListening() {
                 VoiceConfirmation.YES -> {
                     pendingProfitSell = null
                     val pos = _positions.value.firstOrNull { it.label == hit.positionLabel }
-                    val closeOrder = pos?.let { closeOrderForPosition(it, marketForPosition(it)?.id) }
+                    val closeOrder = pos?.let { closeOrderForPosition(it, marketForPosition(it)?.id, turnLang) }
                     if (closeOrder == null) {
                         _voiceSheet.value = VoiceSheet.Conversation(vocabFor(turnLang).noOpenPositions)
                         restartListening()
@@ -1617,14 +1619,13 @@ private fun restartListening() {
                 if (m != null) {
                     voicePendingDisambiguation = null
                     val amt = pending.suggestedAmountUsd
-                    val sideWord = if (pending.side == TradeSide.UP) "Yes" else "No"
-                    val verb = if (pending.side == TradeSide.UP) "Buy" else "Sell"
                     val order = VoiceOrder(
                         marketId = m.id,
                         marketLabel = marketShortLabel(m),
                         side = pending.side,
                         amountUsd = amt,
-                        readback = "$verb ${formatVoiceAmount(amt)} $sideWord on ${marketShortLabel(m)}"
+                        readback = buildReadback(vocabFor(turnLangCheck), pending.side, amt, marketShortLabel(m)),
+                        language = turnLangCheck
                     )
                     lastVoiceMarketId = m.id
                     lastVoiceSide = pending.side
@@ -1718,7 +1719,7 @@ private fun restartListening() {
                     }
                     open.size == 1 -> {
                         val pos = open.first()
-                        val closeOrder = closeOrderForPosition(pos, marketForPosition(pos)?.id)
+                        val closeOrder = closeOrderForPosition(pos, marketForPosition(pos)?.id, turnLang)
                         if (closeOrder == null) {
                             _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
                             restartListening()
@@ -1851,14 +1852,14 @@ private fun restartListening() {
         // v1.1.34: a failed check retries the phrase with the order
         // intact, up to three tries. Only the last failure cancels
         // the order, so a misheard phrase no longer ends the call.
-        if (retryVoiceCheck("That was not the phrase. Say it again.")) return
+        if (retryVoiceCheck(vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voiceWrongPhrase)) return
         val heard = voicePendingHeard
         if (heard != null) recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
         voicePendingOrder = null
         voicePendingHeard = null
         clearChallengeState()
         _voiceSheet.value = VoiceSheet.Message(
-            "That was not the phrase I asked for, so I will not place the order by voice. The tap buttons still work.",
+            vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voicePhraseFailed,
             isError = true
         )
         return
@@ -1929,10 +1930,10 @@ private fun restartListening() {
                 // No usable audio: retry the phrase with the order
                 // intact. Only the last failure moves on, and it
                 // moves on to the read-back, not a cancellation.
-                if (retryVoiceCheck("I could not check your voice this time. Say the phrase again.")) return
+                if (retryVoiceCheck(vocabFor(order.language).voiceCheckFailed)) return
                 proceedToConfirmAfterVoiceMiss(
                     order,
-                    "I could not check your voice this time, so your fingerprint will confirm it is you."
+                    vocabFor(order.language).voiceUnavailableNote
                 )
             }
             VoiceCheck.NOT_MATCHED -> {
@@ -1940,10 +1941,10 @@ private fun restartListening() {
                 // stays and the phrase can be tried again, up to
                 // three tries. Only the last failure moves on, and
                 // it moves on to the read-back, not a cancellation.
-                if (retryVoiceCheck("That did not sound like your voice. Say the phrase again.")) return
+                if (retryVoiceCheck(vocabFor(order.language).voiceNotMatched)) return
                 proceedToConfirmAfterVoiceMiss(
                     order,
-                    "I could not match your voice this time, so your fingerprint will confirm it is you."
+                    vocabFor(order.language).voiceMissNote
                 )
             }
             VoiceCheck.MATCHED -> {
@@ -2031,10 +2032,10 @@ private fun restartListening() {
         // silently, no biometric, no message, nothing. Say why.
         if (!sheet.tradingReady || _tradingState.value !is TradingState.Ready) {
             val reason = when (_tradingState.value) {
-                is TradingState.NotLinked -> "Please link your wallet to Prognos Labs first."
-                is TradingState.Linked -> "Your wallet is linked, but I have no trading session for it yet. Link it again from the Wallet screen."
-                is TradingState.Unreachable -> "I cannot reach the trading server right now. Try again in a moment."
-                else -> "Trading is not ready yet. Trading opens 2 December."
+                is TradingState.NotLinked -> vocabFor(order.language).linkWalletFirst
+                is TradingState.Linked -> vocabFor(order.language).noTradingSession
+                is TradingState.Unreachable -> vocabFor(order.language).serverUnreachable
+                else -> vocabFor(order.language).tradingNotOpen
             }
             _voiceSheet.value = VoiceSheet.Message(reason, isError = true)
             return
@@ -2050,7 +2051,7 @@ private fun restartListening() {
         }
         if (tokenId.isNullOrBlank()) {
             _voiceSheet.value = VoiceSheet.Message(
-                "I could not find that market any more. Say it again.",
+                vocabFor(order.language).marketGone,
                 isError = true
             )
             return

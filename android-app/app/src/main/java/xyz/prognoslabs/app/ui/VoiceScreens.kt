@@ -466,16 +466,19 @@ private fun VoiceConfirmContent(
             UserBubble(listeningText)
             Spacer(modifier = Modifier.height(12.dp))
         }
-        AppBubble("${order.readback}. Say yes to trade.")
+        // v1.1.36: the confirm lines answer in the language the order
+        // was spoken in, so a Yoruba order never gets an English reply.
+        val confirmVocab = vocabFor(order.language)
+        AppBubble("${order.readback}. ${confirmVocab.sayYesToTrade}")
         Spacer(modifier = Modifier.height(12.dp))
-        Text("Say yes or no", fontSize = 14.sp, color = c.grey)
+        Text(confirmVocab.sayYesOrNo, fontSize = 14.sp, color = c.grey)
         if (note != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(note, fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center)
         }
         if (!tradingReady) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text("Please link your wallet to Prognos Labs first.", fontSize = 13.sp, color = c.grey)
+            Text(confirmVocab.linkWalletFirst, fontSize = 13.sp, color = c.grey)
         }
     }
 }
