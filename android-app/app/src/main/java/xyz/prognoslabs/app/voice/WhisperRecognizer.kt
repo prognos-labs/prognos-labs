@@ -85,7 +85,8 @@ class WhisperRecognizer(
         /** Supported on-device Whisper language codes. */
         fun whisperLanguageCode(locale: Locale): String {
             val code = locale.language.lowercase(Locale.US)
-            return if (code in setOf("en", "es", "fr", "pt", "de", "tr", "ar", "zh")) code else "en"
+            if (code == "fil") return "tl"
+            return if (code in setOf("en", "es", "fr", "pt", "de", "tr", "ar", "zh", "tl")) code else "en"
         }
 
         /** Root mean square of a slice of 16-bit audio. */

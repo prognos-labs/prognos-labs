@@ -249,7 +249,7 @@ private fun decimalWords(language: VoiceLanguage): Set<String> = when (language)
     VoiceLanguage.IGBO -> setOf("point")
     VoiceLanguage.YORUBA -> setOf("point")
     VoiceLanguage.HAUSA -> setOf("point")
-    VoiceLanguage.FILIPINO -> setOf("tuldok", "punto")
+    VoiceLanguage.FILIPINO -> setOf("tuldok", "punto", "point")
     VoiceLanguage.CHINESE -> setOf("点")
 }
 
@@ -407,7 +407,6 @@ private val ASSET_WORDS = mapOf(
     "إيثيريوم" to "ETH", "ايثيريوم" to "ETH", "إيثريوم" to "ETH",
     "سولانا" to "SOL", "دوجكوين" to "DOGE", "ريبل" to "XRP",
     "بينانس" to "BNB", "زدكاش" to "ZEC", "هايبرليكويد" to "HYPE",
-    "ביטקוין" to "BTC", "אתריום" to "ETH", "סולאנה" to "SOL", "דוג'קוין" to "DOGE"
 )
 
 /** Multi-word coin names, checked before single words. */
@@ -459,7 +458,7 @@ private fun tradeWords(language: VoiceLanguage): Set<String> = when (language) {
     VoiceLanguage.ARABIC -> setOf("تداول", "التداول", "أتداول", "اتداول", "تداولات")
     VoiceLanguage.YORUBA -> setOf("ṣowo", "sowo", "iṣowo", "isowo")
     VoiceLanguage.HAUSA -> setOf("ciniki", "kasuwanci")
-    VoiceLanguage.FILIPINO -> setOf("mag-trade", "trade", "trading")
+    VoiceLanguage.FILIPINO -> setOf("mag-trade", "magtrade", "itrade", "trade", "trading", "kalakalan")
     VoiceLanguage.CHINESE -> setOf("交易", "买卖")
     VoiceLanguage.IGBO -> setOf("ịzụ ahịa", "izu ahia", "ahịa", "ahia")
 }
@@ -475,7 +474,7 @@ private fun limitBelowWords(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("أقل", "اقل", "تحت")
     VoiceLanguage.YORUBA -> setOf("lábẹ́", "labe")
     VoiceLanguage.HAUSA -> setOf("ƙasa", "kasa")
-    VoiceLanguage.FILIPINO -> setOf("sa ibaba", "ibaba", "mas mababa", "below")
+    VoiceLanguage.FILIPINO -> setOf("sa ibaba", "ibaba", "sa ilalim", "mababa", "mas mababa", "below")
     VoiceLanguage.CHINESE -> setOf("低于")
     VoiceLanguage.IGBO -> setOf("n'okpuru", "nokpuru")
 }
@@ -491,7 +490,7 @@ private fun limitAboveWords(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("فوق", "أعلى", "اعلى")
     VoiceLanguage.YORUBA -> setOf("lókè", "loke")
     VoiceLanguage.HAUSA -> setOf("sama")
-    VoiceLanguage.FILIPINO -> setOf("sa itaas", "itaas", "mas mataas", "above")
+    VoiceLanguage.FILIPINO -> setOf("sa itaas", "itaas", "mataas", "mas mataas", "above")
     VoiceLanguage.CHINESE -> setOf("高于")
     VoiceLanguage.IGBO -> setOf("n'elu", "nelu")
 }
@@ -569,7 +568,7 @@ private fun canTradePhrases(language: VoiceLanguage): Set<String> = when (langua
     VoiceLanguage.ARABIC -> setOf("هل يمكنني التداول", "هل أستطيع التداول", "هل استطيع التداول", "يمكنني التداول")
     VoiceLanguage.YORUBA -> setOf("ṣe mo le ṣowo", "se mo le sowo", "ṣe mo le ra", "se mo le ra")
     VoiceLanguage.HAUSA -> setOf("zan iya ciniki", "zan iya saya", "ina iya ciniki")
-    VoiceLanguage.FILIPINO -> setOf("puwede ba akong mag-trade", "pwede ba akong mag-trade", "maaari ba akong mag-trade")
+    VoiceLanguage.FILIPINO -> setOf("puwede ba akong mag-trade", "pwede ba akong mag-trade", "puwede ba akong magtrade", "pwede ba akong magtrade", "puwede bang mag-trade", "pwede bang mag-trade", "maaari ba akong mag-trade")
     VoiceLanguage.CHINESE -> setOf("我可以交易吗", "我可以交易", "可以交易吗")
     VoiceLanguage.IGBO -> setOf("enwere m ike ịzụ ahịa", "enwere m ike izu ahia", "m nwere ike ịzụ ahịa", "m nwere ike izu ahia")
 }
@@ -590,7 +589,7 @@ private fun inPrognosPhrases(language: VoiceLanguage): Set<String> = when (langu
     VoiceLanguage.ARABIC -> setOf("في prognos", "على prognos", "في بروغنوس", "على بروغنوس")
     VoiceLanguage.YORUBA -> setOf("ni prognos", "lori prognos", "ninu prognos")
     VoiceLanguage.HAUSA -> setOf("a prognos", "cikin prognos")
-    VoiceLanguage.FILIPINO -> setOf("sa prognos", "ng prognos")
+    VoiceLanguage.FILIPINO -> setOf("sa prognos", "ng prognos", "nasa prognos")
     VoiceLanguage.CHINESE -> setOf("在prognos", "在 prognos", "prognos上", "prognos上有")
     VoiceLanguage.IGBO -> setOf("na prognos", "n'ime prognos", "nime prognos")
 }
@@ -608,7 +607,7 @@ private fun isAreStarters(language: VoiceLanguage): Set<String> = when (language
     VoiceLanguage.ARABIC -> setOf("هل ")
     VoiceLanguage.YORUBA -> setOf("ṣe ", "se ", "ǹjẹ́ ", "nje ")
     VoiceLanguage.HAUSA -> setOf("shin ", "akwai ")
-    VoiceLanguage.FILIPINO -> setOf("nasa ")
+    VoiceLanguage.FILIPINO -> setOf("nasa ", "may ", "mayroon bang ", "meron bang ", "puwede ba ", "pwede ba ")
     VoiceLanguage.CHINESE -> emptySet()
     VoiceLanguage.IGBO -> setOf("ọ bụ ", "o bu ", "enwere ")
 }
@@ -631,7 +630,7 @@ private fun tellAboutPhrases(language: VoiceLanguage): Set<String> = when (langu
     VoiceLanguage.IGBO -> setOf("gwa m maka", "banyere")
     VoiceLanguage.YORUBA -> setOf("sọ fun mi nípa", "so fun mi nipa", "nípa", "nipa")
     VoiceLanguage.HAUSA -> setOf("faɗa mini game da", "fada mini game da", "game da")
-    VoiceLanguage.FILIPINO -> setOf("sabihin mo sa akin ang tungkol sa", "sabihin mo sa akin", "tungkol sa")
+    VoiceLanguage.FILIPINO -> setOf("sabihin mo sa akin ang tungkol sa", "sabihin mo sa akin", "tungkol sa", "ano ang tungkol sa")
     VoiceLanguage.CHINESE -> setOf("告诉我", "关于")
 }
 
@@ -1383,7 +1382,7 @@ fun parseVoiceUtterance(
     // v1.1.33: sell on profit ("sell my Bitcoin when I am 20 dollars
     // in profit"). Profit words match as whole words only, so "ere"
     // never fires inside "here".
-    val profitKeywords = setOf("profit", "ganancia", "bénéfice", "benefice", "lucro", "gewinn", "kâr", "kar", "ربح", "uru", "ere", "riba", "רווח", "盈利", "利润")
+    val profitKeywords = setOf("profit", "ganancia", "bénéfice", "benefice", "lucro", "gewinn", "kâr", "kar", "ربح", "uru", "ere", "riba", "kita", "tubo", "盈利", "利润")
     if (containsAnyWord(lower, vocab.sellVerbs) && containsAnyWord(lower, profitKeywords)) {
         val target = spokenNumbers(clean, language).firstOrNull()?.value
         if (target != null && target > 0.0) {
@@ -1919,7 +1918,11 @@ private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean
             "walat dina"
         )
         VoiceLanguage.FILIPINO -> setOf(
+            "puwede ko bang makita ang portfolio ko",
+            "pwede ko bang makita ang portfolio ko",
             "portfolio ko",
+            "ang portfolio ko",
+            "mga posisyon ko",
             "wallet ko",
             "posisyon ko"
         )

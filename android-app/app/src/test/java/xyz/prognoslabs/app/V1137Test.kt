@@ -14,6 +14,7 @@ import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 import xyz.prognoslabs.app.voice.GroqAsrProvider
+import xyz.prognoslabs.app.voice.WhisperRecognizer
 import xyz.prognoslabs.app.voice.parseDetectedLanguageCode
 
 /**
@@ -115,6 +116,20 @@ class V1137Test {
     }
 
     @Test
+    fun filipinoJoinedBuyFormIsHeard() {
+        // Neon's joined forms: "bilhinmo" is "bilhin mo" (buy it
+        // for me) run together, the same whole-word trap as the
+        // Yoruba "Bamire". It must reach the order path.
+        val parsed = parseVoiceUtterance(
+            "Bilhinmo Bitcoin 50", listOf(btc1050), null, VoiceLanguage.FILIPINO
+        )
+        assertTrue(parsed is VoiceParseResult.Order)
+        val order = (parsed as VoiceParseResult.Order).order
+        assertEquals("Bumili 50 Oo sa Bitcoin Up or Down - December 1, 10:50AM-10:55AM ET", order.readback)
+        assertEquals(VoiceLanguage.FILIPINO, order.language)
+    }
+
+    @Test
     fun filipinoSideAskIsFilipino() {
         // A trade verb and an amount but no side: the ask must be
         // Filipino.
@@ -181,7 +196,10 @@ class V1137Test {
         // trade word and the enrollment phrases, in Filipino.
         val vocab = vocabFor(VoiceLanguage.FILIPINO)
         assertTrue(vocab.buyVerbs.contains("bumili"))
+        assertTrue(vocab.buyVerbs.contains("ibilimo"))
+        assertTrue(vocab.buyVerbs.contains("bilhinmo"))
         assertTrue(vocab.sellVerbs.contains("magbenta"))
+        assertTrue(vocab.sellVerbs.contains("ibentamo"))
         assertTrue(vocab.upWords.contains("tumaas"))
         assertTrue(vocab.downWords.contains("bumaba"))
         assertEquals(50.0, vocab.numberWords["limampu"])
@@ -197,6 +215,10 @@ class V1137Test {
     fun noHebrewLeftInAppSources() {
         // Hebrew is out of the app entirely. The check skips the
         // Whisper model binary, which carries language tokens.
+        // It checks for Hebrew script itself, not just the word
+        // "Hebrew": the v1.1.37 first build missed the profit word
+        // "רווח" and the Hebrew-script coin names in ASSET_WORDS,
+        // because neither contains the word Hebrew.
         val root = File(mainRoot(), "app/src/main/java/xyz/prognoslabs/app")
         val files = root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
         assertTrue(files.isNotEmpty())
@@ -205,6 +227,20 @@ class V1137Test {
             assertFalse("${file.name} still mentions Hebrew", text.contains("HEBREW"))
             assertFalse("${file.name} still mentions Hebrew", text.contains("Hebrew"))
             assertFalse("${file.name} still has Hebrew script", text.contains("עברית"))
+            assertFalse(
+                "${file.name} still has Hebrew script",
+                text.any { it in '\u0590'..'\u05FF' }
+            )
         }
+    }
+
+    @Test
+    fun onDeviceWhisperKnowsTagalog() {
+        // The on-device fallback runs Whisper in the phone's
+        // language. Tagalog maps to the Whisper code "tl", and the
+        // Android Filipino locale "fil" maps there too.
+        assertEquals("tl", WhisperRecognizer.whisperLanguageCode(java.util.Locale("tl")))
+        assertEquals("tl", WhisperRecognizer.whisperLanguageCode(java.util.Locale("fil")))
+        assertEquals("en", WhisperRecognizer.whisperLanguageCode(java.util.Locale("he")))
     }
 }
