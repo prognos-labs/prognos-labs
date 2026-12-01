@@ -37,8 +37,8 @@ class V1113Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(47, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.37", BuildConfig.VERSION_NAME)
+        assertEquals(48, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.38", BuildConfig.VERSION_NAME)
     }
 
     @Test
