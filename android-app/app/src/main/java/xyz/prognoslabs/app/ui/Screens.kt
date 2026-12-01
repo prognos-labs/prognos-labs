@@ -368,11 +368,15 @@ fun AuthScreen(vm: AppViewModel) {
                     )
                 ) { Text("Send reset code", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                 Spacer(modifier = Modifier.height(16.dp))
+                // v1.1.43: same fix as "Forgot your password?" above, this
+                // line also had no colour and read as disabled text.
                 Text(
                     "Back to log in",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
+                    color = c.ink,
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
                     modifier = Modifier.fillMaxWidth().clickable {
                         resetEmailInput = ""
                         vm.hideForgotPassword()
@@ -441,11 +445,17 @@ fun AuthScreen(vm: AppViewModel) {
                 ) { Text(if (isSignup) "Create account" else "Log in", fontWeight = FontWeight.Bold, fontSize = 16.sp) }
                 if (!isSignup) {
                     Spacer(modifier = Modifier.height(16.dp))
+                    // v1.1.43: this line used to have no colour at all, so on
+                    // the dark screen it read as dim disabled text and looked
+                    // like the option was missing. Same bright underlined
+                    // treatment as "Create one" below it.
                     Text(
                         "Forgot your password?",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
+                        color = c.ink,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline,
                         modifier = Modifier.fillMaxWidth().clickable { vm.showForgotPassword() }
                     )
                 }
