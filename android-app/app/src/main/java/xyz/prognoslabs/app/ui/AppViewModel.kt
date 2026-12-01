@@ -1340,7 +1340,9 @@ private fun restartListening() {
                     voiceNoiseRestarts++
                     if (voiceNoiseRestarts >= 5) {
                         voiceNoiseRestarts = 0
-                        _voiceSheet.value = VoiceSheet.Message("I did not catch that. Say it again.", isError = true)
+                        // v1.1.40: the miss message answers in the
+                        // spoken language instead of hardcoded English.
+                        _voiceSheet.value = VoiceSheet.Message(vocabFor(_voiceLanguage.value).askAgain, isError = true)
                     } else {
                         restartListening()
                     }

@@ -1226,11 +1226,21 @@ private fun preferNamedWindow(tied: List<Market>, lower: String): Market? {
  * 9:00-9:05 market, the wrong one. Score the whole range: the
  * start and the end each count, so the named window wins outright.
  */
-private fun disambiguationScore(lower: String, market: Market, numbers: List<SpokenNumber>): Int {
+private fun disambiguationScore(lower: String, market: Market, numbers: List<SpokenNumber>, language: VoiceLanguage = VoiceLanguage.ENGLISH): Int {
     var score = 0
     for (n in numbers) if (numberAppearsIn(market.question, n.value)) score += 2
-    if ((lower.contains("above") || lower.contains("over")) && market.question.lowercase().contains("above")) score += 1
-    if ((lower.contains("below") || lower.contains("under")) && market.question.lowercase().contains("below")) score += 1
+    // v1.1.40: the user's direction word is in their own language,
+    // not English. A Spanish "encima", French "au-dessus", Yoruba
+    // "loke" or Filipino "mataas" must score the above market the
+    // same way "above" does. The market question itself stays
+    // English, because the questions come from the broker in
+    // English. Only the spoken words are localized.
+    val userAbove = limitAboveWords(language).any { lower.contains(it) } ||
+        lower.contains("above") || lower.contains("over")
+    val userBelow = limitBelowWords(language).any { lower.contains(it) } ||
+        lower.contains("below") || lower.contains("under")
+    if (userAbove && market.question.lowercase().contains("above")) score += 1
+    if (userBelow && market.question.lowercase().contains("below")) score += 1
     val named = namedTimes(lower)
     val window = marketWindowTimes(market.question)
     if (named.isNotEmpty() && window != null) {
@@ -1301,7 +1311,14 @@ private fun resolvePendingAnswer(
         )
     }
     val numbers = spokenNumbers(clean, language).filter { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }
-    val hasPriceWord = lower.contains("above") || lower.contains("over") ||
+    // v1.1.40: a price word is in the spoken language, not English.
+    // "encima 50" in Spanish, "loke 50" in Yoruba or "mataas 50" in
+    // Filipino is a limit, never dollars. Before this the English
+    // only check let a localized price word slip past, so the
+    // bare-number branch below could take the 50 as the amount.
+    val hasPriceWord = limitAboveWords(language).any { lower.contains(it) } ||
+        limitBelowWords(language).any { lower.contains(it) } ||
+        lower.contains("above") || lower.contains("over") ||
         lower.contains("below") || lower.contains("under")
     val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
     val time = timeRaw?.replace('.', ':')
@@ -1353,7 +1370,7 @@ private fun resolvePendingAnswer(
     var bestScore = 0
     val tied = mutableListOf<Market>()
     for (m in candidates) {
-        val score = disambiguationScore(lower, m, numbers)
+        val score = disambiguationScore(lower, m, numbers, language)
         if (score > bestScore) {
             bestScore = score
             best = m
@@ -1654,7 +1671,7 @@ fun parseVoiceUtterance(
         var bestScore = 0
         val tied = mutableListOf<Market>()
         for (m in candidates) {
-            val score = disambiguationScore(lower, m, afterAsset)
+            val score = disambiguationScore(lower, m, afterAsset, language)
             if (score > bestScore) {
                 bestScore = score
                 best = m
@@ -1935,7 +1952,16 @@ private fun parseVoiceQuestion(
  * fewer than three words, or ending on a word a sentence never
  * ends on. */
 internal fun looksTruncated(lower: String, language: VoiceLanguage = VoiceLanguage.ENGLISH): Boolean {
-    val words = lower.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    // v1.1.40: Chinese has no spaces between words, so splitting on
+    // whitespace leaves one "word" and every Chinese sentence looked
+    // truncated. Judge Chinese by character count instead, and by
+    // whether it ends on a trailing word.
+    val trimmed = lower.trim()
+    if (language == VoiceLanguage.CHINESE) {
+        if (trimmed.length < 3) return true
+        return vocabFor(language).truncatedTailWords.any { trimmed.endsWith(it) }
+    }
+    val words = trimmed.split(Regex("\\s+")).filter { it.isNotEmpty() }
     if (words.size < 3) return true
     val last = words.last().trimEnd('?', '.', ',', '!')
     return last in vocabFor(language).truncatedTailWords

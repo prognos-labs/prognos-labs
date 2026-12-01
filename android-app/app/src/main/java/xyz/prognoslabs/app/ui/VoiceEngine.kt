@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.cleanRecognizedText
 import xyz.prognoslabs.app.data.trimVoicedPcm
+import xyz.prognoslabs.app.data.vocabFor
 import xyz.prognoslabs.app.data.voiceLanguageForLocale
 import xyz.prognoslabs.app.data.voiceLanguageSupported
 import xyz.prognoslabs.app.data.whisperCodeFor
@@ -214,7 +215,9 @@ class VoiceEngine(
             when (sample) {
                 is VoiceSample.Unavailable -> mainHandler.post { onEvent(Event.Unavailable) }
                 is VoiceSample.NoAudio -> mainHandler.post {
-                    onEvent(Event.Error("I did not catch that. Say it again.", silent = true))
+                    // v1.1.40: the miss message answers in the spoken
+                    // language instead of hardcoded English.
+                    onEvent(Event.Error(vocabFor(lang).askAgain, silent = true))
                 }
                 is VoiceSample.Captured -> {
                     whisperScope.launch {
