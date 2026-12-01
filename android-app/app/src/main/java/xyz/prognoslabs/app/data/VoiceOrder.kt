@@ -1305,6 +1305,46 @@ private fun resolvePendingAnswer(
         lower.contains("below") || lower.contains("under")
     val timeRaw = Regex("""\d{1,2}[:.]\d{2}""").find(lower)?.value
     val time = timeRaw?.replace('.', ':')
+    // v1.1.39: the app asked "how much?" for one market, and the
+    // answer is just a number ("50", "fifty", "50 dollars"). A bare
+    // number is the amount: it is the most natural answer to the
+    // question, and before this it fell to the question path and
+    // died. Only when the market is already settled (marketId set)
+    // and the amount is still missing; a number while the app is
+    // still asking which time never lands here, because that
+    // pending has no marketId. A coin named in the answer must be
+    // the pending coin, or it is a new order and the main path
+    // takes it. Times and dates are already out of `numbers`, so
+    // "6:30" can never become the amount, and a price word
+    // ("above 50") is a limit, not dollars.
+    if (pending.amountUsd == null && pending.marketId != null && pending.side != null &&
+        time == null && !hasPriceWord
+    ) {
+        val side = pending.side
+        val named = assetMention(clean)?.first
+        if ((named == null || named == pending.asset) && numbers.size == 1) {
+            val market = markets.firstOrNull { it.id == pending.marketId }
+            if (market != null) {
+                val amount = numbers.first().value
+                val amountErr = orderAmountError(formatVoiceAmount(amount))
+                if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
+                if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+                val verb = pending.verb ?: actionVerb(lower, language)
+                val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
+                return VoiceParseResult.Order(
+                    VoiceOrder(
+                        marketId = market.id,
+                        marketLabel = marketShortLabel(market),
+                        side = side,
+                        amountUsd = amount,
+                        readback = readback,
+                        language = language,
+                        verb = verb
+                    )
+                )
+            }
+        }
+    }
     if (!hasPriceWord && time == null) return null
     val candidates = markets.filter { it.id in pending.candidateIds }
         .ifEmpty { markets.filter { it.asset == pending.asset } }
