@@ -1180,10 +1180,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _voiceSheet.value = VoiceSheet.Unavailable
             return
         }
-        if (!_voiceEnrolled.value) {
-            _voiceSheet.value = VoiceSheet.EnrollRequired
-            return
-        }
+        // v1.1.41: the mic no longer demands voice enrollment. The
+        // voiceprint check is dropped; the fingerprint, face or
+        // passcode before any trade executes is the gate.
         if (!hasMicPermission()) {
             voicePendingStart = true
             _voicePermissionNeeded.tryEmit(Unit)
@@ -1590,7 +1589,7 @@ private fun restartListening() {
                         _voiceSheet.value = VoiceSheet.Conversation(vocabFor(turnLang).noOpenPositions)
                         restartListening()
                     } else {
-                        startVoiceCheck(event.text, closeOrder)
+                        showConfirmForOrder(closeOrder)
                     }
                 }
                 else -> {
@@ -1634,7 +1633,7 @@ private fun restartListening() {
                     )
                     lastVoiceMarketId = m.id
                     lastVoiceSide = pending.side
-                    startVoiceCheck(event.text, order)
+                    showConfirmForOrder(order)
                     return
                 }
             }
@@ -1729,7 +1728,7 @@ private fun restartListening() {
                             _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
                             restartListening()
                         } else {
-                            startVoiceCheck(heard, closeOrder)
+                            showConfirmForOrder(closeOrder)
                         }
                     }
                     else -> {
@@ -1743,7 +1742,7 @@ private fun restartListening() {
                 lastVoiceMarketId = parsed.order.marketId
                 lastVoiceSide = parsed.order.side
                 recordVoiceMemory(heard, parsed.order.readback, parsed.order.marketId, parsed.order.side, parsed.order.amountUsd)
-                startVoiceCheck(heard, parsed.order)
+                showConfirmForOrder(parsed.order)
             }
             is VoiceParseResult.Navigate -> {
                 recordVoiceHistory(heard, VoiceHistoryOutcome.NAVIGATED)
@@ -1833,6 +1832,24 @@ private fun restartListening() {
      * challenge-response anti-replay, not true liveness detection:
      * the login and the read-back confirmation stay the real
      * protection. Only a matched voice reaches the confirm card. */
+    /** v1.1.41: the voiceprint check is dropped (Flint, 1 Dec). The
+     * fingerprint, face or passcode before any trade executes is the
+     * single identity gate. An order goes straight to the read-back
+     * confirm sheet, with no challenge phrase and no voice match.
+     * The old check machinery (startVoiceCheck and friends) stays
+     * in the code but is no longer called from the order flow. */
+    private fun showConfirmForOrder(order: VoiceOrder) {
+        val ready = _tradingState.value is TradingState.Ready
+        _voiceSheet.value = VoiceSheet.Confirm(order, ready)
+        // The read-back is on screen; the user answers it out loud.
+        // Listening starts now, capped at two unclear tries, then
+        // the card waits for hang-up.
+        awaitingConfirmation = true
+        confirmUnclearTries = 0
+        _confirmListening.value = true
+        restartListening()
+    }
+
     private fun startVoiceCheck(heard: String, order: VoiceOrder) {
     voicePendingOrder = order
     voicePendingHeard = heard

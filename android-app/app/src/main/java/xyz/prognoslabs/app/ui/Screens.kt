@@ -1263,7 +1263,6 @@ fun SettingsScreen(
     val c = appColors()
     val auth by vm.auth.collectAsState()
     val dark by vm.darkMode.collectAsState()
-    val voiceEnrolled by vm.voiceEnrolled.collectAsState()
     val alertsOn by vm.alertsEnabled.collectAsState()
     val link by vm.link.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
@@ -1544,16 +1543,11 @@ fun SettingsScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                Button(
-                    onClick = { vm.startEnrollment(); onOpenVoiceEnroll() },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (dark) Lime else c.primary,
-                        contentColor = if (dark) Color(0xFF111111) else c.onPrimary
-                    )
-                ) { Text(if (voiceEnrolled) "Re-do voice setup" else "Set up your voice", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-Row(
+                // v1.1.41: voice setup is retired with the voiceprint
+                // check. The mic works without enrollment; the
+                // fingerprint, face or passcode is the gate before
+                // any trade. The voice language picker below stays.
+                Row(
     modifier = Modifier
         .fillMaxWidth()
         .clickable { showLanguagePicker = true }
@@ -1683,16 +1677,6 @@ if (showLanguagePicker) {
                             uncheckedThumbColor = Color.White,
                             uncheckedTrackColor = c.grey2
                         )
-                    )
-                }
-                if (voiceEnrolled) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "Remove voice setup",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AskRed,
-                        modifier = Modifier.clickable { vm.resetVoiceEnrollment() }
                     )
                 }
                 // v1.1.21: when the app died on an earlier launch,

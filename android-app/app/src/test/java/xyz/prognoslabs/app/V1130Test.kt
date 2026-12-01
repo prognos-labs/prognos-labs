@@ -44,8 +44,8 @@ class V1130Test {
     @Test
     fun versionIs1130() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 50"))
-        assertTrue(gradle.contains("versionName = \"1.1.40\""))
+        assertTrue(gradle.contains("versionCode = 51"))
+        assertTrue(gradle.contains("versionName = \"1.1.41\""))
     }
 
     @Test
