@@ -420,6 +420,21 @@
       .cat-head{display:flex;justify-content:space-between;align-items:baseline;gap:14px;margin:0 0 12px;flex-wrap:wrap;padding-bottom:8px}
       .cat-title{font-family:var(--sans);font-size:20px;font-weight:800;margin:0}
 
+      /* app download */
+      .app-dl{background:var(--ivory);border-top:1px solid var(--hair-strong);padding:56px 0}
+      .app-dl-in{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+      .app-eyebrow{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--grey);margin:0 0 14px}
+      .app-dl h2{font-family:var(--sans);font-size:clamp(28px,4.5vw,40px);font-weight:800;letter-spacing:-.02em;line-height:1.08;margin:0 0 14px}
+      .app-dl p.app-sub{font-size:16px;line-height:1.6;color:var(--black);margin:0 0 24px;max-width:480px}
+      .app-dl .btn{font-size:15px;padding:0 24px;min-height:52px}
+      .app-note{font-family:var(--mono);font-size:12.5px;color:var(--grey);margin:14px 0 0}
+      .app-shot{margin:0;text-align:center}
+      .app-shot img{width:min(300px,72vw);height:auto;display:block;margin:0 auto;border:1.5px solid var(--black);border-radius:28px;box-shadow:0 18px 40px rgba(17,17,17,.18)}
+      @media (max-width:900px){
+        .app-dl-in{grid-template-columns:1fr;gap:32px}
+        .app-dl{padding:44px 0}
+      }
+
       /* footer */
       footer{padding:40px 0 48px;margin-top:24px;background:var(--black);color:var(--white)}
       .foot-in{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap;align-items:flex-start}
@@ -959,6 +974,22 @@
         </div>
       </section>
     </main>
+
+    <!-- app download -->
+    <section class="app-dl" id="app">
+      <div class="wrap app-dl-in">
+        <div>
+          <p class="app-eyebrow">The app</p>
+          <h2>Speak, and the trade is done.</h2>
+          <p class="app-sub">The Prognos Labs app puts the markets in your pocket. Follow live questions, watch the price move, and trade by voice in your own language.</p>
+          <a class="btn btn-black" href="app/prognos-labs.apk" download="prognos-labs.apk">Download the app</a>
+          <p class="app-note">Android &middot; Free &middot; 59 MB</p>
+        </div>
+        <figure class="app-shot">
+          <img src="app-screenshot.jpg" alt="The Prognos Labs app showing the markets list" width="540" height="1075" loading="lazy" />
+        </figure>
+      </div>
+    </section>
 
     <!-- footer -->
     <footer>

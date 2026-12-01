@@ -1,13 +1,13 @@
 package xyz.prognoslabs.app.data
 
 /**
- * Single source of truth for what is open. Trading, deposits and
- * withdrawals open with trading on 2 December, so until then every
- * money button in the app is locked, matching the Wallet screen.
- * The UI reads these flags, never a hardcoded true.
+ * Single source of truth for what is open. Trading opened on
+ * 2 December 2026 (Flint, 1 Dec), so trading, deposits and
+ * withdrawals are all open now. The UI reads these flags, never
+ * a hardcoded true.
  */
 object TradingLock {
     val tradingOpen: Boolean = true
-    val depositsOpen: Boolean = false
-    val withdrawalsOpen: Boolean = false
+    val depositsOpen: Boolean = true
+    val withdrawalsOpen: Boolean = true
 }
