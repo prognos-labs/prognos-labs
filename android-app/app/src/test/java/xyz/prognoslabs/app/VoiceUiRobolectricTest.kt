@@ -39,7 +39,7 @@ import xyz.prognoslabs.app.ui.VoiceSheet
  * does not have; this emulator build refuses ARM64 guests), so this
  * is the end-to-end rendering check: the single mic button in the
  * scaffold, the call-style overlay, the listening sheet, the confirm
- * card, enrollment and the change-password flow, in light and dark.
+ * card and the change-password flow, in light and dark.
  *
  * There is no speech recognizer under Robolectric, so tapping the mic
  * shows the unavailable sheet, which is the real fallback path. The
@@ -130,18 +130,6 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
 
-    /** v1.1.29: enrollment picks the language first. The phrase
-     * test only shows after a language is picked, so tap English
-     * when the picker is up. When phrases were already dealt (a
-     * stored set from an earlier test in this VM), the picker is
-     * already past and there is nothing to tap. */
-    private fun pickEnrollLanguageIfNeeded() {
-        if (!vm().enrollState.value.languagePicked) {
-            composeRule.onNodeWithText("English").performScrollTo().performClick()
-            composeRule.waitForIdle()
-        }
-    }
-
     /** The dashboard header toggle, the same one the user taps. The flip
      * lands through DataStore on an IO thread, so wait for the flow.
      * Dark mode persists in DataStore, so a previous test in this
@@ -203,14 +191,17 @@ class VoiceUiRobolectricTest {
     }
 
     @Test
-    fun tappingMicWithNoEnrollmentShowsEnrollGate() {
-        // v1.1.16: the model is bundled, so the mic is available
-        // even before the first listen; with no voice set up, the
-        // first tap asks to set it up instead of saying the voice
-        // is unavailable.
+    fun tappingMicWithNoEnrollmentStartsListening() {
+        // v1.1.41: enrollment is retired with the voiceprint check.
+        // The mic no longer asks to set up a voice first; it goes
+        // on to listen (or to the permission step), never to an
+        // enroll gate.
         goToMarkets()
         composeRule.onNodeWithContentDescription("Voice trading").performClick()
-        composeRule.onNodeWithText("Set up your voice first").assertIsDisplayed()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Set up your voice first").fetchSemanticsNodes().let { nodes ->
+            assertEquals("No enroll gate may show when the mic is tapped", 0, nodes.size)
+        }
     }
 
     @Test
@@ -295,23 +286,15 @@ class VoiceUiRobolectricTest {
     }
 
     @Test
-    fun enrollScreenShowsThreePhrases() {
+    fun settingsHasNoVoiceSetupButton() {
+        // v1.1.41: voice setup is retired with the voiceprint check.
+        // Settings keeps the voice language picker; the setup
+        // button is gone.
         goToSettings()
-        composeRule.onNodeWithText("Set up your voice").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        pickEnrollLanguageIfNeeded()
-        composeRule.onNodeWithText("Set up your voice").assertIsDisplayed()
-        // The phrases are dealt at random from the pool of 24, so
-        // the test reads the assignment the screen was given instead
-        // of expecting the old fixed three.
-        val phrases = vm().enrollState.value.phrases
-        assertEquals("Enrollment must deal three phrases", 3, phrases.size)
-        assertEquals("Enrollment phrases must be distinct", 3, phrases.distinct().size)
-        assertTrue("Enrollment phrases must come from the pool", phrases.all { it in VOICE_ENROLL_PHRASE_POOL })
-        for (phrase in phrases) {
-            composeRule.onNodeWithText("\"$phrase\"").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Set up your voice").fetchSemanticsNodes().let { nodes ->
+            assertEquals("No voice setup button may remain in settings", 0, nodes.size)
         }
-        composeRule.onNodeWithText("0 of 3 done").assertIsDisplayed()
+        composeRule.onNodeWithText("Voice language").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -344,7 +327,10 @@ class VoiceUiRobolectricTest {
     }
 
     @Test
-    fun enrollScreenRendersDark() {
+    fun voiceSetupButtonIsGoneInDark() {
+        // v1.1.41: voice setup is retired with the voiceprint check.
+        // The setup button is gone in dark mode too; the language
+        // picker stays.
         goToSettings()
         // Back to the dashboard for the dark toggle, then in again.
         composeRule.onNodeWithContentDescription("Back").performClick()
@@ -352,11 +338,10 @@ class VoiceUiRobolectricTest {
         switchToDark()
         composeRule.onNodeWithText("T").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Set up your voice").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        pickEnrollLanguageIfNeeded()
-        composeRule.onNodeWithText("Set up your voice").assertIsDisplayed()
-        composeRule.onNodeWithText("0 of 3 done").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Set up your voice").fetchSemanticsNodes().let { nodes ->
+            assertEquals("No voice setup button may remain in dark mode", 0, nodes.size)
+        }
+        composeRule.onNodeWithText("Voice language").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -404,20 +389,6 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Check link").performScrollTo().assertIsDisplayed()
         // The row stays a row: the other settings are still there.
         composeRule.onNodeWithText("Currency").performScrollTo().assertIsDisplayed()
-    }
-
-    @Test
-    fun enrollScreenShowsNoUnlockedAtZeroOfThree() {
-        // v1.1.14: "Voice unlocked" shows only after all three
-        // phrases in this session are done, never at zero of three.
-        goToSettings()
-        composeRule.onNodeWithText("Set up your voice").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        pickEnrollLanguageIfNeeded()
-        composeRule.onNodeWithText("0 of 3 done").assertIsDisplayed()
-        composeRule.onAllNodesWithText("Voice unlocked").fetchSemanticsNodes().let { nodes ->
-            assertEquals("Voice unlocked must not show at 0 of 3", 0, nodes.size)
-        }
     }
 
     @Test

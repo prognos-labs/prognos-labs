@@ -151,15 +151,16 @@ class V117Test {
         )
     }
 
-    // ---- 4. Orders still gate on the voice check ----
+    // ---- 4. Orders go straight to the confirm sheet ----
 
     @Test
-    fun ordersGoThroughTheVoiceCheckPass() {
+    fun ordersGoStraightToConfirm() {
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
         val body = privateFunBody(vm, "private fun processVoiceFinal(")
-        assertTrue("A recognized order must start the voice check", body.contains("startVoiceCheck(heard, parsed.order)"))
-        assertFalse("Words must not be checked against the voice in the same pass", body.contains("extractVoiceFeatures"))
-        assertFalse("Words must not decide the voice check in the same pass", body.contains("voiceCheckDecision"))
+        assertTrue("A recognized order must go straight to the confirm sheet", body.contains("showConfirmForOrder(parsed.order)"))
+        assertFalse("Orders must not start the voice check any more", body.contains("startVoiceCheck("))
+        // The retired check machinery stays in the code but is no
+        // longer called from the order flow.
         val checkBody = privateFunBody(vm, "private fun startVoiceCheck(")
         assertTrue("The check pass must show the check sheet", checkBody.contains("VoiceSheet.VoiceCheck"))
         assertTrue("The check pass must pick a fresh challenge phrase", checkBody.contains("pickChallengePhrase"))
@@ -290,7 +291,8 @@ class V117Test {
         assertFalse("The currency paragraph must be gone", screens.contains("Balances are shown in this currency"))
         assertFalse("The rates paragraph must be gone", screens.contains("Exchange rates are not available right now"))
         assertFalse("The trade-size paragraph must be gone", screens.contains("The amount a new trade starts with"))
-        assertTrue("The voice buttons must stay", screens.contains("Set up your voice"))
+        assertFalse("The voice setup button is gone in v1.1.41", screens.contains("Set up your voice"))
+        assertTrue("The voice language picker must stay", screens.contains("Voice language"))
         assertFalse("The voice history button is gone in v1.1.12", screens.contains("Voice history"))
         assertTrue("The feedback toggle must be in settings", screens.contains("Help improve voice"))
         assertTrue("The linked wallet must still show", screens.contains("Linked wallet"))
