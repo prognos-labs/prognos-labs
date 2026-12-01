@@ -239,6 +239,11 @@ fun resolvePlatformAnswer(
  */
 private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String? {
     fun has(vararg words: String) = words.any { t.contains(it) }
+    // v1.1.42: whole-word match, for short triggers that also sit
+    // inside other words. Yoruba "ere" (reward) is inside
+    // "ethereum", so a substring match answered every Ethereum turn
+    // with the settlement explainer. Phrases still match as written.
+    fun hasWord(vararg words: String) = words.any { containsWord(t, it) }
     return when (language) {
         VoiceLanguage.SPANISH -> when {
             has("cómo funciona el trading", "como funciona el trading", "paso a paso") ->
@@ -511,7 +516,7 @@ VoiceLanguage.YORUBA -> when {
         "Nigba ti o ba sọ bẹẹni, aṣẹ naa yoo ṣiṣẹ ati pe ipo naa jẹ tirẹ titi ọja yoo fi pari tabi ti o ba ta a ni kutukutu. Ti o ba sọ rara, ko si ohun ti yoo ṣẹlẹ."
     has("portfolio", "apamọwọ", "apamowo") && has("bawo", "kini", "ibo", "how") ->
         "Portfolio rẹ wa lori taabụ Portfolio. O n fi iwọntunwọnsi ati awọn ipo rẹ han. Ko si nkan ninu rẹ titi o fi fi owo sii."
-    has("pari", "ere", "sanwo", "settle", "paid") ->
+    hasWord("pari", "ere", "sanwo") || has("settle", "paid") ->
         "Nigba ti a ba pinnu iṣẹlẹ naa, ọja yoo pari. Eniyan lo n pinnu abajade, kii ṣe app nikan. A o sanwo fun awọn ipin ti o ṣẹgun, awọn iyoku kii gba owo. A n san ere ni ọjọ 30, ninu USDT. Ere rẹ yoo pada si ọ ninu app ti o sopọ mọ apamọwọ rẹ, nitori a kii di owo mu."
     has("ipo ti o ṣii", "open position", "positions") ->
         "O le beere lọwọ mi iru awọn ipo ti o ṣii. Mo le sọ ọja naa, ẹgbẹ ti o yan, iye owo ti o fi sinu rẹ, ati boya o ṣi ṣii. Ti mi o ba ni data ipo lọwọlọwọ, ma sọ fun ọ pe mi o ri ipo ti o ṣii."

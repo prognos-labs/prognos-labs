@@ -472,7 +472,11 @@ private fun tradeWords(language: VoiceLanguage): Set<String> = when (language) {
     VoiceLanguage.GERMAN -> setOf("handeln", "traden", "trading", "tauschen")
     VoiceLanguage.TURKISH -> setOf("trade", "trading", "işlem", "islem", "alım satım", "alim satim", "al sat")
     VoiceLanguage.ARABIC -> setOf("تداول", "التداول", "أتداول", "اتداول", "تداولات")
-    VoiceLanguage.YORUBA -> setOf("ṣowo", "sowo", "iṣowo", "isowo")
+    VoiceLanguage.YORUBA -> setOf("ṣowo", "sowo", "iṣowo", "isowo", "trade", "trading")
+    // v1.1.42: Yoruba speakers say "trade" itself ("Ṣe trade
+    // Ethereum", heard as "C-Trade"). Without the loanword the
+    // trade verb was invisible in Yoruba and the order fell to
+    // the question path.
     VoiceLanguage.HAUSA -> setOf("ciniki", "kasuwanci")
     VoiceLanguage.FILIPINO -> setOf("mag-trade", "magtrade", "itrade", "trade", "trading", "kalakalan")
     VoiceLanguage.CHINESE -> setOf("交易", "买卖")
@@ -1362,6 +1366,62 @@ private fun resolvePendingAnswer(
             }
         }
     }
+    // v1.1.42: the app asked "up or down?" for a named coin and the
+    // answer is just the side ("down"). The coin and the verb carry
+    // over from the pending; with the side settled, the amount is
+    // asked next, or taken from the answer when it names one
+    // ("down 50"). A price word ("loke 50") is a limit answer, not
+    // a side, so it stays on the price path below. Before this the
+    // side-only answer fell through to the question path and died
+    // with "say it again", so a verb-only order could never
+    // complete.
+    if (pending.side == null && pending.asset != null && !hasPriceWord && time == null) {
+        val sideTokens = tokenize(lower).map { it.word.lowercase() }
+        val sideWord = when {
+            vocab.downWords.any { it in sideTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
+            vocab.upWords.any { it in sideTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
+            else -> null
+        }
+        if (sideWord != null) {
+            val renamed = assetMention(clean)?.first
+            if (renamed == null || renamed == pending.asset) {
+                val marketId = pending.marketId ?: pending.candidateIds.singleOrNull()
+                val market = marketId?.let { id -> markets.firstOrNull { it.id == id } }
+                val amount = numbers.firstOrNull()?.value
+                if (market != null && amount != null) {
+                    val amountErr = orderAmountError(formatVoiceAmount(amount))
+                    if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
+                    if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+                    val verb = pending.verb ?: actionVerb(lower, language)
+                    val readback = buildReadback(vocab, sideWord, amount, marketShortLabel(market), verb)
+                    return VoiceParseResult.Order(
+                        VoiceOrder(
+                            marketId = market.id,
+                            marketLabel = marketShortLabel(market),
+                            side = sideWord,
+                            amountUsd = amount,
+                            readback = readback,
+                            language = language,
+                            verb = verb
+                        )
+                    )
+                }
+                if (market != null) {
+                    return VoiceParseResult.AskAgain(
+                        vocab.askAmount,
+                        pending.copy(side = sideWord, marketId = market.id, candidateIds = listOf(market.id), suggestedAmountUsd = 50.0)
+                    )
+                }
+                val candidates = markets.filter { it.asset == pending.asset }
+                if (candidates.isNotEmpty()) {
+                    return VoiceParseResult.AskAgain(
+                        disambiguationMessage(pending.asset, candidates, language),
+                        pending.copy(side = sideWord, candidateIds = candidates.map { it.id })
+                    )
+                }
+            }
+        }
+    }
     if (!hasPriceWord && time == null) return null
     val candidates = markets.filter { it.id in pending.candidateIds }
         .ifEmpty { markets.filter { it.asset == pending.asset } }
@@ -1570,14 +1630,42 @@ fun parseVoiceUtterance(
     // trade Bitcoin" ("Posso negociar Bitcoin?", "Puis-je trader
     // le Bitcoin ?") names no price, no amount and no side, so it
     // is the availability question, and the question path answers
-    // it. An order always names a price, an amount or a side. A
-    // follow-up with no asset ("trade that one") is different: the
-    // market is the one already on screen, so with a current market
-    // it stays on the order path and the app asks up or down.
+    // it. A sentence that starts with a question word never
+    // reaches here: startsQuestion above already sent it to the
+    // question path. What reaches here is an imperative with a
+    // coin and nothing else, and that is an order missing its
+    // side, not a question. A follow-up with no asset ("trade that
+    // one") is different: the market is the one already on screen,
+    // so with a current market it stays on the order path and the
+    // app asks up or down.
+    // v1.1.42: "Trade Ethereum" ("Sole si tradi Ethereum", heard
+    // as "Wallis, C-Trade, Ethereum") used to fall to the question
+    // path and come back with the settlement explainer. A trade
+    // verb with a named coin now starts the order by asking up or
+    // down, with the coin and the verb carried into the pending
+    // answer. A bare "trade" with no coin stays a question, and
+    // with no market open for the coin the answer says so instead
+    // of guessing.
     if (limit == null && side == null &&
         spokenNumbers(clean, language).isEmpty() &&
         (mention != null || currentMarketId == null)
     ) {
+        if (mention != null) {
+            val namedAsset = mention.first
+            if (candidates.isEmpty()) {
+                return VoiceParseResult.AskAgain(fill(vocab.answerNoMarketOpen, "asset" to namedAsset))
+            }
+            return VoiceParseResult.AskAgain(
+                vocab.askSide,
+                PendingDisambiguation(
+                    asset = namedAsset,
+                    side = null,
+                    amountUsd = null,
+                    candidateIds = candidates.map { it.id },
+                    verb = actionVerb(lower, language)
+                )
+            )
+        }
         return parseVoiceQuestion(clean, markets, currentMarketId, language)
     }
 

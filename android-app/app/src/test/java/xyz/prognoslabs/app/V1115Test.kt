@@ -23,7 +23,7 @@ class V1115Test {
     @Test
     fun versionIs1123() {
         assertEquals(51, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.41", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.42", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: the mic is a header button, never floating ----
