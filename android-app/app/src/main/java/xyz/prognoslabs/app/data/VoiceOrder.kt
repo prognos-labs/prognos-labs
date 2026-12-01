@@ -1650,6 +1650,17 @@ fun parseVoiceUtterance(
         spokenNumbers(clean, language).isEmpty() &&
         (mention != null || currentMarketId == null)
     ) {
+        // v1.1.42: "can I trade" in any language is a question
+        // about availability, not an order. "Posso negociar
+        // Bitcoin?", "Puis-je trader le Bitcoin?", "Puedo operar
+        // con Bitcoin" and "我可以交易比特币" do not start with a
+        // question word in their language, so the startsQuestion
+        // check above does not catch them. Without this they would
+        // ask "up or down?" instead of answering with the market
+        // info.
+        if (containsAnyWord(lower, canTradePhrases(language))) {
+            return parseVoiceQuestion(clean, markets, currentMarketId, language)
+        }
         if (mention != null) {
             val namedAsset = mention.first
             if (candidates.isEmpty()) {

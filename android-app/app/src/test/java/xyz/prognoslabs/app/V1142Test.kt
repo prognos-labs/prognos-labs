@@ -219,4 +219,21 @@ class V1142Test {
         assertTrue((result as VoiceParseResult.AskAgain).message.contains("DOGE"))
         assertFalse(result.message.contains("ọjọ 30"))
     }
+
+    /** "Can I trade" in any language stays a question, never an order.
+     * These do not start with a question word in their language, so
+     * only the canTradePhrases guard keeps them on the question path. */
+    @Test
+    fun canITradeStaysAQuestion() {
+        val portuguese = parseVoiceUtterance(
+            "Posso negociar Bitcoin?", listOf(ethSingle),
+            language = VoiceLanguage.PORTUGUESE
+        )
+        assertTrue(portuguese is VoiceParseResult.Question)
+        val yoruba = parseVoiceUtterance(
+            "Ṣe mo le ṣowo Ethereum?", listOf(ethSingle),
+            language = VoiceLanguage.YORUBA
+        )
+        assertTrue(yoruba is VoiceParseResult.Question)
+    }
 }
