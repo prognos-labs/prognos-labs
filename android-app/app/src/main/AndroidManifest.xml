@@ -39,7 +39,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="prognoslabs.xyz" android:path="/linked" />
-                <data android:scheme="prognoslabs" android:host="linked" />
             </intent-filter>
         </activity>
     </application>
