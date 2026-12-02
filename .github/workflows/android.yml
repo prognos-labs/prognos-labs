@@ -2,8 +2,11 @@ name: Android debug build
 
 on:
   push:
-    branches: [v1.1.23]
+    branches: [v1.1.23, voice-fix-v1144]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -111,3 +114,18 @@ jobs:
           name: prognos-release-aab
           path: android-app/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+
+      # v1.1.44: publish the signed release APK to the apk-latest
+      # branch so it can be fetched without an Actions artifact
+      # download. The branch holds one file, replaced each build.
+      - name: Publish APK to apk-latest branch
+        if: github.ref == 'refs/heads/voice-fix-v1144'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan apk-latest-tmp
+          git rm -rf . >/dev/null 2>&1 || true
+          cp android-app/app/build/outputs/apk/release/app-release.apk prognos-labs.apk
+          git add prognos-labs.apk
+          git commit -m "Prognos Labs APK from ${GITHUB_SHA}"
+          git push -f origin HEAD:apk-latest
