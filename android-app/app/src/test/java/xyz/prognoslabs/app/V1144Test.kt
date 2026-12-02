@@ -13,7 +13,7 @@ import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 
 /**
- * v1.1.44: Flint's phone tests (2 Dec). Three faults:
+ * v1.1.45: Flint's phone tests (2 Dec). Three faults:
  *
  * 1. "Elo lo wa ninu wallet mi" (how much is in my wallet) failed.
  *    The recognizer returned "wwaletse" and "wale" for "wallet",
@@ -60,7 +60,7 @@ class V1144Test {
     fun versionIs1144() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 54"))
-        assertTrue(gradle.contains("versionName = \"1.1.44\""))
+        assertTrue(gradle.contains("versionName = \"1.1.45\""))
     }
 
     /** A bare coin name starts the order by asking the side. */
