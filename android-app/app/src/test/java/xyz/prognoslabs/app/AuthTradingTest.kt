@@ -290,7 +290,7 @@ class AuthTradingTest {
         assertNull(parseLinkedReturn(null).session)
         assertNull(parseLinkedReturn("https://prognoslabs.xyz/").session)
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked?session=x"))
-        assertTrue(isLinkedReturnUrl("prognoslabs://linked?session=x"))
+        assertFalse("custom scheme is not a return URL", isLinkedReturnUrl("prognoslabs://linked?session=x"))
         assertFalse(isLinkedReturnUrl("https://prognoslabs.xyz/"))
         assertFalse(isLinkedReturnUrl(null))
     }
