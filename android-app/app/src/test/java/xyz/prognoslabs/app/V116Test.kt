@@ -342,7 +342,7 @@ class V116Test {
     fun linkedReturnUrlRejectsSuffixedPaths() {
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked?session=abc&address=0x1"))
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked"))
-        assertTrue(isLinkedReturnUrl("prognoslabs://linked?session=abc"))
+        assertFalse("custom scheme is not the return page", isLinkedReturnUrl("prognoslabs://linked?session=abc"))
         assertFalse("linkedXYZ is not the return page", isLinkedReturnUrl("https://prognoslabs.xyz/linkedXYZ"))
         assertFalse("linked.html is not the return page", isLinkedReturnUrl("https://prognoslabs.xyz/linked.html"))
         assertFalse(isLinkedReturnUrl(null))
