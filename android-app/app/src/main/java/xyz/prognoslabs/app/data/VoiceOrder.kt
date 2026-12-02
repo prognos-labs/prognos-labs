@@ -229,10 +229,14 @@ fun containsAnyWord(lower: String, words: Iterable<String>): Boolean =
  */
 fun hasBalanceWord(lower: String, vocab: LanguageVocab): Boolean {
     if (containsAnyWord(lower, vocab.balanceWords)) return true
+    // Mishearings heard on the 2026-12-02 phone tests. "wwaletse"
+    // sits four edits from "wallet", past the fuzzy limit below.
+    val misheard = setOf("wwaletse", "wale", "walet", "walete", "etsimi")
     val targets = listOf("wallet", "balance")
     return tokenize(lower).any { tok ->
         val w = tok.word.lowercase()
-        w.length >= 5 && targets.any { levenshtein(w, it) <= 2 }
+        w in misheard ||
+            (w.length >= 5 && targets.any { levenshtein(w, it) <= 2 })
     }
 }
 
@@ -1599,8 +1603,12 @@ fun parseVoiceUtterance(
     // question. Without this it fell to the question path and died
     // with "I did not catch that" instead of asking up or down.
     // Price questions keep the question path.
-    val assetOnlyStart = assetMention(clean) != null &&
-        !containsAnyWord(lower, vocab.priceWords)
+    val assetMention0 = assetMention(clean)
+    val assetOnlyStart = assetMention0 != null &&
+        !containsAnyWord(lower, vocab.priceWords) &&
+        !containsAnyWord(lower, vocab.newsWords) &&
+        !containsAnyWord(lower, vocab.navVerbs) &&
+        !isAssetAvailabilityQuestion(lower, assetMention0, language)
     if (startsQuestion || (!hasTradeVerb && !assetOnlyStart)) {
         return parseVoiceQuestion(clean, markets, currentMarketId, language)
     }
