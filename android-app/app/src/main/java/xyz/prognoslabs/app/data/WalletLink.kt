@@ -61,7 +61,11 @@ data class LinkedReturn(val session: String?, val address: String?)
 
 fun parseLinkedReturn(url: String?): LinkedReturn {
     if (url.isNullOrBlank()) return LinkedReturn(null, null)
-    val query = url.substringAfter("?", "")
+    // The site sends the session in the fragment so it never reaches
+    // server logs. Accept the fragment first, then the query for
+    // older links.
+    val fragment = url.substringAfter("#", "")
+    val query = if (fragment.contains("session=")) fragment else url.substringAfter("?", "")
     if (query.isBlank()) return LinkedReturn(null, null)
     var session: String? = null
     var address: String? = null
@@ -91,10 +95,6 @@ fun parseLinkedReturn(url: String?): LinkedReturn {
 fun isLinkedReturnUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
     val lower = url.lowercase()
-    if (lower.startsWith("prognoslabs://linked")) {
-        val rest = lower.removePrefix("prognoslabs://linked")
-        return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("#") || rest.startsWith("/")
-    }
     if (lower.startsWith("https://prognoslabs.xyz/linked")) {
         val rest = lower.removePrefix("https://prognoslabs.xyz/linked")
         return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("#") || rest == "/" || rest.startsWith("/?")
