@@ -15,8 +15,8 @@ package xyz.prognoslabs.app.data
  *    to whoever called it, which is the browser page, so the session
  *    lives in the browser. The app gets it back when the link page
  *    sends the user back to the app: the page redirects to
- *    https://prognoslabs.xyz/linked?session=<token>&address=<wallet>
- *    (or prognoslabs://linked with the same query), which the app
+ *    https://prognoslabs.xyz/linked#session=<token>&address=<wallet>,
+ *    which the app
  *    catches. The redirect is never trusted on its own: the app stores
  *    the session only after the server confirms it belongs to the
  *    wallet the app itself asked to link (session_status), and only
