@@ -220,6 +220,22 @@ fun containsWord(lower: String, word: String): Boolean {
 fun containsAnyWord(lower: String, words: Iterable<String>): Boolean =
     words.any { containsWord(lower, it) }
 
+/**
+ * v1.1.44: balance words with a fuzzy fallback. The recognizer
+ * returned "wwaletse" and "wale" for "wallet" in the 2026-12-02
+ * phone tests, and exact matching missed both. A token of five or
+ * more letters within two edits of "wallet" or "balance" counts.
+ * Short tokens never fuzzy-match, so "wall" and "ball" stay out.
+ */
+fun hasBalanceWord(lower: String, vocab: LanguageVocab): Boolean {
+    if (containsAnyWord(lower, vocab.balanceWords)) return true
+    val targets = listOf("wallet", "balance")
+    return tokenize(lower).any { tok ->
+        val w = tok.word.lowercase()
+        w.length >= 5 && targets.any { levenshtein(w, it) <= 2 }
+    }
+}
+
 private val ARABIC_INDIC_DIGITS = mapOf(
     '٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4',
     '٥' to '5', '٦' to '6', '٧' to '7', '٨' to '8', '٩' to '9'
@@ -411,7 +427,10 @@ fun spokenNumbers(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH)
 
 private val ASSET_WORDS = mapOf(
     "btc" to "BTC", "bitcoin" to "BTC", "bitcóin" to "BTC",
+    // v1.1.44: mishearings from the 2026-12-02 phone tests.
+    "bitscoin" to "BTC", "beatscoin" to "BTC", "bitcon" to "BTC",
     "eth" to "ETH", "ethereum" to "ETH", "ether" to "ETH",
+    "eterium" to "ETH", "etherium" to "ETH", "ethirium" to "ETH",
     "xrp" to "XRP", "ripple" to "XRP",
     "sol" to "SOL", "solana" to "SOL",
     "doge" to "DOGE", "dogecoin" to "DOGE",
@@ -427,6 +446,7 @@ private val ASSET_WORDS = mapOf(
 
 /** Multi-word coin names, checked before single words. */
 private val ASSET_PHRASES = mapOf(
+    "bit coin" to "BTC",
     "زد كاش" to "ZEC",
     "بيت كوين" to "BTC",
     "比特币" to "BTC",
@@ -1574,7 +1594,16 @@ fun parseVoiceUtterance(
         resolvePendingAnswer(clean, lower, markets, pending, language)?.let { return it }
     }
 
-    if (startsQuestion || !hasTradeVerb) return parseVoiceQuestion(clean, markets, currentMarketId, language)
+    // v1.1.44: a bare coin name ("Bitcoin", "trade lori Bitcoin"
+    // with the verb misheard) is the start of an order, not a
+    // question. Without this it fell to the question path and died
+    // with "I did not catch that" instead of asking up or down.
+    // Price questions keep the question path.
+    val assetOnlyStart = assetMention(clean) != null &&
+        !containsAnyWord(lower, vocab.priceWords)
+    if (startsQuestion || (!hasTradeVerb && !assetOnlyStart)) {
+        return parseVoiceQuestion(clean, markets, currentMarketId, language)
+    }
 
     // ---- Order path ----
     // "Sell half" / "sell all": a fraction of the balance, never a
@@ -1959,7 +1988,7 @@ private fun parseVoiceQuestion(
     }
 
     when {
-        containsAnyWord(lower, vocab.balanceWords) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
+        hasBalanceWord(lower, vocab) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
         containsAnyWord(lower, vocab.priceWords) -> {
             val asset = mention?.first ?: currentMarket?.asset
             if (asset != null) return VoiceParseResult.Question(VoiceQuestion.Price(asset), text)
