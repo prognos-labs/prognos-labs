@@ -32,6 +32,7 @@ object AppConfig {
      * future site update can finish the link in one step.
      */
     const val LINK_PAGE_URL = "https://prognoslabs.xyz/"
+    const val WITHDRAW_PAGE_URL = "https://prognoslabs.xyz/?withdraw=1"
 
     /** Shown when the account server cannot be reached at all. */
     const val ACCOUNTS_NOT_READY = "Accounts are not ready yet. Please try again later."
