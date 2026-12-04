@@ -2595,6 +2595,13 @@ private fun restartListening() {
         }
     }
 
+    /** Opens the website withdraw screen directly. */
+    fun openWithdrawSite() {
+        viewModelScope.launch {
+            _openBrowser.emit(AppConfig.WITHDRAW_PAGE_URL)
+        }
+    }
+
     /** Polls the server for whether the entered wallet is linked yet. */
     fun checkWalletLink() {
         viewModelScope.launch {

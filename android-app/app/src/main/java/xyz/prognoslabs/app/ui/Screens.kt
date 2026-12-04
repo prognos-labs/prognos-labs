@@ -726,7 +726,7 @@ fun DashboardScreen(
                     btcText = btcText,
                     showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
                     onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
-                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }
+                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
                 )
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -743,7 +743,7 @@ fun DashboardScreen(
                     )
                     QuickAction(
                         if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock, "Withdraw",
-                        { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }, enabled = TradingLock.withdrawalsOpen,
+                        { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }, enabled = TradingLock.withdrawalsOpen,
                         bg = if (dark) Color(0xFF1C1C1C) else Color(0xFFF1F6DE),
                         tint = if (dark) Color.White else c.grey
                     )
@@ -1066,7 +1066,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
             btcText = btcText,
             showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
             onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
-            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openTradingSite() }
+            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
         )
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Performance")
