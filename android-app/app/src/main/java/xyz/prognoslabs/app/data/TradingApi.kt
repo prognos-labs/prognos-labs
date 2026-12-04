@@ -244,6 +244,28 @@ fun balanceFromJson(root: JsonObject?): Double? {
     return null
 }
 
+/** Trading and Vault balances in USDT from a balance reply. */
+data class Balances(val trading: Double?, val vault: Double?)
+
+/**
+ * Balances from a passed-through balance reply. The trading balance is
+ * what buys spend; the Vault balance is what deposits credit and
+ * withdrawals pay from. The reply's available figure is the Vault
+ * balance, kept for older app versions, so it stands in for the Vault
+ * figure when vault_balance is absent. Either may be null when the
+ * reply lacks it.
+ */
+fun balancesFromJson(root: JsonObject?): Balances {
+    if (root == null) return Balances(null, null)
+    val data = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject
+    val trading = (if (data != null) jsonNumber(data, "trading_balance", "spot_usdt_balance") else null)
+        ?: jsonNumber(root, "trading_balance", "spot_usdt_balance")
+    val vault = (if (data != null) jsonNumber(data, "vault_balance") else null)
+        ?: jsonNumber(root, "vault_balance")
+        ?: balanceFromJson(root)
+    return Balances(trading, vault)
+}
+
 fun positionsFromJson(root: JsonObject?): List<PositionItem> {
     if (root == null) return emptyList()
     val items = jsonObjectList(root, "positions", "data", "items")
@@ -383,6 +405,15 @@ class TradingRepository(
         return try {
             val r = api.balance(address = address, session = session)
             if (!r.isSuccessful) null else balanceFromJson(r.body())
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun loadBalances(address: String, session: String): Balances? {
+        return try {
+            val r = api.balance(address = address, session = session)
+            if (!r.isSuccessful) null else balancesFromJson(r.body())
         } catch (e: Exception) {
             null
         }
