@@ -603,7 +603,9 @@ fun DashboardScreen(
     // moves when the ticker refreshes. Never a hardcoded price.
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
-    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
+    val vaultNow = vaultBalance
+    val balanceNow = balance
+    val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
 
     // v1.1.15: the voice mic lives in the header row of every
     // screen, one small button like the others, never floating
@@ -1047,7 +1049,9 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val balanceText = fmtMoney(balance, currency, rates)
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
-    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
+    val vaultNow = vaultBalance
+    val balanceNow = balance
+    val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
 
     Column(
         modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = ScreenPad)
@@ -2232,7 +2236,9 @@ fun WalletScreen(vm: AppViewModel) {
     val balanceText = fmtMoney(balance, currency, rates)
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
-    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
+    val vaultNow = vaultBalance
+    val balanceNow = balance
+    val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
     val link by vm.link.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
     WalletBackground {
