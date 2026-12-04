@@ -347,9 +347,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _tradingState = MutableStateFlow<TradingState>(TradingState.Unreachable)
     val tradingState: StateFlow<TradingState> = _tradingState.asStateFlow()
 
-    /** Real balance in USDT when trading is ready, null otherwise. */
+    /** Trading balance in USDT when trading is ready, null otherwise. */
     private val _balance = MutableStateFlow<Double?>(null)
     val balance: StateFlow<Double?> = _balance.asStateFlow()
+
+    /** Vault balance in USDT, shown when it differs from the trading balance. */
+    private val _vaultBalance = MutableStateFlow<Double?>(null)
+    val vaultBalance: StateFlow<Double?> = _vaultBalance.asStateFlow()
 
     private val _positions = MutableStateFlow<List<PositionItem>>(emptyList())
     val positions: StateFlow<List<PositionItem>> = _positions.asStateFlow()
@@ -704,6 +708,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         viewModelScope.launch {
             authStore.logOut()
             _balance.value = null
+            _vaultBalance.value = null
             _positions.value = emptyList()
             _orders.value = emptyList()
             _tradingState.value = TradingState.Unreachable
@@ -1054,6 +1059,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 loadTradingData(state.address, tokens.tradingSession ?: "")
             } else {
                 _balance.value = null
+                _vaultBalance.value = null
                 _positions.value = emptyList()
                 _orders.value = emptyList()
             }
@@ -1065,10 +1071,12 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         // v1.1.2: balance, positions and orders used to load one after
         // another; they now run in parallel.
         coroutineScope {
-            val balanceJob = async { tradingRepo.loadBalance(address, session) }
+            val balanceJob = async { tradingRepo.loadBalances(address, session) }
             val positionsJob = async { tradingRepo.loadPositions(address, session) }
             val ordersJob = async { tradingRepo.loadOrders(address, session) }
-            _balance.value = balanceJob.await()
+            val balances = balanceJob.await()
+            _balance.value = balances?.trading
+            _vaultBalance.value = balances?.vault
             _positions.value = positionsJob.await() ?: emptyList()
             _orders.value = ordersJob.await() ?: emptyList()
         }

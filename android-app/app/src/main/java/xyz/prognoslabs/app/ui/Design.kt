@@ -882,6 +882,7 @@ fun BalanceCard(
     showButtons: Boolean = true,
     balanceText: String = "$0.00",
     btcText: String? = null,
+    vaultText: String? = null,
     onDeposit: () -> Unit = {},
     onWithdraw: () -> Unit = {}
 ) {
@@ -922,6 +923,12 @@ fun BalanceCard(
                 if (btcText != null) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(btcText, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f))
+                }
+                // Vault line, shown only when the Vault balance differs
+                // from the trading balance above it.
+                if (vaultText != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(vaultText, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
                 if (note != null) {
                     Text(note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))

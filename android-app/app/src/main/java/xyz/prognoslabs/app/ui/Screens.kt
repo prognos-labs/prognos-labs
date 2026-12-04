@@ -594,6 +594,7 @@ fun DashboardScreen(
     val hasAlerts = alertsOn && home.flags.isNotEmpty()
     val tickerChg = remember(home.ticker) { home.ticker.mapNotNull { a -> a.chg24?.let { a.asset to it } }.toMap() }
     val balance by vm.balance.collectAsState()
+    val vaultBalance by vm.vaultBalance.collectAsState()
     val positions by vm.positions.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
@@ -602,6 +603,7 @@ fun DashboardScreen(
     // moves when the ticker refreshes. Never a hardcoded price.
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
+    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
 
     // v1.1.15: the voice mic lives in the header row of every
     // screen, one small button like the others, never floating
@@ -720,10 +722,11 @@ fun DashboardScreen(
             item {
                 Spacer(modifier = Modifier.height(8.dp))
                 BalanceCard(
-                    title = "Total balance",
+                    title = "Trading balance",
                     note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
                     balanceText = balanceText,
                     btcText = btcText,
+                    vaultText = vaultText,
                     showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
                     onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
                     onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
@@ -1037,12 +1040,14 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val balance by vm.balance.collectAsState()
+    val vaultBalance by vm.vaultBalance.collectAsState()
     val positions by vm.positions.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     val balanceText = fmtMoney(balance, currency, rates)
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
+    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
 
     Column(
         modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState()).padding(horizontal = ScreenPad)
@@ -1060,10 +1065,11 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(16.dp))
         BalanceCard(
-            title = "Total balance",
+            title = "Trading balance",
             note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
             balanceText = balanceText,
             btcText = btcText,
+            vaultText = vaultText,
             showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
             onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
             onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
@@ -2220,11 +2226,13 @@ fun WalletScreen(vm: AppViewModel) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val balance by vm.balance.collectAsState()
+    val vaultBalance by vm.vaultBalance.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     val balanceText = fmtMoney(balance, currency, rates)
     val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
     val btcText = btcEquivalentText(balance, btcPrice)
+    val vaultText = if (vaultBalance != null && (balance == null || kotlin.math.abs(vaultBalance - balance) > 0.005)) "Vault " + fmtMoney(vaultBalance, currency, rates) else null
     val link by vm.link.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
     WalletBackground {
@@ -2245,11 +2253,12 @@ fun WalletScreen(vm: AppViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
             // Preview: balance card with NO buttons inside it.
             BalanceCard(
-                title = "Wallet balance",
+                title = "Trading balance",
                 note = null,
                 showButtons = false,
                 balanceText = balanceText,
-                btcText = btcText
+                btcText = btcText,
+                vaultText = vaultText
             )
             Spacer(modifier = Modifier.height(16.dp))
             // Preview: Deposit / Withdraw as two separate grey pills BELOW
