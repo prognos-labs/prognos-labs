@@ -70,8 +70,8 @@ class V1136Test {
     @Test
     fun versionIs1136() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -181,10 +181,11 @@ class V1136Test {
         assertTrue(screens.contains("confirmVocab.sayYesOrNo"))
         assertTrue(screens.contains("confirmVocab.linkWalletFirst"))
         val viewModel = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue(viewModel.contains("vocabFor(order.language).voiceMissNote"))
-        assertTrue(viewModel.contains("vocabFor(order.language).voiceUnavailableNote"))
-        assertTrue(viewModel.contains("vocabFor(order.language).voiceNotMatched"))
-        assertTrue(viewModel.contains("vocabFor(order.language).linkWalletFirst"))
+        // v1.1.48: the not-ready reasons come from one helper in
+        // the order language; the voice-miss notes went with the
+        // removed voiceprint machinery.
+        assertTrue(viewModel.contains("tradingNotReadyReason(order.language)"))
+        assertTrue(viewModel.contains("vocabFor(language).linkWalletFirst"))
         assertTrue(viewModel.contains("buildReadback(vocabFor(turnLangCheck), pending.side"))
         assertTrue(viewModel.contains("closeOrderForPosition(it, marketForPosition(it)?.id, turnLang)"))
     }

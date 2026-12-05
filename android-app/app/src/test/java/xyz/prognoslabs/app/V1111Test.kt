@@ -13,21 +13,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import xyz.prognoslabs.app.data.GREETING_HELLO_ANSWER
 import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
-import xyz.prognoslabs.app.data.VOICE_CHALLENGE_PHRASES
-import xyz.prognoslabs.app.data.VOICE_ENROLL_PHRASE_POOL
 import xyz.prognoslabs.app.data.VoiceHistoryEntry
 import xyz.prognoslabs.app.data.VoiceHistoryOutcome
 import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.VoiceQuestion
 import xyz.prognoslabs.app.data.VoiceStore
 import xyz.prognoslabs.app.data.addVoiceHistory
-import xyz.prognoslabs.app.data.challengeMatches
 import xyz.prognoslabs.app.data.label
 import xyz.prognoslabs.app.data.looksTruncated
 import xyz.prognoslabs.app.data.parseBestVoiceUtterance
 import xyz.prognoslabs.app.data.parseVoiceUtterance
-import xyz.prognoslabs.app.data.pickChallengePhrase
-import xyz.prognoslabs.app.data.pickEnrollPhrases
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
@@ -76,8 +71,8 @@ class V1111Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     // ---- 1. Listening cuts off mid-sentence ----
@@ -89,7 +84,7 @@ class V1111Test {
         // 1200 ms of silence once speech was heard (v1.1.28: was
         // 750 ms, and a pause between two sentences cut the turn
         // after the greeting), and never on silence alone.
-        val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt")
+        val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt")
         assertTrue(recognizer.contains("SILENCE_TO_FINAL_MS"))
         assertTrue("Silence must run 1200 ms before finalizing", recognizer.contains("1200L"))
         assertTrue(
@@ -185,107 +180,20 @@ class V1111Test {
 
     // ---- 3. Enrollment is the same 3 phrases for everyone ----
 
-    @Test
-    fun enrollPoolHasAtLeastTwentyPhrases() {
-        assertTrue("Pool must have at least 20 phrases", VOICE_ENROLL_PHRASE_POOL.size >= 20)
-        assertEquals("Pool phrases must be distinct", VOICE_ENROLL_PHRASE_POOL.size, VOICE_ENROLL_PHRASE_POOL.distinct().size)
-        assertTrue("Pool phrases must be real sentences", VOICE_ENROLL_PHRASE_POOL.all { it.split(" ").size >= 3 })
-    }
 
-    @Test
-    fun pickerDealsDifferentHands() {
-        val first = pickEnrollPhrases(VOICE_ENROLL_PHRASE_POOL, 3, Random(1))
-        val second = pickEnrollPhrases(VOICE_ENROLL_PHRASE_POOL, 3, Random(2))
-        val repeat = pickEnrollPhrases(VOICE_ENROLL_PHRASE_POOL, 3, Random(1))
-        assertEquals(3, first.size)
-        assertEquals("Picked phrases must be distinct", 3, first.distinct().size)
-        assertTrue("Picked phrases must come from the pool", first.all { it in VOICE_ENROLL_PHRASE_POOL })
-        assertEquals("The same seed must deal the same hand", first, repeat)
-        assertNotEquals("Different seeds must deal different hands", first, second)
-    }
 
-    @Test
-    fun enrollPhrasesAreStoredAndReloaded() {
-        val store = VoiceStore(appContext())
-        assertNull(store.loadEnrollPhrases())
-        val assigned = listOf("blue river", "green apple", "morning light")
-        store.saveEnrollPhrases(assigned)
-        assertEquals(assigned, store.loadEnrollPhrases())
-        store.clearEnrollPhrases()
-        assertNull(store.loadEnrollPhrases())
-    }
 
-    @Test
-    fun enrollmentUsesTheAssignedPhrases() {
-        val vm = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        // v1.1.29: the language comes first. Picking a language
-        // deals the three phrases from that language's pool.
-        assertTrue(vm.contains("vocabFor(language).enrollPhrases, 3"))
-        assertTrue(vm.contains("saveEnrollPhrases"))
-        assertTrue(vm.contains("loadEnrollPhrases"))
-        assertTrue(vm.contains("clearEnrollPhrases"))
-        assertTrue(vm.contains("_enrollState.value.phrases.indices"))
-        assertTrue(vm.contains("pickEnrollLanguage"))
-        assertTrue(vm.contains("languagePicked"))
-        assertFalse("The fixed phrase list must be gone", vm.contains("VOICE_ENROLL_PHRASES"))
-    }
 
     // ---- 4. A stronger uniqueness check ----
 
-    @Test
-    fun challengePoolHasShortPhrases() {
-        assertTrue("Challenge pool must have at least 20 phrases", VOICE_CHALLENGE_PHRASES.size >= 20)
-        assertEquals("Challenge phrases must be distinct", VOICE_CHALLENGE_PHRASES.size, VOICE_CHALLENGE_PHRASES.distinct().size)
-        assertTrue("Challenge phrases must be short", VOICE_CHALLENGE_PHRASES.all { it.split(" ").size in 2..3 })
-    }
 
-    @Test
-    fun challengePickerVaries() {
-        val picked = (0..9).map { pickChallengePhrase(VOICE_CHALLENGE_PHRASES, Random(it)) }
-        assertTrue("Picked challenges must come from the pool", picked.all { it in VOICE_CHALLENGE_PHRASES })
-        assertTrue("Different seeds must not all deal the same phrase", picked.distinct().size > 1)
-    }
 
-    @Test
-    fun challengeMatchesExactAndWithExtraWords() {
-        assertTrue(challengeMatches("blue river", "blue river"))
-        assertTrue(challengeMatches("say blue river please", "blue river"))
-        assertTrue(challengeMatches("Blue River", "blue river"))
-        assertFalse(challengeMatches("blue ocean", "blue river"))
-        assertFalse(challengeMatches("blue", "blue river"))
-        assertFalse(challengeMatches("river blue", "blue river"))
-        // A recording of the enrollment phrases cannot pass a challenge.
-        assertFalse(
-            challengeMatches("buy fifty yes on bitcoin above ninety thousand", "blue river")
-        )
-        assertFalse(
-            challengeMatches("what is my balance", "blue river")
-        )
-    }
 
-    @Test
-    fun challengeFlowExistsInViewModel() {
-        val vm = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue(vm.contains("pickChallengePhrase("))
-        assertTrue(vm.contains("vocabFor(_voiceLanguage.value).challengePhrases"))
-        assertTrue(vm.contains("fun processChallengeFinal"))
-        assertTrue(vm.contains("challengeMatches(it, challenge, _voiceLanguage.value)"))
-        assertTrue(vm.contains("VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.WORDS)"))
-        assertTrue(vm.contains("VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.VOICE)"))
-        // v1.1.24: the challenge instruction is shown, not spoken,
-        // so the spoken instruction text is gone from the view model.
-        assertFalse(vm.contains("challengeInstructionFirst"))
-        assertTrue(vm.contains("AnalyticsEvents.VOICE_CHALLENGE"))
-        // v1.1.34: a failed check retries the phrase with the order
-        // intact. Three wrong tries across the phrase match and the
-        // voice match refuse the order, not two.
-        assertTrue("Three wrong tries refuse the order", vm.contains("voiceCheckAttempts >= 3"))
-    }
 
     @Test
     fun noLivenessOrCryptoClaims() {
         val roots = listOf(
-            "app/src/main/java/xyz/prognoslabs/app/data/VoiceProfile.kt",
+            "app/src/main/java/xyz/prognoslabs/app/data/VoiceTrim.kt",
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt",
             "app/src/main/java/xyz/prognoslabs/app/ui/VoiceScreens.kt"
         )
@@ -296,9 +204,12 @@ class V1111Test {
             assertFalse("$relative must never claim liveness is guaranteed", src.contains("liveness guaranteed"))
             assertFalse("$relative must never claim the check cannot be fooled", src.contains("impossible to fool"))
         }
-        val profile = readSource("app/src/main/java/xyz/prognoslabs/app/data/VoiceProfile.kt")
-        assertTrue("The honest limit must stay in the code", profile.contains("not true"))
-        assertTrue(profile.contains("liveness detection"))
+        // v1.1.48: the voiceprint machinery is removed, so no file
+        // may claim a voice check at all. The trim file states the
+        // removal and names the biometric gate instead.
+        val trim = readSource("app/src/main/java/xyz/prognoslabs/app/data/VoiceTrim.kt")
+        assertTrue("The removal must stay stated in the code", trim.contains("voiceprint enrollment and challenge machinery"))
+        assertTrue(trim.contains("is removed"))
     }
 
     // ---- 5. Voice feels disconnected from the app ----

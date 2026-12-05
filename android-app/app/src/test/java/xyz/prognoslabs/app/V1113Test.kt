@@ -7,9 +7,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.prognoslabs.app.voice.WhisperModelManager
-import xyz.prognoslabs.app.voice.WhisperRecognizer
-import xyz.prognoslabs.app.voice.WhisperStatus
+import xyz.prognoslabs.app.voice.SpeechModelManager
+import xyz.prognoslabs.app.voice.OnDeviceRecognizer
+import xyz.prognoslabs.app.voice.SpeechModelStatus
 
 /**
  * v1.1.16: the speech library is the ONLY recognizer, and its
@@ -28,7 +28,7 @@ import xyz.prognoslabs.app.voice.WhisperStatus
 class V1113Test {
 
     private fun managerFor(dir: File, bytes: ByteArray?, size: Long, sha: String) =
-        WhisperModelManager(
+        SpeechModelManager(
             dir,
             bundledModel = bytes?.let { { it.inputStream() } },
             expectedSizeBytes = size,
@@ -37,42 +37,42 @@ class V1113Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(57, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.47", BuildConfig.VERSION_NAME)
+        assertEquals(58, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.48", BuildConfig.VERSION_NAME)
     }
 
     @Test
     fun multilingualLanguageSelection() {
-        assertEquals("en", WhisperRecognizer.whisperLanguageCode(Locale("en")))
-        assertEquals("es", WhisperRecognizer.whisperLanguageCode(Locale("es")))
-        assertEquals("fr", WhisperRecognizer.whisperLanguageCode(Locale("fr")))
-        assertEquals("pt", WhisperRecognizer.whisperLanguageCode(Locale("pt")))
-        assertEquals("de", WhisperRecognizer.whisperLanguageCode(Locale("de")))
-        assertEquals("tr", WhisperRecognizer.whisperLanguageCode(Locale("tr")))
-        assertEquals("ar", WhisperRecognizer.whisperLanguageCode(Locale("ar")))
+        assertEquals("en", OnDeviceRecognizer.speechLanguageCode(Locale("en")))
+        assertEquals("es", OnDeviceRecognizer.speechLanguageCode(Locale("es")))
+        assertEquals("fr", OnDeviceRecognizer.speechLanguageCode(Locale("fr")))
+        assertEquals("pt", OnDeviceRecognizer.speechLanguageCode(Locale("pt")))
+        assertEquals("de", OnDeviceRecognizer.speechLanguageCode(Locale("de")))
+        assertEquals("tr", OnDeviceRecognizer.speechLanguageCode(Locale("tr")))
+        assertEquals("ar", OnDeviceRecognizer.speechLanguageCode(Locale("ar")))
         // Japanese still falls back to English; Chinese is
         // supported since v1.1.17.
-        assertEquals("en", WhisperRecognizer.whisperLanguageCode(Locale("ja")))
-        assertEquals("zh", WhisperRecognizer.whisperLanguageCode(Locale("zh", "CN")))
-        assertEquals("es", WhisperRecognizer.whisperLanguageCode(Locale("es", "MX")))
+        assertEquals("en", OnDeviceRecognizer.speechLanguageCode(Locale("ja")))
+        assertEquals("zh", OnDeviceRecognizer.speechLanguageCode(Locale("zh", "CN")))
+        assertEquals("es", OnDeviceRecognizer.speechLanguageCode(Locale("es", "MX")))
     }
 
     @Test
     fun silenceAndFinalizeRules() {
         // Silence below the threshold after speech ends the segment.
-        assertTrue(WhisperRecognizer.shouldFinalize(true, 1_200L, 5_000L))
-        assertTrue(WhisperRecognizer.shouldFinalize(true, 5_000L, 5_000L))
+        assertTrue(OnDeviceRecognizer.shouldFinalize(true, 1_200L, 5_000L))
+        assertTrue(OnDeviceRecognizer.shouldFinalize(true, 5_000L, 5_000L))
         // A short pause does not end it: the user may still be talking.
-        assertFalse(WhisperRecognizer.shouldFinalize(true, 400L, 5_000L))
+        assertFalse(OnDeviceRecognizer.shouldFinalize(true, 400L, 5_000L))
         // No speech heard yet: silence alone never finalizes.
-        assertFalse(WhisperRecognizer.shouldFinalize(false, 10_000L, 5_000L))
+        assertFalse(OnDeviceRecognizer.shouldFinalize(false, 10_000L, 5_000L))
         // The length cap ends the segment even while speaking.
-        assertTrue(WhisperRecognizer.shouldFinalize(true, 0L, 30_000L))
-        assertTrue(WhisperRecognizer.shouldFinalize(false, 0L, 30_000L))
+        assertTrue(OnDeviceRecognizer.shouldFinalize(true, 0L, 30_000L))
+        assertTrue(OnDeviceRecognizer.shouldFinalize(false, 0L, 30_000L))
         // RMS: quiet is silence, speech is not.
-        assertTrue(WhisperRecognizer.isSilent(WhisperRecognizer.rmsOf(shortArrayOf(0, 10, -20, 5))))
-        assertFalse(WhisperRecognizer.isSilent(WhisperRecognizer.rmsOf(shortArrayOf(0, 3000, -3000, 1000))))
-        assertEquals(0.0, WhisperRecognizer.rmsOf(shortArrayOf()), 0.0)
+        assertTrue(OnDeviceRecognizer.isSilent(OnDeviceRecognizer.rmsOf(shortArrayOf(0, 10, -20, 5))))
+        assertFalse(OnDeviceRecognizer.isSilent(OnDeviceRecognizer.rmsOf(shortArrayOf(0, 3000, -3000, 1000))))
+        assertEquals(0.0, OnDeviceRecognizer.rmsOf(shortArrayOf()), 0.0)
     }
 
     @Test
@@ -82,15 +82,15 @@ class V1113Test {
             val dir = File(System.getProperty("java.io.tmpdir"), "v116-model-ok-${System.nanoTime()}")
             dir.mkdirs()
             var opens = 0
-            val manager = WhisperModelManager(
+            val manager = SpeechModelManager(
                 dir,
                 bundledModel = { opens++; bytes.inputStream() },
                 expectedSizeBytes = bytes.size.toLong(),
-                expectedSha256 = WhisperModelManager.sha256Hex(bytes)
+                expectedSha256 = SpeechModelManager.sha256Hex(bytes)
             )
-            assertEquals(WhisperStatus.Missing, manager.status.value)
+            assertEquals(SpeechModelStatus.Missing, manager.status.value)
             assertTrue(manager.ensureModel())
-            assertEquals(WhisperStatus.Ready, manager.status.value)
+            assertEquals(SpeechModelStatus.Ready, manager.status.value)
             assertTrue(manager.isModelReady())
             assertEquals(bytes.size.toLong(), manager.modelFile.length())
             // A second call does not copy again.
@@ -107,7 +107,7 @@ class V1113Test {
             dir.mkdirs()
             val manager = managerFor(dir, null, 100L, "00")
             assertFalse(manager.ensureModel())
-            assertEquals(WhisperStatus.Failed, manager.status.value)
+            assertEquals(SpeechModelStatus.Failed, manager.status.value)
             assertFalse(manager.isModelReady())
             assertFalse(manager.modelFile.exists())
             dir.deleteRecursively()
@@ -128,7 +128,7 @@ class V1113Test {
                 "0000000000000000000000000000000000000000000000000000000000000000"
             )
             assertFalse(manager.ensureModel())
-            assertEquals(WhisperStatus.Failed, manager.status.value)
+            assertEquals(SpeechModelStatus.Failed, manager.status.value)
             assertFalse(manager.modelFile.exists())
             dir.deleteRecursively()
         }
@@ -145,10 +145,10 @@ class V1113Test {
                 dir,
                 bytes,
                 bytes.size.toLong() + 1,
-                WhisperModelManager.sha256Hex(bytes)
+                SpeechModelManager.sha256Hex(bytes)
             )
             assertFalse(manager.ensureModel())
-            assertEquals(WhisperStatus.Failed, manager.status.value)
+            assertEquals(SpeechModelStatus.Failed, manager.status.value)
             assertFalse(manager.modelFile.exists())
             dir.deleteRecursively()
         }
@@ -159,9 +159,9 @@ class V1113Test {
         // The model ships in the APK. There is no download anywhere
         // in the voice code: no URL, no HTTP client, no progress.
         val root = findAppFile()
-        val model = File(root, "src/main/java/xyz/prognoslabs/app/voice/WhisperModel.kt").readText()
+        val model = File(root, "src/main/java/xyz/prognoslabs/app/voice/SpeechModel.kt").readText()
         for (word in listOf("huggingface", "MODEL_URL", "OkHttp", "Downloading", "http")) {
-            assertFalse("WhisperModel.kt contains $word", model.contains(word))
+            assertFalse("SpeechModel.kt contains $word", model.contains(word))
         }
         val engine = File(root, "src/main/java/xyz/prognoslabs/app/ui/VoiceEngine.kt").readText()
         for (word in listOf("huggingface", "MODEL_URL", "OkHttp", "Downloading", "Getting the voice model")) {
@@ -177,11 +177,11 @@ class V1113Test {
         val banned = listOf("Mu" + "se", "Clau" + "de", "Chat" + "GPT", "Open" + "AI")
         val root = findAppFile()
         val files = listOf(
-            File(root, "src/main/java/xyz/prognoslabs/app/voice/WhisperNative.kt"),
-            File(root, "src/main/java/xyz/prognoslabs/app/voice/WhisperModel.kt"),
-            File(root, "src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt"),
+            File(root, "src/main/java/xyz/prognoslabs/app/voice/SpeechNative.kt"),
+            File(root, "src/main/java/xyz/prognoslabs/app/voice/SpeechModel.kt"),
+            File(root, "src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt"),
             File(root, "src/main/cpp/CMakeLists.txt"),
-            File(root, "src/main/cpp/prognos_whisper_jni.cpp")
+            File(root, "src/main/cpp/prognos_speech_jni.cpp")
         )
         for (file in files) {
             assertTrue("missing: ${file.path}", file.exists())
@@ -199,12 +199,12 @@ class V1113Test {
     }
 
     @Test
-    fun whisperJniSymbolsPresent() {
+    fun speechJniSymbolsPresent() {
         // The JNI layer names the methods the Kotlin bridge calls.
-        val jni = File(findAppFile(), "src/main/cpp/prognos_whisper_jni.cpp").readText()
-        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_WhisperNative_nativeInit"))
-        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_WhisperNative_nativeTranscribe"))
-        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_WhisperNative_nativeFree"))
+        val jni = File(findAppFile(), "src/main/cpp/prognos_speech_jni.cpp").readText()
+        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_SpeechNative_nativeInit"))
+        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_SpeechNative_nativeTranscribe"))
+        assertTrue(jni.contains("Java_xyz_prognoslabs_app_voice_SpeechNative_nativeFree"))
         // The native side must not hard-code a model path: the
         // model is copied from the bundled asset into the app's
         // files and its path comes in.

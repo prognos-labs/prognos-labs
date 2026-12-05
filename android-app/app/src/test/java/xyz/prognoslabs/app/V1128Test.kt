@@ -75,8 +75,8 @@ class V1128Test {
     @Test
     fun versionIs1128() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     // ---- The silence that ends a turn: 1200 ms, not 750/800 ----
@@ -85,7 +85,7 @@ class V1128Test {
     fun silenceToStopIs1200() {
         val engine = readSource("app/src/main/java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
         assertTrue(engine.contains("CAPTURE_SILENCE_TO_STOP_MS = 1200L"))
-        val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt")
+        val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt")
         assertTrue(recognizer.contains("SILENCE_TO_FINAL_MS = 1200L"))
     }
 

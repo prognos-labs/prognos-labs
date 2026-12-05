@@ -44,8 +44,8 @@ class V1130Test {
     @Test
     fun versionIs1130() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -83,11 +83,4 @@ class V1130Test {
         assertFalse(screens.contains("Text(\"Selected\", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Lime)"))
     }
 
-    @Test
-    fun enrollPickerUsesTheSameRows() {
-        val enroll = readSource("app/src/main/java/xyz/prognoslabs/app/ui/VoiceScreens.kt")
-        assertTrue(enroll.contains("lang.nativeName"))
-        assertTrue(enroll.contains("Icons.Filled.Check"))
-        assertFalse(enroll.contains("\"Selected\""))
-    }
 }

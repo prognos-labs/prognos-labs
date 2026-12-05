@@ -35,10 +35,10 @@ import xyz.prognoslabs.app.model.TagDto
  * by asking up or down, and a side-only answer ("down") carries
  * the order instead of dying with "say it again".
  *
- * The recognizer fault (Groq hearing Yoruba as English words) is
- * unchanged: the "yo" language hint is already sent by asr.php v5,
- * and hearing Yoruba better needs the Gemini swap, which is gated
- * on the paid-key decision. This fix makes the app do the right
+ * The recognizer fault (the cloud recognizer hearing Yoruba as
+ * English words) is unchanged: the "yo" language hint is already
+ * sent by asr.php v5, and hearing Yoruba better needs the planned
+ * recognizer swap, which is gated on the paid-key decision. This fix makes the app do the right
  * thing with the words it does hear.
  */
 class V1142Test {
@@ -75,8 +75,8 @@ class V1142Test {
     @Test
     fun versionIs1142() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     /** Flint's exact turn: the misheard Yoruba order asks up or down. */

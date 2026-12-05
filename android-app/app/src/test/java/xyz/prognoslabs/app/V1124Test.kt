@@ -38,8 +38,8 @@ class V1124Test {
     @Test
     fun versionIs1124() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     // ---- Direction 3: the portfolio is back ----
@@ -102,7 +102,7 @@ class V1124Test {
             "app/src/main/java/xyz/prognoslabs/app/voice/VoiceGate.kt"
         )
         assertTrue(gateSrc.contains("isSilentAdaptive"))
-        assertTrue(gateSrc.contains("WhisperRecognizer.CALIBRATION_MS"))
-        assertTrue(gateSrc.contains("WhisperRecognizer.ONSET_FRAMES_REQUIRED"))
+        assertTrue(gateSrc.contains("OnDeviceRecognizer.CALIBRATION_MS"))
+        assertTrue(gateSrc.contains("OnDeviceRecognizer.ONSET_FRAMES_REQUIRED"))
     }
 }

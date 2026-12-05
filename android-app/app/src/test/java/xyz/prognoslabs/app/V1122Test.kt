@@ -46,8 +46,8 @@ class V1122Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     // ---- Error 1: "can you take a trade for me" must not refuse ----
@@ -127,7 +127,7 @@ class V1122Test {
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
         // The order read-back is a confirm card on screen.
-        assertTrue(vm.contains("_voiceSheet.value = VoiceSheet.Confirm(order, ready)"))
+        assertTrue(vm.contains("_voiceSheet.value = VoiceSheet.Confirm(order, ready"))
         // The mic reopens so the user answers it out loud.
         assertTrue(vm.contains("restartListening()"))
         // The old spoken read-back is gone.

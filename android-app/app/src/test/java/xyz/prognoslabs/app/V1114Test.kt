@@ -13,7 +13,6 @@ import xyz.prognoslabs.app.data.VoiceQuestion
 import xyz.prognoslabs.app.data.cleanRecognizedText
 import xyz.prognoslabs.app.data.dashboardShowsSpinner
 import xyz.prognoslabs.app.data.forecastFor
-import xyz.prognoslabs.app.data.isEnrollComplete
 import xyz.prognoslabs.app.data.parseVoiceUtterance
 import xyz.prognoslabs.app.model.BookEntry
 import xyz.prognoslabs.app.model.BookResponse
@@ -37,8 +36,8 @@ class V1114Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(57, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.47", BuildConfig.VERSION_NAME)
+        assertEquals(58, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.48", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: settings are compact drop-down rows ----
@@ -186,17 +185,6 @@ class V1114Test {
 
     // ---- Fix 6: unlocked only at 3 of 3 ----
 
-    @Test
-    fun voiceUnlockedOnlyAfterThreeOfThree() {
-        assertFalse(isEnrollComplete(listOf(false, false, false)))
-        assertFalse(isEnrollComplete(listOf(true, false, false)))
-        assertFalse(isEnrollComplete(listOf(true, true, false)))
-        assertTrue(isEnrollComplete(listOf(true, true, true)))
-        // Wrong shape is never complete.
-        assertFalse(isEnrollComplete(emptyList()))
-        assertFalse(isEnrollComplete(listOf(true, true)))
-        assertFalse(isEnrollComplete(listOf(true, true, true, true)))
-    }
 
     // ---- Fix 7: top movers show at once ----
 
@@ -291,7 +279,7 @@ class V1114Test {
         val files = listOf(
             "src/main/java/xyz/prognoslabs/app/data/VoiceText.kt",
             "src/main/java/xyz/prognoslabs/app/data/VoiceOrder.kt",
-            "src/main/java/xyz/prognoslabs/app/data/VoiceProfile.kt",
+            "src/main/java/xyz/prognoslabs/app/data/VoiceTrim.kt",
             "src/main/java/xyz/prognoslabs/app/data/Forecast.kt",
             "src/main/java/xyz/prognoslabs/app/data/MarketList.kt",
             "src/main/java/xyz/prognoslabs/app/ui/VoiceEngine.kt",
@@ -300,7 +288,7 @@ class V1114Test {
             "src/main/java/xyz/prognoslabs/app/ui/Screens.kt",
             "src/main/java/xyz/prognoslabs/app/ui/Design.kt",
             "src/main/java/xyz/prognoslabs/app/MainActivity.kt",
-            "src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt",
+            "src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt",
             "build.gradle.kts"
         )
         for (path in files) {

@@ -20,7 +20,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import xyz.prognoslabs.app.data.AuthState
-import xyz.prognoslabs.app.data.VOICE_ENROLL_PHRASE_POOL
 import xyz.prognoslabs.app.data.VoiceOrder
 import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.parseVoiceUtterance

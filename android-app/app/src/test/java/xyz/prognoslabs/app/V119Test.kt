@@ -19,7 +19,7 @@ import xyz.prognoslabs.app.model.NewsItem
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
 import xyz.prognoslabs.app.ui.VoiceEngine
-import xyz.prognoslabs.app.voice.WhisperRecognizer
+import xyz.prognoslabs.app.voice.OnDeviceRecognizer
 
 /**
  * v1.1.9: the voice hears the user right. The recognizer's top result
@@ -152,8 +152,8 @@ class V119Test {
         // v1.1.16: the speech library takes the language code, and
         // an unsupported language falls back to English there too.
         // The built-in recognizer's MAX_RESULTS is gone with it.
-        assertEquals("en", WhisperRecognizer.whisperLanguageCode(Locale("ja")))
-        assertEquals("es", WhisperRecognizer.whisperLanguageCode(Locale("es")))
+        assertEquals("en", OnDeviceRecognizer.speechLanguageCode(Locale("ja")))
+        assertEquals("es", OnDeviceRecognizer.speechLanguageCode(Locale("es")))
     }
 
     @Test
@@ -400,7 +400,7 @@ class V119Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 }

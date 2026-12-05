@@ -11,9 +11,9 @@ import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.VoiceQuestion
 import xyz.prognoslabs.app.data.isNoiseTranscript
 import xyz.prognoslabs.app.data.parseBestVoiceUtterance
-import xyz.prognoslabs.app.voice.GroqAsrProvider
+import xyz.prognoslabs.app.voice.CloudAsrProvider
 import xyz.prognoslabs.app.voice.VoiceGate
-import xyz.prognoslabs.app.voice.WhisperModelManager
+import xyz.prognoslabs.app.voice.SpeechModelManager
 
 /**
  * v1.1.25: the voice fixes ordered after v1.1.24 still failed
@@ -44,15 +44,15 @@ class V1125Test {
     @Test
     fun versionIs1125() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     // ---- Fix 1A: the proxy returns the language (verbose_json) ----
 
     @Test
-    fun groqVerboseJsonLanguageCodeIsDetected() {
-        val res = GroqAsrProvider.parseGroqAsrResponse(
+    fun cloudVerboseJsonLanguageCodeIsDetected() {
+        val res = CloudAsrProvider.parseCloudAsrResponse(
             "{\"text\": \"Bonjour\", \"language\": \"fr\"}"
         )
         assertEquals("Bonjour", res?.text)
@@ -60,17 +60,17 @@ class V1125Test {
     }
 
     @Test
-    fun groqVerboseJsonLanguageNameIsDetected() {
-        // Groq returns the language as a name ("French"), not a code.
-        val res = GroqAsrProvider.parseGroqAsrResponse(
+    fun cloudVerboseJsonLanguageNameIsDetected() {
+        // The provider returns the language as a name ("French"), not a code.
+        val res = CloudAsrProvider.parseCloudAsrResponse(
             "{\"text\": \"Bonjour\", \"language\": \"French\"}"
         )
         assertEquals(VoiceLanguage.FRENCH, res?.detectedLanguage)
     }
 
     @Test
-    fun groqResponseWithoutLanguageFallsBack() {
-        val res = GroqAsrProvider.parseGroqAsrResponse(
+    fun cloudResponseWithoutLanguageFallsBack() {
+        val res = CloudAsrProvider.parseCloudAsrResponse(
             "{\"text\": \"Bonjour\"}"
         )
         assertEquals("Bonjour", res?.text)
@@ -172,28 +172,28 @@ class V1125Test {
     fun bundledModelCheckOpensTheAsset() {
         val dir = File(System.getProperty("java.io.tmpdir"), "v1125-model")
         dir.mkdirs()
-        val withAsset = WhisperModelManager(
+        val withAsset = SpeechModelManager(
             dir,
             bundledModel = { ByteArrayInputStream(ByteArray(0)) }
         )
         assertTrue(withAsset.hasBundledModel())
-        val withoutAsset = WhisperModelManager(
+        val withoutAsset = SpeechModelManager(
             dir,
             bundledModel = { throw IllegalStateException("no asset") }
         )
         assertFalse(withoutAsset.hasBundledModel())
-        val noBundled = WhisperModelManager(dir, bundledModel = null)
+        val noBundled = SpeechModelManager(dir, bundledModel = null)
         assertFalse(noBundled.hasBundledModel())
     }
 
     @Test
     fun deleteModelRemovesTheFile() {
         val dir = File(System.getProperty("java.io.tmpdir"), "v1125-model-del")
-        val modelDir = File(dir, "whisper")
+        val modelDir = File(dir, "speech")
         modelDir.mkdirs()
-        val modelFile = File(modelDir, WhisperModelManager.MODEL_FILE_NAME)
+        val modelFile = File(modelDir, SpeechModelManager.MODEL_FILE_NAME)
         modelFile.writeBytes(ByteArray(10))
-        val manager = WhisperModelManager(dir, bundledModel = null)
+        val manager = SpeechModelManager(dir, bundledModel = null)
         manager.deleteModel()
         assertFalse(modelFile.exists())
         assertFalse(manager.isModelReady())
@@ -218,7 +218,7 @@ class V1125Test {
     @Test
     fun onDeviceRecognizerTakesALanguageOverride() {
         val recSrc = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt"
+            "app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt"
         )
         assertTrue(recSrc.contains("fun setLanguageCode"))
         assertTrue(recSrc.contains("languageOverride ?: languageCode()"))
@@ -236,6 +236,6 @@ class V1125Test {
         // The listen watchdog must outlast a slow cloud transcription,
         // or a slow first answer after a cold start is killed and
         // looks like a dead mic.
-        assertTrue(vmSrc.contains("delay(25_000L)"))
+        assertTrue(vmSrc.contains("delay(35_000L)"))
     }
 }

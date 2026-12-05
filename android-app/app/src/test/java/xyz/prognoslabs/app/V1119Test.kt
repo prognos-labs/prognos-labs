@@ -8,7 +8,7 @@ import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.chooseReplyLanguage
 import xyz.prognoslabs.app.data.platformAnswer
 import xyz.prognoslabs.app.data.resolvePlatformAnswer
-import xyz.prognoslabs.app.voice.GroqAsrProvider
+import xyz.prognoslabs.app.voice.CloudAsrProvider
 import xyz.prognoslabs.app.voice.parseDetectedLanguageCode
 
 /**
@@ -66,7 +66,7 @@ class V1119Test {
 
     @Test
     fun topic1BrandMishearingsStillAnswer() {
-        // v1.1.20: Groq mishears the brand name; the answer must still land.
+        // v1.1.20: The recognizer mishears the brand name; the answer must still land.
         for (variant in listOf("pronios", "prognus", "prognoz", "provenos", "probe news")) {
             val answer = platformAnswer("what is $variant labs")
             assertTrue("'$variant' must still answer what Prognos Labs is", answer!!.contains("Prognos Labs is a prediction market"))
@@ -140,11 +140,11 @@ class V1119Test {
         assertTrue(resolved!!.first.startsWith("First, pick a market"))
     }
 
-    // ---- Prompt 2: Groq response parsing ----
+    // ---- Prompt 2: cloud response parsing ----
 
     @Test
-    fun parseGroqResponseWithLanguage() {
-        val result = GroqAsrProvider.parseGroqAsrResponse(
+    fun parseCloudResponseWithLanguage() {
+        val result = CloudAsrProvider.parseCloudAsrResponse(
             "{\"ok\":true,\"text\":\"hello\",\"language\":\"yo\"}"
         )
         assertEquals("hello", result?.text)
@@ -152,8 +152,8 @@ class V1119Test {
     }
 
     @Test
-    fun parseGroqResponseWithoutLanguage() {
-        val result = GroqAsrProvider.parseGroqAsrResponse(
+    fun parseCloudResponseWithoutLanguage() {
+        val result = CloudAsrProvider.parseCloudAsrResponse(
             "{\"ok\":true,\"text\":\"hello\"}"
         )
         assertEquals("hello", result?.text)
@@ -161,8 +161,8 @@ class V1119Test {
     }
 
     @Test
-    fun parseGroqResponseUnknownLanguage() {
-        val result = GroqAsrProvider.parseGroqAsrResponse(
+    fun parseCloudResponseUnknownLanguage() {
+        val result = CloudAsrProvider.parseCloudAsrResponse(
             "{\"ok\":true,\"text\":\"hello\",\"language\":\"xx\"}"
         )
         assertEquals("hello", result?.text)
@@ -170,9 +170,9 @@ class V1119Test {
     }
 
     @Test
-    fun parseGroqResponseEmptyText() {
-        assertNull(GroqAsrProvider.parseGroqAsrResponse("{\"ok\":true,\"text\":\"\"}"))
-        assertNull(GroqAsrProvider.parseGroqAsrResponse("not json"))
+    fun parseCloudResponseEmptyText() {
+        assertNull(CloudAsrProvider.parseCloudAsrResponse("{\"ok\":true,\"text\":\"\"}"))
+        assertNull(CloudAsrProvider.parseCloudAsrResponse("not json"))
     }
 
     @Test

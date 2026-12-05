@@ -6,24 +6,19 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.prognoslabs.app.data.VoiceCheck
 import xyz.prognoslabs.app.data.VoiceHistoryEntry
 import xyz.prognoslabs.app.data.VoiceHistoryOutcome
 import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.VoiceQuestion
 import xyz.prognoslabs.app.data.addVoiceHistory
-import xyz.prognoslabs.app.data.buildVoiceProfile
-import xyz.prognoslabs.app.data.extractVoiceFeatures
 import xyz.prognoslabs.app.data.formatVoiceAmount
 import xyz.prognoslabs.app.data.isLinkedReturnUrl
 import xyz.prognoslabs.app.data.label
 import xyz.prognoslabs.app.data.parseVoiceUtterance
 import xyz.prognoslabs.app.data.registrationCompleteNotice
 import xyz.prognoslabs.app.data.spokenNumbers
-import xyz.prognoslabs.app.data.voiceCheckDecision
 import xyz.prognoslabs.app.data.voiceHistoryFromJson
 import xyz.prognoslabs.app.data.voiceHistoryToJson
-import xyz.prognoslabs.app.data.voiceMatches
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
@@ -235,49 +230,10 @@ class V116Test {
 
     // ---- 3. Voice profile and lock ----
 
-    @Test
-    fun sineWaveHasItsPitch() {
-        val f120 = extractVoiceFeatures(sine(120.0), 16_000, wordsSpoken = 5)
-        assertNotNull("A clear tone must give features", f120)
-        assertTrue("120 Hz tone measured as ${f120!!.meanF0Hz}", f120.meanF0Hz in 100.0..140.0)
-        val f200 = extractVoiceFeatures(sine(200.0), 16_000, wordsSpoken = 5)
-        assertNotNull(f200)
-        assertTrue("200 Hz tone measured as ${f200!!.meanF0Hz}", f200.meanF0Hz in 180.0..220.0)
-    }
 
-    @Test
-    fun silenceGivesNoFeatures() {
-        assertNull(extractVoiceFeatures(ShortArray(16_000), 16_000, wordsSpoken = 5))
-        assertNull(extractVoiceFeatures(ShortArray(100), 16_000, wordsSpoken = 5))
-    }
 
-    @Test
-    fun profileNeedsThreeSamples() {
-        val one = extractVoiceFeatures(sine(120.0), 16_000, wordsSpoken = 5)!!
-        assertNull("Two samples are not an enrollment", buildVoiceProfile(listOf(one, one)))
-        assertNotNull(buildVoiceProfile(listOf(one, one, one)))
-    }
 
-    @Test
-    fun sameVoiceMatchesDifferentVoiceDoesNot() {
-        val samples = List(3) { extractVoiceFeatures(sine(120.0), 16_000, wordsSpoken = 5)!! }
-        val profile = buildVoiceProfile(samples)!!
-        val same = extractVoiceFeatures(sine(125.0), 16_000, wordsSpoken = 5)!!
-        val other = extractVoiceFeatures(sine(200.0), 16_000, wordsSpoken = 5)!!
-        assertTrue("The same voice must match", voiceMatches(profile, same))
-        assertFalse("A different voice must not match", voiceMatches(profile, other))
-    }
 
-    @Test
-    fun voiceCheckIsUnavailableWithoutProfileOrAudio() {
-        val features = extractVoiceFeatures(sine(120.0), 16_000, wordsSpoken = 5)!!
-        val profile = buildVoiceProfile(List(3) { features })!!
-        assertEquals(VoiceCheck.UNAVAILABLE, voiceCheckDecision(null, features))
-        assertEquals(VoiceCheck.UNAVAILABLE, voiceCheckDecision(profile, null))
-        assertEquals(VoiceCheck.MATCHED, voiceCheckDecision(profile, features))
-        val other = extractVoiceFeatures(sine(200.0), 16_000, wordsSpoken = 5)!!
-        assertEquals(VoiceCheck.NOT_MATCHED, voiceCheckDecision(profile, other))
-    }
 
     // ---- 4. Voice history ----
 
@@ -430,14 +386,6 @@ class V116Test {
         assertTrue("Only biometric success must reach placeOrder", body.contains("BiometricResult.Success"))
     }
 
-    @Test
-    fun voiceOrderNeedsAMatchedVoiceCheck() {
-        val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        val body = funBody(vm, "private fun onVoiceOrder(")
-        assertTrue("An unmatched voice must be refused", body.contains("VoiceCheck.NOT_MATCHED"))
-        assertTrue("An unavailable check must be refused", body.contains("VoiceCheck.UNAVAILABLE"))
-        assertTrue("Only a matched check reaches the confirm card", body.contains("VoiceSheet.Confirm"))
-    }
 
     @Test
     fun dismissingWhileListeningDropsThePendingResult() {
@@ -462,15 +410,15 @@ class V116Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("../../build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
     fun noAiToolNamesInVoiceCode() {
         val files = listOf(
             "java/xyz/prognoslabs/app/data/VoiceOrder.kt",
-            "java/xyz/prognoslabs/app/data/VoiceProfile.kt",
+            "java/xyz/prognoslabs/app/data/VoiceTrim.kt",
             "java/xyz/prognoslabs/app/data/VoiceHistory.kt",
             "java/xyz/prognoslabs/app/data/VoiceStore.kt",
             "java/xyz/prognoslabs/app/ui/VoiceEngine.kt",

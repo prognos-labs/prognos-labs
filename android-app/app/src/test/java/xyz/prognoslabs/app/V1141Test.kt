@@ -39,8 +39,8 @@ class V1141Test {
     @Test
     fun versionIs1141() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -48,11 +48,10 @@ class V1141Test {
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
-        // startVoiceCheck is still defined but never called: the
-        // only occurrence of its name with a bracket is the
-        // definition itself.
+        // v1.1.48: the check machinery is removed, not just
+        // uncalled. Its name must not appear at all.
         val checkCalls = vm.split("startVoiceCheck(").size - 1
-        assertEquals(1, checkCalls)
+        assertEquals(0, checkCalls)
         // showConfirmForOrder is the definition plus the four order
         // paths: profit-sell yes, yes to the suggested amount,
         // quick sell with one position, and a normal order.
@@ -61,7 +60,7 @@ class V1141Test {
         val start = vm.indexOf("private fun showConfirmForOrder")
         assertTrue(start > 0)
         val body = vm.substring(start, (start + 1200).coerceAtMost(vm.length))
-        assertTrue(body.contains("VoiceSheet.Confirm(order, ready)"))
+        assertTrue(body.contains("VoiceSheet.Confirm(order, ready"))
     }
 
     @Test
@@ -85,7 +84,7 @@ class V1141Test {
         val start = vm.indexOf("fun confirmVoiceOrder()")
         assertTrue(start > 0)
         val body = vm.substring(start, (start + 4000).coerceAtMost(vm.length))
-        assertTrue(body.contains("pendingBiometricTrade = "))
+        assertTrue(body.contains("setPendingBiometricTrade("))
         assertTrue(body.contains("_biometricTradeRequest.tryEmit"))
     }
 

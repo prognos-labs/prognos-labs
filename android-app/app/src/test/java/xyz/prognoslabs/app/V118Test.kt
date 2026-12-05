@@ -25,8 +25,6 @@ import xyz.prognoslabs.app.data.MemorySharedPreferences
 import xyz.prognoslabs.app.data.PrognosApi
 import xyz.prognoslabs.app.data.Repository
 import xyz.prognoslabs.app.data.TokenStore
-import xyz.prognoslabs.app.data.VoiceFeatures
-import xyz.prognoslabs.app.data.VoiceProfile
 import xyz.prognoslabs.app.data.VoiceStore
 import xyz.prognoslabs.app.data.forecastFor
 import xyz.prognoslabs.app.data.marketsResponseFromJson
@@ -117,8 +115,8 @@ class V118Test {
         ).firstOrNull { it.isFile }
             ?: throw AssertionError("Cannot find app/build.gradle.kts from $cwd")
         val text = gradle.readText()
-        assertTrue("versionCode must be 56", text.contains("versionCode = 57"))
-        assertTrue("versionName must be 1.1.47", text.contains("versionName = \"1.1.47\""))
+        assertTrue("versionCode must be 56", text.contains("versionCode = 58"))
+        assertTrue("versionName must be 1.1.48", text.contains("versionName = \"1.1.48\""))
     }
 
     // ---- The per-minute clock ----
@@ -329,25 +327,6 @@ class V118Test {
         ctx.getSharedPreferences("prognos_tokens", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test
-    fun voiceStoreIsMemoryOnlyWhenEncryptionFails() {
-        val ctx = appContext()
-        ctx.getSharedPreferences("prognos_voice", Context.MODE_PRIVATE).edit().clear().commit()
-        val failing = VoiceStore(ctx) { _, _ -> null }
-        assertFalse(failing.encrypted)
-        val profile = VoiceProfile(
-            means = VoiceFeatures(120.0, 8.0, 1500.0, 0.1, -20.0, 2.5),
-            stds = VoiceFeatures(5.0, 2.0, 100.0, 0.02, 2.0, 0.3),
-            sampleCount = 3
-        )
-        failing.saveProfile(profile)
-        assertEquals(profile, failing.loadProfile())
-        assertFalse(
-            "no voice profile may reach plain text on disk when encryption fails",
-            ctx.getSharedPreferences("prognos_voice", Context.MODE_PRIVATE).contains("voice_profile")
-        )
-        assertNull("a fresh instance must not see the profile", VoiceStore(ctx) { _, _ -> null }.loadProfile())
-    }
 
     @Test
     fun memoryPrefsBehavesLikePrefs() {

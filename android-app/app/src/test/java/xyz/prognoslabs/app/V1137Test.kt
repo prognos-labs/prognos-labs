@@ -13,15 +13,15 @@ import xyz.prognoslabs.app.data.vocabFor
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
-import xyz.prognoslabs.app.voice.GroqAsrProvider
-import xyz.prognoslabs.app.voice.WhisperRecognizer
+import xyz.prognoslabs.app.voice.CloudAsrProvider
+import xyz.prognoslabs.app.voice.OnDeviceRecognizer
 import xyz.prognoslabs.app.voice.parseDetectedLanguageCode
 
 /**
  * v1.1.37: Flint asked for Hebrew to be replaced with a Philippine
  * language and picked Filipino (Tagalog). Hebrew is out of the app
  * entirely: the enum, the vocab, the word sets, the knowledge
- * answers, the Groq hint and the server allowlist. Filipino takes
+ * answers, the cloud hint and the server allowlist. Filipino takes
  * its place with a full voice pack in the same shape as the other
  * 11 languages, so a Filipino turn is answered in Filipino.
  *
@@ -64,8 +64,8 @@ class V1137Test {
     @Test
     fun versionIs1137() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -78,12 +78,12 @@ class V1137Test {
     @Test
     fun hebrewIsGone() {
         // Nothing in the app resolves Hebrew any more: the code,
-        // the old Whisper code and the name all fall through.
+        // the old speech code and the name all fall through.
         assertNull(parseDetectedLanguageCode("he"))
         assertNull(parseDetectedLanguageCode("iw"))
         assertNull(parseDetectedLanguageCode("hebrew"))
-        assertNull(GroqAsrProvider.groqLanguageHeader("he"))
-        assertEquals("tl", GroqAsrProvider.groqLanguageHeader("tl"))
+        assertNull(CloudAsrProvider.cloudLanguageHeader("he"))
+        assertEquals("tl", CloudAsrProvider.cloudLanguageHeader("tl"))
         assertEquals(VoiceLanguage.FILIPINO, parseDetectedLanguageCode("tl"))
         assertEquals(VoiceLanguage.FILIPINO, parseDetectedLanguageCode("filipino"))
         assertEquals(VoiceLanguage.FILIPINO, parseDetectedLanguageCode("tagalog"))
@@ -214,7 +214,7 @@ class V1137Test {
     @Test
     fun noHebrewLeftInAppSources() {
         // Hebrew is out of the app entirely. The check skips the
-        // Whisper model binary, which carries language tokens.
+        // speech model binary, which carries language tokens.
         // It checks for Hebrew script itself, not just the word
         // "Hebrew": the v1.1.37 first build missed the profit word
         // "רווח" and the Hebrew-script coin names in ASSET_WORDS,
@@ -235,12 +235,12 @@ class V1137Test {
     }
 
     @Test
-    fun onDeviceWhisperKnowsTagalog() {
-        // The on-device fallback runs Whisper in the phone's
-        // language. Tagalog maps to the Whisper code "tl", and the
+    fun onDeviceRecognizerKnowsTagalog() {
+        // The on-device fallback runs the recognizer in the phone's
+        // language. Tagalog maps to the speech code "tl", and the
         // Android Filipino locale "fil" maps there too.
-        assertEquals("tl", WhisperRecognizer.whisperLanguageCode(java.util.Locale("tl")))
-        assertEquals("tl", WhisperRecognizer.whisperLanguageCode(java.util.Locale("fil")))
-        assertEquals("en", WhisperRecognizer.whisperLanguageCode(java.util.Locale("he")))
+        assertEquals("tl", OnDeviceRecognizer.speechLanguageCode(java.util.Locale("tl")))
+        assertEquals("tl", OnDeviceRecognizer.speechLanguageCode(java.util.Locale("fil")))
+        assertEquals("en", OnDeviceRecognizer.speechLanguageCode(java.util.Locale("he")))
     }
 }

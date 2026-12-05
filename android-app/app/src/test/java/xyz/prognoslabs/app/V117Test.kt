@@ -87,8 +87,8 @@ class V117Test {
         // v1.1.16: the words pass runs through the speech library
         // only. There is no built-in recognizer left to create.
         val engine = readSource("java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
-        val body = funBody(engine, "fun startWhisperListening(")
-        assertTrue("The words pass must start the Whisper recognizer", body.contains("rec.start"))
+        val body = funBody(engine, "fun startRecognizerListening(")
+        assertTrue("The words pass must start the on-device recognizer", body.contains("rec.start"))
         assertFalse("The words pass must not use the built-in recognizer", body.contains("SpeechRecognizer"))
         assertFalse("The words pass must not use a recognizer intent", body.contains("RecognizerIntent"))
         assertFalse("The words pass must not start a capture", body.contains("startCapture"))
@@ -140,7 +140,7 @@ class V117Test {
         // any more. When the speech library hears nothing, it ends
         // the segment with the plain retry message, marked silent
         // so the first empty listen never shows it.
-        val recognizer = readSource("java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt")
+        val recognizer = readSource("java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt")
         assertTrue(
             "No match must map to the retry message",
             recognizer.contains("I did not catch that. Say it again.")
@@ -159,27 +159,11 @@ class V117Test {
         val body = privateFunBody(vm, "private fun processVoiceFinal(")
         assertTrue("A recognized order must go straight to the confirm sheet", body.contains("showConfirmForOrder(parsed.order)"))
         assertFalse("Orders must not start the voice check any more", body.contains("startVoiceCheck("))
-        // The retired check machinery stays in the code but is no
-        // longer called from the order flow.
-        val checkBody = privateFunBody(vm, "private fun startVoiceCheck(")
-        assertTrue("The check pass must show the check sheet", checkBody.contains("VoiceSheet.VoiceCheck"))
-        assertTrue("The check pass must pick a fresh challenge phrase", checkBody.contains("pickChallengePhrase"))
-        assertFalse("The check pass must not speak the challenge", checkBody.contains("voiceEngine.speak"))
-        assertTrue("The words pass must listen for the challenge", checkBody.contains("restartListening"))
-        val challengeBody = privateFunBody(vm, "private fun processChallengeFinal(")
-        assertTrue("The voice pass must record the voice alone", challengeBody.contains("startVoiceCapture"))
+        // v1.1.48: the retired check machinery is removed outright.
+        assertFalse("The check machinery must be gone", vm.contains("startVoiceCheck("))
+        assertFalse("The challenge pass must be gone", vm.contains("processChallengeFinal("))
     }
 
-    @Test
-    fun voiceCheckResultStillGatesTheOrder() {
-        val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        val body = privateFunBody(vm, "private fun handleVoiceCheckResult(")
-        assertTrue("The check result must reach the order gate", body.contains("onVoiceOrder(heard, order, check)"))
-        val gate = privateFunBody(vm, "private fun onVoiceOrder(")
-        assertTrue("An unmatched voice must be refused", gate.contains("VoiceCheck.NOT_MATCHED"))
-        assertTrue("An unavailable check must be refused", gate.contains("VoiceCheck.UNAVAILABLE"))
-        assertTrue("Only a matched check reaches the confirm card", gate.contains("VoiceSheet.Confirm"))
-    }
 
     @Test
     fun stoppingTheCheckPassStillChecksTheVoice() {
@@ -190,34 +174,17 @@ class V117Test {
     }
 
     @Test
-    fun dismissingTheCheckPassDropsTheResult() {
+    fun dismissingDropsTheResult() {
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
         val body = funBody(vm, "fun dismissVoiceSheet(")
-        assertTrue("Dismissing the check pass must invalidate it", body.contains("VoiceSheet.VoiceCheck"))
         assertTrue("Dismissing must invalidate the pending result", body.contains("voiceSession++"))
         assertTrue("Dismissing must stop the sample pass", body.contains("voiceEngine.stopVoiceCapture()"))
+        assertTrue("Dismissing must resolve a pending biometric trade", body.contains("clearPendingBiometricTrade()"))
     }
 
     // ---- 5. Enrollment records without the recognizer ----
 
-    @Test
-    fun enrollmentRecordsWithoutTheRecognizer() {
-        val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        val body = funBody(vm, "private fun startEnrollListening(")
-        assertTrue("Enrollment must record the voice alone", body.contains("startVoiceCapture"))
-        assertFalse("Enrollment must not start the recognizer", body.contains("startListening"))
-        val stop = funBody(vm, "fun stopEnrollmentListening(")
-        assertTrue("Stopping enrollment must stop the recording", stop.contains("stopVoiceCapture()"))
-        assertFalse("Stopping enrollment must not stop a recognizer", stop.contains("stopListening()"))
-    }
 
-    @Test
-    fun enrollmentNoLongerGatesOnTheRecognizer() {
-        val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        val body = funBody(vm, "fun enrollListen(")
-        assertFalse("Enrollment must not need the recognizer", body.contains("isAvailable()"))
-        assertTrue("Enrollment must still need the microphone permission", body.contains("hasMicPermission()"))
-    }
 
     // ---- 6. The cleanup: "Trading opens soon" in one place only ----
 
@@ -314,7 +281,10 @@ class V117Test {
         assertFalse("The enroll-required essay must be gone", voice.contains("Before voice trading can be used"))
         assertFalse("The voice-stays-on-phone essay must be gone", voice.contains("Your voice profile stays on this phone"))
         assertFalse("The enrollment essay must be gone", voice.contains("The app learns how your voice sounds"))
-        assertTrue("The enrollment screen must keep its one short line", voice.contains("Say each phrase out loud."))
+        // v1.1.48: the enrollment screen is removed with the
+        // voiceprint machinery; its line goes with it.
+        assertFalse("The enrollment screen must be gone", voice.contains("Say each phrase out loud."))
+        assertFalse("The enrollment screen must be gone", voice.contains("VoiceEnrollScreen"))
         // v1.1.12: the voice history screen is gone, so its short
         // line and its empty state are gone with it, by design.
         // The challenge instructions now live in the vocab, in the

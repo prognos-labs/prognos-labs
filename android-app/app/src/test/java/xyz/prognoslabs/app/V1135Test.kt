@@ -8,13 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.PendingDisambiguation
 import xyz.prognoslabs.app.data.TradeSide
-import xyz.prognoslabs.app.data.VoiceFeatures
 import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.VoiceParseResult
-import xyz.prognoslabs.app.data.VoiceProfile
-import xyz.prognoslabs.app.data.extractVoiceFeatures
 import xyz.prognoslabs.app.data.trimVoicedPcm
-import xyz.prognoslabs.app.data.voiceMatches
 import xyz.prognoslabs.app.data.parseVoiceUtterance
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
@@ -91,8 +87,8 @@ class V1135Test {
     @Test
     fun versionIs1135() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -188,57 +184,7 @@ class V1135Test {
         return out
     }
 
-    @Test
-    fun trimKeepsFeaturesStable() {
-        // The same voice, once tight and once with a second of
-        // pre-roll and 1.2 seconds of silence after it, exactly
-        // what the cloud capture delivers. Before the fix the
-        // loudness moved about 7 dB and the speaking rate from 3.6
-        // to 0.7 words a second; after the trim the readings must
-        // be close enough to be the same voice.
-        val clean = synthVoice()
-        val padded = paddedVoice()
-        val cleanFeatures = extractVoiceFeatures(clean, 16_000, 2)
-        val paddedFeatures = extractVoiceFeatures(padded, 16_000, 2)
-        assertTrue(cleanFeatures != null)
-        assertTrue(paddedFeatures != null)
-        assertEquals(cleanFeatures!!.meanF0Hz, paddedFeatures!!.meanF0Hz, 5.0)
-        assertEquals(cleanFeatures.spectralCentroidHz, paddedFeatures.spectralCentroidHz, 150.0)
-        assertEquals(cleanFeatures.rmsDb, paddedFeatures.rmsDb, 2.0)
-        assertEquals(cleanFeatures.wordsPerSecond, paddedFeatures.wordsPerSecond, 1.0)
-    }
 
-    @Test
-    fun paddedReadingMatchesCleanProfile() {
-        // A profile built from the tight clip must accept the
-        // padded reading of the same voice: that is the enrollment
-        // vs challenge pair that failed Flint three times.
-        val clean = synthVoice()
-        val padded = paddedVoice()
-        val cleanFeatures = extractVoiceFeatures(clean, 16_000, 2)!!
-        val paddedFeatures = extractVoiceFeatures(padded, 16_000, 2)!!
-        // Two slightly different tight readings, so the profile
-        // has real spreads, not floors only.
-        val clean2 = extractVoiceFeatures(synthVoice(0.75), 16_000, 2)!!
-        val means = VoiceFeatures(
-            (cleanFeatures.meanF0Hz + clean2.meanF0Hz) / 2,
-            (cleanFeatures.f0StdHz + clean2.f0StdHz) / 2,
-            (cleanFeatures.spectralCentroidHz + clean2.spectralCentroidHz) / 2,
-            (cleanFeatures.zeroCrossingRate + clean2.zeroCrossingRate) / 2,
-            (cleanFeatures.rmsDb + clean2.rmsDb) / 2,
-            (cleanFeatures.wordsPerSecond + clean2.wordsPerSecond) / 2
-        )
-        val stds = VoiceFeatures(
-            kotlin.math.abs(cleanFeatures.meanF0Hz - clean2.meanF0Hz) / 2 + 1.0,
-            kotlin.math.abs(cleanFeatures.f0StdHz - clean2.f0StdHz) / 2 + 1.0,
-            kotlin.math.abs(cleanFeatures.spectralCentroidHz - clean2.spectralCentroidHz) / 2 + 10.0,
-            kotlin.math.abs(cleanFeatures.zeroCrossingRate - clean2.zeroCrossingRate) / 2 + 0.005,
-            kotlin.math.abs(cleanFeatures.rmsDb - clean2.rmsDb) / 2 + 0.5,
-            kotlin.math.abs(cleanFeatures.wordsPerSecond - clean2.wordsPerSecond) / 2 + 0.1
-        )
-        val profile = VoiceProfile(means, stds, 2)
-        assertTrue(voiceMatches(profile, paddedFeatures))
-    }
 
     @Test
     fun trimRemovesPadding() {
@@ -250,31 +196,20 @@ class V1135Test {
         assertTrue(trimmed.size >= 16_000 / 2)
     }
 
+
     @Test
-    fun voiceMissProceedsToConfirm() {
-        // A voice check that fails three times used to cancel the
-        // order with a dead-end message. It must now go to the
-        // read-back with a note, so the fingerprint confirms it is
-        // the user, and nothing is recorded as cancelled.
-        // v1.1.36: the notes are vocab references in the order's
-        // language; the English words live in the vocab.
-        val vm = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
+    fun storedVoiceProfilesAreDeleted() {
+        // v1.1.48: enrollment is removed. A profile stored by an
+        // older build must be deleted on first run, never read:
+        // no voice features are kept on the phone any more.
+        val store = readSource(
+            "app/src/main/java/xyz/prognoslabs/app/data/VoiceStore.kt"
         )
-        assertTrue(vm.contains("fun proceedToConfirmAfterVoiceMiss"))
-        val onOrder = vm.indexOf("fun onVoiceOrder")
-        assertTrue(onOrder > 0)
-        val body = vm.substring(onOrder, (onOrder + 4000).coerceAtMost(vm.length))
-        assertTrue(body.contains("proceedToConfirmAfterVoiceMiss"))
-        assertTrue(body.contains("VoiceSheet.Confirm(order, ready, note = note)"))
-        assertTrue(body.contains("vocabFor(order.language).voiceMissNote"))
-        assertTrue(body.contains("vocabFor(order.language).voiceUnavailableNote"))
-        assertTrue(!body.contains("VoiceHistoryOutcome.CANCELLED"))
-        val vocab = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/data/VoiceLanguage.kt"
-        )
-        assertTrue(vocab.contains("I could not match your voice this time, so your fingerprint will confirm it is you."))
-        assertTrue(vocab.contains("I could not check your voice this time, so your fingerprint will confirm it is you."))
+        assertTrue(store.contains("remove(\"voice_profile\")"))
+        assertTrue(store.contains("remove(\"voice_profile_version\")"))
+        assertTrue(store.contains("remove(\"voice_enroll_phrases\")"))
+        assertFalse(store.contains("fun loadProfile"))
+        assertFalse(store.contains("fun saveProfile"))
     }
 
     @Test
@@ -294,29 +229,16 @@ class V1135Test {
         assertTrue(vm.contains("shortAnswer = shortAnswerListen"))
         assertTrue(vm.contains("voiceEngine.startListening("))
         assertTrue(vm.contains("voicePendingDisambiguation != null"))
-        assertTrue(vm.contains("awaitingChallengeWords || awaitingConfirmation"))
+        assertTrue(vm.contains("voicePendingDisambiguation != null || awaitingConfirmation"))
         val gate = readSource(
             "app/src/main/java/xyz/prognoslabs/app/voice/VoiceGate.kt"
         )
         assertTrue(gate.contains("var silenceToFinalMs: Long"))
         val rec = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt"
+            "app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt"
         )
         assertTrue(rec.contains("SILENCE_TO_FINAL_SHORT_MS = 700L"))
         assertTrue(rec.contains("var shortAnswer: Boolean = false"))
     }
 
-    @Test
-    fun oldVoiceProfileIsIgnored() {
-        // The measurement changed, so a profile built the old way
-        // must not be compared against new readings. The store
-        // keeps a version, and anything older is ignored, so the
-        // user enrolls again once.
-        val store = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/data/VoiceStore.kt"
-        )
-        assertTrue(store.contains("PROFILE_VERSION = 2"))
-        assertTrue(store.contains("voice_profile_version"))
-        assertTrue(store.contains("if (prefs.getInt(\"voice_profile_version\", 0) != PROFILE_VERSION) return null"))
-    }
 }

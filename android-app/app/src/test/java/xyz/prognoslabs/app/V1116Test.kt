@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * v1.1.16: Whisper only, model bundled, new call screen.
+ * v1.1.16: on-device recognizer only, model bundled, new call screen.
  *
  * The phone's built-in recognizer is gone: every listen goes
  * through the speech library, and its model ships inside the APK,
@@ -87,11 +87,11 @@ class V1116Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(57, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.47", BuildConfig.VERSION_NAME)
+        assertEquals(58, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.48", BuildConfig.VERSION_NAME)
     }
 
-    // ---- 1. Whisper only: the built-in recognizer is gone ----
+    // ---- 1. On-device only: the built-in recognizer is gone ----
 
     @Test
     fun noBuiltInRecognizerAnywhere() {
@@ -111,16 +111,16 @@ class V1116Test {
     }
 
     @Test
-    fun engineListensThroughWhisperOnly() {
+    fun engineListensThroughOnDeviceOnly() {
         val engine = readSource("java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
-        val body = funBody(engine, "fun startWhisperListening(")
-        assertTrue("Listening must start the Whisper recognizer", body.contains("rec.start"))
+        val body = funBody(engine, "fun startRecognizerListening(")
+        assertTrue("Listening must start the on-device recognizer", body.contains("rec.start"))
         assertFalse("Listening must not use the built-in recognizer", body.contains("SpeechRecognizer"))
         assertFalse("Listening must not build a recognizer intent", body.contains("RecognizerIntent"))
         // The engine still exposes an availability check, but it
         // answers from the bundled model, not the phone.
         val available = funBody(engine, "fun isAvailable(")
-        assertTrue("Availability must come from the model", available.contains("whisperModel"))
+        assertTrue("Availability must come from the model", available.contains("speechModel"))
         assertFalse("Availability must not ask the phone", available.contains("SpeechRecognizer"))
     }
 
@@ -130,7 +130,7 @@ class V1116Test {
         // library cannot run. There is no fallback recognizer.
         val engine = readSource("java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
         val body = funBody(engine, "fun startListening(")
-        assertTrue("Listening must check the native library", body.contains("WhisperNative.isAvailable"))
+        assertTrue("Listening must check the native library", body.contains("SpeechNative.isAvailable"))
         assertTrue("A missing library must report unavailable", body.contains("Event.Unavailable"))
     }
 
@@ -175,9 +175,9 @@ class V1116Test {
         val engine = readSource("java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
         assertTrue(
             "The engine must open the model from the bundled assets",
-            engine.contains("assets.open(WhisperModelManager.MODEL_FILE_NAME)")
+            engine.contains("assets.open(SpeechModelManager.MODEL_FILE_NAME)")
         )
-        val manager = readSource("java/xyz/prognoslabs/app/voice/WhisperModel.kt")
+        val manager = readSource("java/xyz/prognoslabs/app/voice/SpeechModel.kt")
         assertTrue("The manager must take a bundled copy", manager.contains("bundledModel"))
         assertTrue("The manager must verify by size", manager.contains("expectedSizeBytes"))
         assertTrue("The manager must verify by hash", manager.contains("expectedSha256"))
@@ -189,8 +189,8 @@ class V1116Test {
             "huggingface", "MODEL_URL", "OkHttp", "Downloading", "Getting the voice model"
         )
         for (relative in listOf(
-            "java/xyz/prognoslabs/app/voice/WhisperModel.kt",
-            "java/xyz/prognoslabs/app/voice/WhisperRecognizer.kt",
+            "java/xyz/prognoslabs/app/voice/SpeechModel.kt",
+            "java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt",
             "java/xyz/prognoslabs/app/ui/VoiceEngine.kt"
         )) {
             val text = readSource(relative)

@@ -35,7 +35,7 @@ import xyz.prognoslabs.app.model.TagDto
  *    no picker, so a speaker of another language has to say
  *    English phrases.
  * 3. The second video showed one more: the user said "Tell me about
- *    Prognos Labs" and Groq heard "Tell me about food, Ms. Labs",
+ *    Prognos Labs" and the recognizer heard "Tell me about food, Ms. Labs",
  *    which the app refused as out of scope. The brand's second
  *    word survives the mishearing, so "tell me about ... labs"
  *    now answers about Prognos Labs. A repeat of the same sentence
@@ -80,8 +80,8 @@ class V1129Test {
     @Test
     fun versionIs1129() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -103,7 +103,7 @@ class V1129Test {
     @Test
     fun misheardBrandNameStillAnswersAboutPrognosLabs() {
         // Video 2, audio 6.5 s: the user said "Tell me about Prognos
-        // Labs". Groq heard "Tell me about food, Ms. Labs" and the
+        // Labs". the recognizer heard "Tell me about food, Ms. Labs" and the
         // app refused it as out of scope. The brand's second word
         // survives the mishearing, so "tell me about ... labs" is
         // still a question about Prognos Labs.
@@ -243,14 +243,4 @@ class V1129Test {
         assertTrue((parsed as VoiceParseResult.AskAgain).message.contains("amount"))
     }
 
-    @Test
-    fun enrollmentPicksLanguageFirst() {
-        val screens = readSource("app/src/main/java/xyz/prognoslabs/app/ui/VoiceScreens.kt")
-        assertTrue(screens.contains("Choose your language first."))
-        assertTrue(screens.contains("pickEnrollLanguage"))
-        val vm = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue(vm.contains("languagePicked"))
-        assertTrue(vm.contains("fun pickEnrollLanguage"))
-        assertTrue(vm.contains("lastVoiceMarketId"))
-    }
 }

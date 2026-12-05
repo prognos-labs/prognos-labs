@@ -6,13 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.PendingDisambiguation
 import xyz.prognoslabs.app.data.TradeSide
-import xyz.prognoslabs.app.data.VoiceFeatures
 import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.VoiceParseResult
-import xyz.prognoslabs.app.data.VoiceProfile
-import xyz.prognoslabs.app.data.challengeMatches
 import xyz.prognoslabs.app.data.parseVoiceUtterance
-import xyz.prognoslabs.app.data.voiceMatches
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.Outcome
 import xyz.prognoslabs.app.model.TagDto
@@ -71,8 +67,8 @@ class V1134Test {
     @Test
     fun versionIs1134() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 57"))
-        assertTrue(gradle.contains("versionName = \"1.1.47\""))
+        assertTrue(gradle.contains("versionCode = 58"))
+        assertTrue(gradle.contains("versionName = \"1.1.48\""))
     }
 
     @Test
@@ -121,49 +117,8 @@ class V1134Test {
         assertTrue(order.readback.contains("Buy"))
     }
 
-    @Test
-    fun challengePhraseToleratesOneWrongWord() {
-        // The recognizer mishears words, so the phrase need not
-        // match exactly. One wrong word in four still passes; a
-        // mostly different phrase does not.
-        assertTrue(challengeMatches("say the blue river slowly", "say the blue river slowly"))
-        assertTrue(challengeMatches("say the blue mountain slowly", "say the blue river slowly"))
-        assertTrue(!challengeMatches("say green mountain quickly", "say the blue river slowly"))
-        assertTrue(!challengeMatches("hello", "say the blue river slowly"))
-    }
 
-    @Test
-    fun voiceprintLooserLimitsAcceptTheSameVoice() {
-        // Every feature sits 2.5 standard deviations from the
-        // enrolled profile. The old limits (pitch under 2.5, mean
-        // under 2.0) rejected this reading; the new limits (3.5
-        // and 3.0) accept it, because a real voice moves that much
-        // between readings.
-        val means = VoiceFeatures(120.0, 20.0, 2000.0, 0.10, -20.0, 2.5)
-        val stds = VoiceFeatures(12.0, 8.0, 120.0, 0.02, 3.0, 0.5)
-        val profile = VoiceProfile(means, stds, 3)
-        val features = VoiceFeatures(150.0, 40.0, 2300.0, 0.15, -12.5, 3.75)
-        assertTrue(voiceMatches(profile, features))
-    }
 
-    @Test
-    fun voiceCheckFailureRetriesWithTheOrderIntact() {
-        // A failed voice check retries the phrase with the order
-        // intact, up to three tries. The pending order is only
-        // cleared when the check passes or finally fails, never
-        // before the check runs.
-        val vm = readSource(
-            "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
-        )
-        assertTrue(vm.contains("fun retryVoiceCheck"))
-        assertTrue(vm.contains("voiceCheckAttempts >= 3"))
-        val handle = vm.indexOf("fun handleVoiceCheckResult")
-        val onOrder = vm.indexOf("fun onVoiceOrder")
-        assertTrue(handle > 0)
-        assertTrue(onOrder > handle)
-        val handleBody = vm.substring(handle, onOrder)
-        assertTrue(!handleBody.contains("voicePendingOrder = null"))
-    }
 
     @Test
     fun confirmSaysWhyWhenTradingIsNotReady() {
@@ -178,9 +133,15 @@ class V1134Test {
         val start = vm.indexOf("fun confirmVoiceOrder()")
         assertTrue(start > 0)
         val body = vm.substring(start, (start + 2500).coerceAtMost(vm.length))
-        assertTrue(body.contains("vocabFor(order.language).linkWalletFirst"))
-        assertTrue(body.contains("vocabFor(order.language).tradingNotOpen"))
-        assertTrue(body.contains("VoiceSheet.Message(reason"))
+        // v1.1.48: the reasons live in one helper, shared with the
+        // biometric result path, so both say the same thing.
+        assertTrue(body.contains("tradingNotReadyReason(order.language)"))
+        assertTrue(body.contains("VoiceSheet.Message("))
+        val helperStart = vm.indexOf("fun tradingNotReadyReason(")
+        assertTrue(helperStart > 0)
+        val helper = vm.substring(helperStart, (helperStart + 800).coerceAtMost(vm.length))
+        assertTrue(helper.contains("vocabFor(language).linkWalletFirst"))
+        assertTrue(helper.contains("vocabFor(language).tradingNotOpen"))
         val vocab = readSource(
             "app/src/main/java/xyz/prognoslabs/app/data/VoiceLanguage.kt"
         )
