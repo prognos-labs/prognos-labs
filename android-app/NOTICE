@@ -1,0 +1,10 @@
+Prognos Labs Android app: third-party notices
+
+On-device speech recognition uses whisper.cpp (version 1.7.6) and
+ggml, by Georgi Gerganov and contributors, under the MIT license.
+The license text is at https://github.com/ggml-org/whisper.cpp
+and in the fetched source at build time. The bundled model file
+ggml-tiny-q8_0.bin is the quantized tiny model from that project.
+
+No other third-party code is bundled beyond the Android and
+Kotlin libraries declared in the Gradle build files.
