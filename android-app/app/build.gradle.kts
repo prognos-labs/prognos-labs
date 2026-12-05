@@ -15,23 +15,23 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 57
-        // v1.1.16: Whisper only, model bundled, new call screen.
-        // The phone's built-in recognizer is gone: every listen
-        // goes through the speech library, whose model ships
-        // inside the APK, so there is no download and no wait. The
-        // voice is a full-screen call view: logo at the top, one
-        // big lime mic with waveform bars and "Listening...", your
-        // words as a bubble on the right as you speak, the app's
-        // read-back as a bubble on the left, "Say yes or no" by
-        // voice, and one red hang-up button. No other buttons.
-        // Everything from v1.1.15 carries over: the header mic on
-        // every screen, greetings on the first word, "What is
-        // Prognos Labs?" answered, "Can you hear me?" answered,
-        // spoken words shown as text, no stray "Thank you.", ETH
-        // rows saying "No price yet". Firebase Analytics from
-        // v1.1.10 is intact.
-        versionName = "1.1.47"
+        versionCode = 58
+        // v1.1.48: voice side logic fixed (last side word wins,
+        // negation flips, a sell verb with an Up side asks instead
+        // of trading), spoken yes and no parsed in the order
+        // language, gentler capture trim so leading words survive,
+        // price and chart questions routed right, cloud timeout
+        // and watchdog aligned with on-device fallback on the same
+        // audio. Money path: an order reply with no order id is a
+        // failure, fills are confirmed before success wording, one
+        // client order id per confirmed intent, amount, minimum
+        // and balance checked before the biometric prompt.
+        // Release hardening: Gson keep rules for the data package
+        // and certificate pinning for prognoslabs.xyz. Provider
+        // and library names removed from shipped identifiers.
+        // Voice enrollment and the voiceprint check machinery are
+        // removed; the biometric prompt stays the identity gate.
+        versionName = "1.1.48"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.
