@@ -32,7 +32,7 @@ package xyz.prognoslabs.app.voice
 class VoiceGate {
 
     var noiseFloorRms: Double =
-        WhisperRecognizer.SILENCE_RMS / WhisperRecognizer.NOISE_FLOOR_MULTIPLIER
+        OnDeviceRecognizer.SILENCE_RMS / OnDeviceRecognizer.NOISE_FLOOR_MULTIPLIER
         private set
 
     var speechHeard: Boolean = false
@@ -57,8 +57,8 @@ class VoiceGate {
      * a word spoken at once is not lost when calibration drops it.
      */
     fun onFrame(rms: Double, nowMs: Long, elapsedMs: Long): Boolean {
-        if (elapsedMs < WhisperRecognizer.CALIBRATION_MS && !speechHeard) {
-            if (rms < WhisperRecognizer.SILENCE_RMS) {
+        if (elapsedMs < OnDeviceRecognizer.CALIBRATION_MS && !speechHeard) {
+            if (rms < OnDeviceRecognizer.SILENCE_RMS) {
                 noiseFloorSum += rms
                 noiseFloorFrames++
                 noiseFloorRms =
@@ -71,9 +71,9 @@ class VoiceGate {
             if (isSteadyNoiseFrame(rms)) return false
         }
 
-        if (!WhisperRecognizer.isSilentAdaptive(rms, noiseFloorRms)) {
+        if (!OnDeviceRecognizer.isSilentAdaptive(rms, noiseFloorRms)) {
             onsetStreak++
-            if (onsetStreak >= WhisperRecognizer.ONSET_FRAMES_REQUIRED) {
+            if (onsetStreak >= OnDeviceRecognizer.ONSET_FRAMES_REQUIRED) {
                 speechHeard = true
                 lastSpeechMs = nowMs
             }
@@ -94,8 +94,8 @@ class VoiceGate {
      * raising the floor) and must not count toward onset.
      */
     private fun isSteadyNoiseFrame(rms: Double): Boolean {
-        if (rms < WhisperRecognizer.SILENCE_RMS ||
-            rms > WhisperRecognizer.NOISE_BAND_MAX_RMS
+        if (rms < OnDeviceRecognizer.SILENCE_RMS ||
+            rms > OnDeviceRecognizer.NOISE_BAND_MAX_RMS
         ) {
             stableRunSum = 0.0
             stableRunCount = 0
@@ -107,14 +107,14 @@ class VoiceGate {
             return true
         }
         val mean = stableRunSum / stableRunCount
-        if (kotlin.math.abs(rms - mean) > mean * WhisperRecognizer.STABLE_RUN_TOLERANCE) {
+        if (kotlin.math.abs(rms - mean) > mean * OnDeviceRecognizer.STABLE_RUN_TOLERANCE) {
             stableRunSum = 0.0
             stableRunCount = 0
             return false
         }
         stableRunSum += rms
         stableRunCount++
-        if (stableRunCount >= WhisperRecognizer.STABLE_RUN_FRAMES) {
+        if (stableRunCount >= OnDeviceRecognizer.STABLE_RUN_FRAMES) {
             noiseFloorRms = (stableRunSum / stableRunCount).coerceIn(150.0, 1200.0)
             stableRunSum = 0.0
             stableRunCount = 0
@@ -131,8 +131,8 @@ class VoiceGate {
      * answer ("yes", a time, the challenge phrase) closes at
      * 700 ms, so the answer does not sit in dead air.
      */
-    var silenceToFinalMs: Long = WhisperRecognizer.SILENCE_TO_FINAL_MS
+    var silenceToFinalMs: Long = OnDeviceRecognizer.SILENCE_TO_FINAL_MS
 
     fun shouldFinalize(nowMs: Long, elapsedMs: Long): Boolean =
-        WhisperRecognizer.shouldFinalize(speechHeard, silenceMs(nowMs), elapsedMs, silenceToFinalMs)
+        OnDeviceRecognizer.shouldFinalize(speechHeard, silenceMs(nowMs), elapsedMs, silenceToFinalMs)
 }
