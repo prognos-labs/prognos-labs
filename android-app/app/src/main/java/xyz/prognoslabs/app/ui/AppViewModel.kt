@@ -40,7 +40,7 @@ import xyz.prognoslabs.app.data.AuthStore
 import xyz.prognoslabs.app.data.CurrencyStore
 import xyz.prognoslabs.app.data.cleanRecognizedText
 import xyz.prognoslabs.app.data.isNoiseTranscript
-import xyz.prognoslabs.app.voice.GroqAsrProvider
+import xyz.prognoslabs.app.voice.CloudAsrProvider
 import xyz.prognoslabs.app.data.DisplayCurrency
 import xyz.prognoslabs.app.data.FX_RATES_MAX_AGE_MS
 import xyz.prognoslabs.app.data.FxRates
@@ -62,12 +62,10 @@ import xyz.prognoslabs.app.data.TradingRepository
 import xyz.prognoslabs.app.data.TradingState
 import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.TradeVerb
-import xyz.prognoslabs.app.data.VoiceCheck
 import xyz.prognoslabs.app.data.VoiceConfirmation
 import xyz.prognoslabs.app.data.VoiceFeedbackReporter
 import xyz.prognoslabs.app.data.VoiceFeedbackStore
 import xyz.prognoslabs.app.data.VoiceLanguage
-import xyz.prognoslabs.app.data.VoiceFeatures
 import xyz.prognoslabs.app.data.VoiceHistoryEntry
 import xyz.prognoslabs.app.data.VoiceHistoryOutcome
 import xyz.prognoslabs.app.data.PendingDisambiguation
@@ -79,10 +77,7 @@ import xyz.prognoslabs.app.data.VoiceStore
 import xyz.prognoslabs.app.data.WatchlistStore
 import xyz.prognoslabs.app.data.addVoiceHistory
 import xyz.prognoslabs.app.data.buildVoiceFeedbackReport
-import xyz.prognoslabs.app.data.buildVoiceProfile
-import xyz.prognoslabs.app.data.challengeMatches
 import xyz.prognoslabs.app.data.changePasswordError
-import xyz.prognoslabs.app.data.extractVoiceFeatures
 import xyz.prognoslabs.app.data.fill
 import xyz.prognoslabs.app.data.fetchFxRatesJson
 import xyz.prognoslabs.app.data.forecastFor
@@ -93,7 +88,15 @@ import xyz.prognoslabs.app.data.latestNewsFor
 import xyz.prognoslabs.app.data.linkMessageText
 import xyz.prognoslabs.app.data.linkPageUrl
 import xyz.prognoslabs.app.data.marketShortLabel
+import xyz.prognoslabs.app.data.ClientOrderIds
+import xyz.prognoslabs.app.data.MIN_BUY_USDT
+import xyz.prognoslabs.app.data.OrderFillOutcome
+import xyz.prognoslabs.app.data.normalizedWalletAddress
 import xyz.prognoslabs.app.data.orderAmountError
+import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.orderFillOutcome
+import xyz.prognoslabs.app.data.parseConfirmationForOrder
+import xyz.prognoslabs.app.data.walletAddressEquals
 import xyz.prognoslabs.app.data.parseBestVoiceUtterance
 import xyz.prognoslabs.app.data.parseBestVoiceUtteranceMulti
 import xyz.prognoslabs.app.data.parseConfirmation
@@ -101,16 +104,12 @@ import xyz.prognoslabs.app.data.parseFxRates
 import xyz.prognoslabs.app.data.parseLinkedReturn
 import xyz.prognoslabs.app.data.buildReadback
 import xyz.prognoslabs.app.data.parseVoiceUtterance
-import xyz.prognoslabs.app.data.pickChallengePhrase
-import xyz.prognoslabs.app.data.pickEnrollPhrases
 import xyz.prognoslabs.app.data.resendSecondsLeft as resendSecondsLeftFn
 import xyz.prognoslabs.app.data.shouldReportVoiceFeedback
 import xyz.prognoslabs.app.data.selectTradeSide
 import xyz.prognoslabs.app.data.vocabFor
-import xyz.prognoslabs.app.data.voiceCheckDecision
 import xyz.prognoslabs.app.data.voiceQuestionParams
 import xyz.prognoslabs.app.data.walletAddressType
-import kotlin.random.Random
 import xyz.prognoslabs.app.model.ASSET_LABELS
 import xyz.prognoslabs.app.model.BookResponse
 import xyz.prognoslabs.app.model.ChartResponse
@@ -164,26 +163,18 @@ sealed class VoiceSheet {
     /** Listening sheet: the words live as the user speaks. */
     object Listening : VoiceSheet()
 
-    /** Trade-time check: the app shows and speaks a fresh random
-     * challenge phrase, and the user must say it back. The voice
-     * check runs on that challenge utterance, so a recording of the
-     * fixed enrollment phrases cannot pass it. WORDS is the
-     * recognizer pass for the phrase; VOICE is the microphone pass
-     * that checks the voice itself. */
-    data class VoiceCheck(
-        val challenge: String,
-        val phase: VoiceCheckPhase,
-        val note: String? = null
-    ) : VoiceSheet()
-
     /** Read-back: the order in plain words, answered by voice.
-     * v1.1.16: no Confirm / Cancel buttons any more, so no price
-     * or share count is carried: you say yes or no out loud, and
-     * hanging up cancels. v1.1.35: [note] is a plain line shown
-     * under the read-back when the order reached it after a failed
-     * voice check, so the user knows the fingerprint will confirm
-     * it is them. */
-    data class Confirm(val order: VoiceOrder, val tradingReady: Boolean, val note: String? = null) : VoiceSheet()
+     * v1.1.16: no Confirm / Cancel buttons: you say yes or no out
+     * loud, and hanging up cancels. v1.1.48: [contextLines] shows
+     * the price, the estimated shares and the trading balance
+     * under the read-back, so the yes is an informed one.
+     * [note] is a plain extra line under the read-back. */
+    data class Confirm(
+        val order: VoiceOrder,
+        val tradingReady: Boolean,
+        val note: String? = null,
+        val contextLines: List<String> = emptyList()
+    ) : VoiceSheet()
 
     /** v1.1.14: the order is being placed, visibly inside the sheet:
      * the order card stays on screen with a spinner while the same
@@ -193,8 +184,16 @@ sealed class VoiceSheet {
 
     /** v1.1.14: the filled state, still inside the sheet: the order
      * placed (or the plain reason it could not), with the order card
-     * above it. No navigating away. */
-    data class Executed(val order: VoiceOrder, val success: Boolean, val message: String) : VoiceSheet()
+     * above it. No navigating away. v1.1.48: [fillConfirmed] is
+     * true only when a fill is proven, by the order reply or by
+     * the positions after it; an accepted order with no proven
+     * fill says so instead of claiming a fill. */
+    data class Executed(
+        val order: VoiceOrder,
+        val success: Boolean,
+        val message: String,
+        val fillConfirmed: Boolean = false
+    ) : VoiceSheet()
 
     /** A plain answer, an ask-again, or a refusal. */
     data class Message(val text: String, val isError: Boolean = false) : VoiceSheet()
@@ -204,32 +203,9 @@ sealed class VoiceSheet {
      * follow-up, so the user does not tap the mic again. */
     data class Conversation(val text: String) : VoiceSheet()
 
-    /** Voice trading needs enrollment first. */
-    object EnrollRequired : VoiceSheet()
-
     /** No speech recognition on this device. */
     object Unavailable : VoiceSheet()
 }
-
-/** Which pass of the trade-time voice check is showing. */
-enum class VoiceCheckPhase { WORDS, VOICE }
-
-/** Voice enrollment progress: which phrases are done, what is next. */
-data class EnrollState(
-    /** The three phrases assigned to this user, picked at random
-     * from the enrollment pool and stored, so two users almost
-     * never enroll on the same words. Empty until enrollment starts. */
-    val phrases: List<String> = emptyList(),
-    val done: List<Boolean> = listOf(false, false, false),
-    val current: Int = 0,
-    val listening: Boolean = false,
-    val error: String? = null,
-    val complete: Boolean = false,
-    /** v1.1.29: the user picks their language first, before the
-     * voice test, so the phrases come in a language they speak.
-     * False until a language is picked on the enroll screen. */
-    val languagePicked: Boolean = false
-)
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
@@ -243,7 +219,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val tradeSizeStore = TradeSizeStore(app)
     private val fxRatesStore = FxRatesStore(app)
     private val voiceFeedbackStore = VoiceFeedbackStore(app)
-    private val fxClient = OkHttpClient()
+    // One client for the FX rates fetch and the voice feedback
+    // post. The pin set only matches prognoslabs.xyz, so the FX
+    // host is unaffected and the feedback post is pinned.
+    private val fxClient = OkHttpClient.Builder()
+        .certificatePinner(xyz.prognoslabs.app.data.CertificatePins.pinner())
+        .build()
 
     val auth: StateFlow<AuthState> = authStore.state
         .stateIn(viewModelScope, SharingStarted.Eagerly, AuthState())
@@ -361,6 +342,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _orders = MutableStateFlow<List<OrderItem>>(emptyList())
     val orders: StateFlow<List<OrderItem>> = _orders.asStateFlow()
 
+    /** Plain error when the last trading data load failed. The
+     * lists keep their previous values in that case: a failed
+     * load must never read as an empty account. */
+    private val _tradingDataError = MutableStateFlow<String?>(null)
+    val tradingDataError: StateFlow<String?> = _tradingDataError.asStateFlow()
+
     /** Trade panel: which side is picked per market. The pick stays put. */
     private val _tradeSides = MutableStateFlow<Map<String, TradeSide>>(emptyMap())
     val tradeSides: StateFlow<Map<String, TradeSide>> = _tradeSides.asStateFlow()
@@ -383,19 +370,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Voice trading (v1.1.7) ----
 
     private val voiceStore = VoiceStore(app)
-    private val voiceEngine = VoiceEngine(app, GroqAsrProvider())
-
-    /** Whether the owner has enrolled their voice for voice trading. */
-    private val _voiceEnrolled = MutableStateFlow(voiceStore.loadProfile() != null)
-    val voiceEnrolled: StateFlow<Boolean> = _voiceEnrolled.asStateFlow()
+    private val voiceEngine = VoiceEngine(app, CloudAsrProvider())
 
     /** Voice history: what was said and what happened to each one. */
     private val _voiceHistory = MutableStateFlow(voiceStore.loadHistory())
     val voiceHistory: StateFlow<List<VoiceHistoryEntry>> = _voiceHistory.asStateFlow()
 
     /** v1.1.12: the voice language, from the phone's language when
-     * this build supports it, English otherwise. Recognition,
-     * answers, enrollment and the challenge all follow it. */
+     * this build supports it, English otherwise. Recognition and
+     * answers follow it. */
     private val _voiceLanguage = MutableStateFlow(voiceEngine.voiceLanguage())
     val voiceLanguage: StateFlow<VoiceLanguage> = _voiceLanguage.asStateFlow()
 
@@ -493,31 +476,20 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         _voiceNavRequest.value = null
     }
 
-    /** Voice enrollment progress. */
-    private val _enrollState = MutableStateFlow(EnrollState())
-    val enrollState: StateFlow<EnrollState> = _enrollState.asStateFlow()
-
     /** The activity collects this and asks for the mic permission. */
     private val _voicePermissionNeeded = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val voicePermissionNeeded: SharedFlow<Unit> = _voicePermissionNeeded.asSharedFlow()
 
-    /** One voice sample per enrollment phrase, replaced on a re-do. */
-    private val enrollSamples = mutableMapOf<Int, VoiceFeatures>()
     private var voicePendingStart = false
-    private var voicePendingEnrollIndex: Int? = null
 
-    /** An order whose words are recognized and is waiting on the
-     * separate voice check pass before it can reach the confirm card. */
-    private var voicePendingOrder: VoiceOrder? = null
-    private var voicePendingHeard: String? = null
+    /** One client order id per confirmed order intent, reused on
+     * a retry of the same intent so the retry cannot place a
+     * second order. */
+    private val clientOrderIds = ClientOrderIds()
 
-    /** The fresh challenge phrase the voice check is waiting on,
-     * and how many wrong tries the user has had at it (two, then
-     * the order is refused). While set, final results are challenge
-     * answers, not new orders. */
-    private var voicePendingChallenge: String? = null
-    private var voiceCheckAttempts = 0
-    private var awaitingChallengeWords = false
+    /** Whether the last order call proved a fill. Read by the
+     * voice path right after its order call finishes. */
+    private var lastOrderFillConfirmed = false
 
     /** The confirm card is listening for a spoken yes or no. Two
      * unclear tries, then listening stops and the card waits for
@@ -1062,6 +1034,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 _vaultBalance.value = null
                 _positions.value = emptyList()
                 _orders.value = emptyList()
+                _tradingDataError.value = null
             }
         }
     }
@@ -1070,17 +1043,57 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         if (session.isBlank()) return
         // v1.1.2: balance, positions and orders used to load one after
         // another; they now run in parallel.
+        // v1.1.48: a failed load keeps the previous values and sets
+        // a plain error. Showing empty lists for a failed load
+        // reads as an empty account, which is false.
         coroutineScope {
             val balanceJob = async { tradingRepo.loadBalances(address, session) }
             val positionsJob = async { tradingRepo.loadPositions(address, session) }
             val ordersJob = async { tradingRepo.loadOrders(address, session) }
             val balances = balanceJob.await()
-            _balance.value = balances?.trading
-            _vaultBalance.value = balances?.vault
-            _positions.value = positionsJob.await() ?: emptyList()
-            _orders.value = ordersJob.await() ?: emptyList()
+            val positions = positionsJob.await()
+            val orders = ordersJob.await()
+            if (balances == null || positions == null || orders == null) {
+                _tradingDataError.value =
+                    "Your trading data could not be loaded. Try again in a moment."
+                return@coroutineScope
+            }
+            _tradingDataError.value = null
+            _balance.value = balances.trading
+            _vaultBalance.value = balances.vault
+            _positions.value = positions
+            _orders.value = orders
         }
     }
+
+    /**
+     * Confirms an accepted order filled, by watching the position
+     * for its token: a buy grows it, a close shrinks or removes
+     * it. Polls four times, about 1.5 seconds apart. Returns
+     * false when no fill is proven; the caller then says the fill
+     * is not confirmed yet instead of claiming success.
+     */
+    private suspend fun confirmFillByPositions(
+        address: String,
+        session: String,
+        tokenId: String,
+        beforeQty: Double,
+        closing: Boolean
+    ): Boolean {
+        repeat(4) {
+            delay(1500)
+            val positions = tradingRepo.loadPositions(address, session) ?: return@repeat
+            val qty = positions.firstOrNull { it.tokenId == tokenId }
+                ?.quantity?.toDoubleOrNull() ?: 0.0
+            if (closing && qty < beforeQty) return true
+            if (!closing && qty > beforeQty) return true
+        }
+        return false
+    }
+
+    private fun positionQtyFor(tokenId: String): Double =
+        _positions.value.firstOrNull { it.tokenId == tokenId }
+            ?.quantity?.toDoubleOrNull() ?: 0.0
 
     fun selectTradeSide(marketId: String, side: TradeSide) {
         val cur = _tradeSides.value[marketId]
@@ -1099,8 +1112,19 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         // and the flag is set at once so the second tap sees it.
         if (_tradeBusy.value) return
         _tradeBusy.value = true
+        lastOrderFillConfirmed = false
         viewModelScope.launch {
             try {
+                // Amount, minimum and balance are checked before
+                // any order call (and, on the tap path, before the
+                // biometric prompt that leads here).
+                val amountError = orderAmountErrorForBalance(amount, _balance.value)
+                if (amountError != null) {
+                    _tradeMessage.value = amountError
+                    _tradeMessageIsError.value = true
+                    onDone(false)
+                    return@launch
+                }
                 val state = _tradingState.value
                 if (state !is TradingState.Ready) {
                     _tradeMessage.value = vocabFor(_voiceLanguage.value).linkWalletFirst
@@ -1115,17 +1139,64 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     onDone(false)
                     return@launch
                 }
-                val (orderId, err) = tradingRepo.placeOrder(state.address, session, tokenId, side, amount)
-                if (err != null) {
-                    _tradeMessage.value = err
-                    _tradeMessageIsError.value = true
-                    if (err.contains("link your wallet")) refreshTrading(force = true)
-                    onDone(false)
-                } else {
-                    _tradeMessage.value = "Order placed" + (if (!orderId.isNullOrBlank()) " ($orderId)" else "") + ". It may take a moment to fill."
-                    _tradeMessageIsError.value = false
-                    loadTradingData(state.address, session)
-                    onDone(true)
+                val beforeQty = positionQtyFor(tokenId)
+                // One client order id per confirmed intent: a retry
+                // of this same order reuses it, so an ambiguous
+                // failure cannot become two orders.
+                val clientOrderId = clientOrderIds.idFor("$marketId|$tokenId|$side|$amount")
+                val result = tradingRepo.placeOrder(
+                    state.address, session, tokenId, side, amount, clientOrderId
+                )
+                if (result.orderId != null || (result.error != null && !result.ambiguous)) {
+                    clientOrderIds.clear()
+                }
+                when (orderFillOutcome(result)) {
+                    OrderFillOutcome.FAILED -> {
+                        val err = result.error
+                            ?: "The order could not be confirmed. Check your positions before trying again."
+                        _tradeMessage.value = err
+                        _tradeMessageIsError.value = true
+                        if (err.contains("link your wallet")) refreshTrading(force = true)
+                        onDone(false)
+                    }
+                    OrderFillOutcome.NO_FILL -> {
+                        _tradeMessage.value =
+                            "No fill. The order did not fill at the current price. Nothing was bought."
+                        _tradeMessageIsError.value = true
+                        loadTradingData(state.address, session)
+                        onDone(false)
+                    }
+                    OrderFillOutcome.FILLED -> {
+                        lastOrderFillConfirmed = true
+                        val shares = result.filledSize?.let { " " + formatVoiceAmount(it) + " shares." } ?: ""
+                        _tradeMessage.value = "Order filled (${result.orderId})." + shares
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
+                    OrderFillOutcome.PARTIAL -> {
+                        lastOrderFillConfirmed = true
+                        val shares = result.filledSize?.let { formatVoiceAmount(it) } ?: "some"
+                        _tradeMessage.value = "Partly filled: $shares shares. The rest did not fill."
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
+                    OrderFillOutcome.ACCEPTED_UNCONFIRMED -> {
+                        val filled = confirmFillByPositions(
+                            state.address, session, tokenId, beforeQty, closing = false
+                        )
+                        if (filled) {
+                            lastOrderFillConfirmed = true
+                            _tradeMessage.value = "Order filled (${result.orderId})."
+                        } else {
+                            _tradeMessage.value =
+                                "Order accepted (${result.orderId}). The fill is not confirmed yet. Check your positions in a moment."
+                        }
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
                 }
             } finally {
                 _tradeBusy.value = false
@@ -1139,6 +1210,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     fun closePosition(marketId: String, tokenId: String, quantity: String, onDone: (Boolean) -> Unit = {}) {
         if (_tradeBusy.value) return
         _tradeBusy.value = true
+        lastOrderFillConfirmed = false
         viewModelScope.launch {
             try {
                 val state = _tradingState.value
@@ -1155,17 +1227,59 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     onDone(false)
                     return@launch
                 }
-                val (orderId, err) = tradingRepo.closePosition(state.address, session, tokenId, quantity)
-                if (err != null) {
-                    _tradeMessage.value = err
-                    _tradeMessageIsError.value = true
-                    if (err.contains("link your wallet")) refreshTrading(force = true)
-                    onDone(false)
-                } else {
-                    _tradeMessage.value = "Position sold" + (if (!orderId.isNullOrBlank()) " ($orderId)" else "") + ". It may take a moment to fill."
-                    _tradeMessageIsError.value = false
-                    loadTradingData(state.address, session)
-                    onDone(true)
+                val beforeQty = positionQtyFor(tokenId)
+                val clientOrderId = clientOrderIds.idFor("$marketId|$tokenId|SELL|$quantity")
+                val result = tradingRepo.closePosition(
+                    state.address, session, tokenId, quantity, clientOrderId
+                )
+                if (result.orderId != null || (result.error != null && !result.ambiguous)) {
+                    clientOrderIds.clear()
+                }
+                when (orderFillOutcome(result)) {
+                    OrderFillOutcome.FAILED -> {
+                        val err = result.error
+                            ?: "The order could not be confirmed. Check your positions before trying again."
+                        _tradeMessage.value = err
+                        _tradeMessageIsError.value = true
+                        if (err.contains("link your wallet")) refreshTrading(force = true)
+                        onDone(false)
+                    }
+                    OrderFillOutcome.NO_FILL -> {
+                        _tradeMessage.value = "No fill. Your position was not sold."
+                        _tradeMessageIsError.value = true
+                        loadTradingData(state.address, session)
+                        onDone(false)
+                    }
+                    OrderFillOutcome.FILLED -> {
+                        lastOrderFillConfirmed = true
+                        _tradeMessage.value = "Position sold (${result.orderId})."
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
+                    OrderFillOutcome.PARTIAL -> {
+                        lastOrderFillConfirmed = true
+                        val shares = result.filledSize?.let { formatVoiceAmount(it) } ?: "some"
+                        _tradeMessage.value = "Partly sold: $shares shares. The rest did not fill."
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
+                    OrderFillOutcome.ACCEPTED_UNCONFIRMED -> {
+                        val filled = confirmFillByPositions(
+                            state.address, session, tokenId, beforeQty, closing = true
+                        )
+                        if (filled) {
+                            lastOrderFillConfirmed = true
+                            _tradeMessage.value = "Position sold (${result.orderId})."
+                        } else {
+                            _tradeMessage.value =
+                                "Sale accepted (${result.orderId}). The fill is not confirmed yet. Check your positions in a moment."
+                        }
+                        _tradeMessageIsError.value = false
+                        loadTradingData(state.address, session)
+                        onDone(true)
+                    }
                 }
             } finally {
                 _tradeBusy.value = false
@@ -1188,9 +1302,10 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _voiceSheet.value = VoiceSheet.Unavailable
             return
         }
-        // v1.1.41: the mic no longer demands voice enrollment. The
-        // voiceprint check is dropped; the fingerprint, face or
-        // passcode before any trade executes is the gate.
+        // v1.1.41: the mic demands no voice enrollment. The
+        // fingerprint, face or passcode before any trade executes
+        // is the identity gate. v1.1.48 removed the enrollment and
+        // voiceprint machinery entirely.
         if (!hasMicPermission()) {
             voicePendingStart = true
             _voicePermissionNeeded.tryEmit(Unit)
@@ -1203,7 +1318,6 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     fun onVoicePermissionResult(granted: Boolean) {
         if (!granted) {
             voicePendingStart = false
-            voicePendingEnrollIndex = null
             _voiceSheet.value = VoiceSheet.Message(
                 "Microphone permission is needed for voice trading. The tap buttons still work.",
                 isError = true
@@ -1213,12 +1327,6 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         if (voicePendingStart) {
             voicePendingStart = false
             startVoiceListening()
-            return
-        }
-        val enrollIndex = voicePendingEnrollIndex
-        if (enrollIndex != null) {
-            voicePendingEnrollIndex = null
-            startEnrollListening(enrollIndex)
         }
     }
 
@@ -1236,27 +1344,7 @@ private fun restartListening() {
     val session = voiceSession
     _voiceAudioLevel.value = 0f
 
-    listenWatchdogJob?.cancel()
-    listenWatchdogJob = viewModelScope.launch {
-        // v1.1.25: 25 seconds, not 10. The cloud transcription
-        // alone may take up to 20 seconds on a slow connection, so
-        // a 10 second watchdog killed a slow first answer after a
-        // cold start mid-transcription and the late result was
-        // dropped as stale: the mic looked dead when it had heard
-        // fine. 25 seconds still catches a genuinely hung listen.
-        delay(25_000L)
-        if (session == voiceSession &&
-            (_voiceSheet.value is VoiceSheet.Listening ||
-                _voiceSheet.value is VoiceSheet.VoiceCheck ||
-                awaitingConfirmation)
-        ) {
-            voiceEngine.stopListening()
-            handleVoiceEvent(
-                VoiceEngine.Event.Error("I could not hear you. Try again.", silent = true),
-                session
-            )
-        }
-    }
+    startWatchdog(session)
 
     voiceEngine.startListening(
         onEvent = { event ->
@@ -1267,21 +1355,40 @@ private fun restartListening() {
 }
 
     /**
+     * The listen watchdog, armed per phase. Capture gets 35
+     * seconds; when transcription starts the engine says so and
+     * the watchdog is re-armed for another 35, so a slow cloud
+     * transcription (30 second read timeout, plus a possible
+     * second call) is never cut off by the capture timer and
+     * dropped as stale. A genuinely hung listen still ends.
+     */
+    private fun startWatchdog(session: Int) {
+        listenWatchdogJob?.cancel()
+        listenWatchdogJob = viewModelScope.launch {
+            delay(35_000L)
+            if (session == voiceSession &&
+                (_voiceSheet.value is VoiceSheet.Listening || awaitingConfirmation)
+            ) {
+                voiceEngine.stopListening()
+                handleVoiceEvent(
+                    VoiceEngine.Event.Error("I could not hear you. Try again.", silent = true),
+                    session
+                )
+            }
+        }
+    }
+
+    /**
      * v1.1.35: true when this listen expects a short answer, so the
      * mic closes sooner and the answer comes back faster: picking
-     * between markets, saying the challenge phrase, or answering
-     * the read-back with yes or no. A full question or order keeps
-     * the long silence, so a pause between two sentences does not
-     * cut it off.
+     * between markets, or answering the read-back with yes or no.
+     * A full question or order keeps the long silence, so a pause
+     * between two sentences does not cut it off.
      */
     private val shortAnswerListen: Boolean
-        get() = voicePendingDisambiguation != null ||
-            awaitingChallengeWords || awaitingConfirmation
+        get() = voicePendingDisambiguation != null || awaitingConfirmation
 
-    /** Stops listening. Stops whichever voice pass is running: the
-     * words pass, or the voice check pass. Stopping the check pass
-     * means "I am done speaking", so the check still runs on what
-     * was recorded. */
+    /** Stops listening and any capture in progress. */
     fun stopVoiceListening() {
         listenWatchdogJob?.cancel()
         voiceEngine.stopListening()
@@ -1290,18 +1397,16 @@ private fun restartListening() {
 
     /** Closes the voice sheet without doing anything. If the app was
      * listening, the recognizer stops and its pending result is
-     * ignored, so the sheet does not pop back up. If a voice check
-     * was running, its result is ignored the same way. */
+     * ignored, so the sheet does not pop back up. A pending
+     * biometric trade is resolved as cancelled, never stranded. */
     fun dismissVoiceSheet() {
+        clearPendingBiometricTrade()
         val sheet = _voiceSheet.value
-        if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.VoiceCheck || sheet is VoiceSheet.Conversation) {
+        if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.Conversation) {
             listenWatchdogJob?.cancel()
             voiceSession++ // the pending result is stale; ignore it
             voiceEngine.stopListening()
             voiceEngine.stopVoiceCapture()
-            clearChallengeState()
-            voicePendingOrder = null
-            voicePendingHeard = null
             voicePendingDisambiguation = null
             lastVoiceMarketId = null
             voiceMemory.clear()
@@ -1326,6 +1431,11 @@ private fun restartListening() {
             }
             is VoiceEngine.Event.Level -> {
                 _voiceAudioLevel.value = event.rmsNorm
+            }
+            VoiceEngine.Event.Transcribing -> {
+                // Capture ended; transcription started. Re-arm the
+                // watchdog for the transcription phase.
+                startWatchdog(session)
             }
             is VoiceEngine.Event.Final -> {
                 listenWatchdogJob?.cancel()
@@ -1367,11 +1477,9 @@ private fun restartListening() {
                     candidates = cleanedPairs.map { it.first },
                     candidateLanguages = cleanedPairs.mapNotNull { it.second }
                 )
-                // During the challenge pass, a final result is the
-                // user saying the challenge phrase, not a new order.
-                // On the confirm card it is a spoken yes or no.
+                // On the confirm card a final result is a spoken
+                // yes or no; anywhere else it is a new turn.
                 if (awaitingConfirmation) processConfirmFinal(cleanedEvent)
-                else if (awaitingChallengeWords) processChallengeFinal(cleanedEvent)
                 else processVoiceFinal(cleanedEvent)
             }
             is VoiceEngine.Event.Error -> {
@@ -1394,12 +1502,6 @@ private fun restartListening() {
                     } else {
                         restartListening()
                     }
-                } else if (awaitingChallengeWords) {
-                    clearChallengeState()
-                    _voiceSheet.value = VoiceSheet.Message(
-                        vocabFor(voicePendingOrder?.language ?: _voiceLanguage.value).voicePhraseUnclear,
-                        isError = true
-                    )
                 } else if (event.silent &&
                     (_voiceSheet.value is VoiceSheet.Listening || _voiceSheet.value is VoiceSheet.Conversation)
                 ) {
@@ -1584,8 +1686,8 @@ private fun restartListening() {
         }
 
         // v1.1.33: the user is answering the sell-now prompt. A yes
-        // reads the close back and runs the normal voice check; a no
-        // cancels the sale and the session stays open.
+        // reads the close back for confirmation; a no cancels the
+        // sale and the session stays open.
         pendingProfitSell?.let { hit ->
             val turnLang = event.detectedLanguage ?: setLang
             when (parseConfirmation(event.text, turnLang)) {
@@ -1706,7 +1808,11 @@ private fun restartListening() {
                     targetAsset == null || m?.asset == targetAsset
                 }
                 if (pos == null) {
-                    _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
+                    _voiceSheet.value = VoiceSheet.Conversation(
+                        if (_tradingDataError.value != null && _positions.value.isEmpty()) {
+                            "Your trading data could not be loaded. Try again in a moment."
+                        } else vocab.noOpenPositions
+                    )
                     restartListening()
                 } else {
                     val assetName = targetAsset ?: marketForPosition(pos)?.asset ?: pos.label
@@ -1726,7 +1832,11 @@ private fun restartListening() {
                 }
                 when {
                     open.isEmpty() -> {
-                        _voiceSheet.value = VoiceSheet.Conversation(vocab.noOpenPositions)
+                        _voiceSheet.value = VoiceSheet.Conversation(
+                            if (_tradingDataError.value != null && _positions.value.isEmpty()) {
+                                "Your trading data could not be loaded. Try again in a moment."
+                            } else vocab.noOpenPositions
+                        )
                         restartListening()
                     }
                     open.size == 1 -> {
@@ -1825,30 +1935,13 @@ private fun restartListening() {
         }
     }
 
-    /** Clears the voice check challenge state: no pending phrase,
-     * no attempts counted, not waiting on challenge words. */
-    private fun clearChallengeState() {
-        awaitingChallengeWords = false
-        voicePendingChallenge = null
-        voiceCheckAttempts = 0
-    }
-
-    /** Voice check pass, after the words: the app shows a fresh
-     * random challenge phrase, and the user must say it.
-     * The phrase is different every time, so a recording of the
-     * fixed enrollment phrases cannot pass it. This is
-     * challenge-response anti-replay, not true liveness detection:
-     * the login and the read-back confirmation stay the real
-     * protection. Only a matched voice reaches the confirm card. */
-    /** v1.1.41: the voiceprint check is dropped (Flint, 1 Dec). The
-     * fingerprint, face or passcode before any trade executes is the
-     * single identity gate. An order goes straight to the read-back
-     * confirm sheet, with no challenge phrase and no voice match.
-     * The old check machinery (startVoiceCheck and friends) stays
-     * in the code but is no longer called from the order flow. */
+    /** v1.1.48: an order goes straight to the read-back confirm
+     * sheet. The fingerprint, face or passcode before any trade
+     * executes is the single identity gate; the old enrollment
+     * and voiceprint check machinery is removed. */
     private fun showConfirmForOrder(order: VoiceOrder) {
         val ready = _tradingState.value is TradingState.Ready
-        _voiceSheet.value = VoiceSheet.Confirm(order, ready)
+        _voiceSheet.value = VoiceSheet.Confirm(order, ready, contextLines = confirmContextLines(order))
         // The read-back is on screen; the user answers it out loud.
         // Listening starts now, capped at two unclear tries, then
         // the card waits for hang-up.
@@ -1858,166 +1951,36 @@ private fun restartListening() {
         restartListening()
     }
 
-    private fun startVoiceCheck(heard: String, order: VoiceOrder) {
-    voicePendingOrder = order
-    voicePendingHeard = heard
-    voicePendingChallenge = pickChallengePhrase(
-        vocabFor(_voiceLanguage.value).challengePhrases, Random.Default
-    )
-    voiceCheckAttempts = 0
-    awaitingChallengeWords = true
-    val challenge = voicePendingChallenge ?: return
-    _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.WORDS)
-    restartListening()
-}
-
-    private fun processChallengeFinal(event: VoiceEngine.Event.Final) {
-    val challenge = voicePendingChallenge ?: return
-    val matched = event.candidates.any { challengeMatches(it, challenge, _voiceLanguage.value) }
-    Analytics.logEvent(
-        AnalyticsEvents.VOICE_CHALLENGE,
-        mapOf(AnalyticsEvents.PARAM_SUCCESS to matched.toString())
-    )
-    if (!matched) {
-        // v1.1.34: a failed check retries the phrase with the order
-        // intact, up to three tries. Only the last failure cancels
-        // the order, so a misheard phrase no longer ends the call.
-        // v1.1.36: the language is read before the pending order
-        // is cleared, or the final message falls back to English.
-        val orderLang = voicePendingOrder?.language ?: _voiceLanguage.value
-        if (retryVoiceCheck(vocabFor(orderLang).voiceWrongPhrase)) return
-        val heard = voicePendingHeard
-        if (heard != null) recordVoiceHistory(heard, VoiceHistoryOutcome.CANCELLED)
-        voicePendingOrder = null
-        voicePendingHeard = null
-        clearChallengeState()
-        _voiceSheet.value = VoiceSheet.Message(
-            vocabFor(orderLang).voicePhraseFailed,
-            isError = true
-        )
-        return
-    }
-
-    awaitingChallengeWords = false
-
-    // Single-pass voice check: reuse the PCM captured during the challenge phrase.
-    if (event.pcm.isNotEmpty()) {
-        voiceSession++
-        val session = voiceSession
-        handleVoiceCheckResult(VoiceEngine.VoiceSample.Captured(event.pcm, 16_000), session)
-        return
-    }
-
-    // Fallback to second pass only if PCM was not attached.
-    _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.VOICE)
-    voiceSession++
-    val session = voiceSession
-    // v1.1.35: the challenge phrase is two words, so the mic
-    // closes after 700 ms of silence, same as the other short
-    // answers. The first pass (above) uses the same short silence
-    // through restartListening.
-    voiceEngine.startVoiceCapture(maxSeconds = 5, shortAnswer = true) { sample ->
-        viewModelScope.launch { handleVoiceCheckResult(sample, session) }
-    }
-}
-
-    /** v1.1.34: a failed voice check retries the challenge phrase
-     * with the order intact, up to three tries in total across the
-     * phrase match and the voice match. Returns true when it
-     * retried; false means the order is cancelled by the caller. */
-    private fun retryVoiceCheck(note: String): Boolean {
-        voiceCheckAttempts++
-        if (voiceCheckAttempts >= 3) return false
-        val challenge = voicePendingChallenge ?: return false
-        awaitingChallengeWords = true
-        _voiceSheet.value = VoiceSheet.VoiceCheck(challenge, VoiceCheckPhase.WORDS, note = note)
-        restartListening()
-        return true
-    }
-
-    private fun handleVoiceCheckResult(sample: VoiceEngine.VoiceSample, session: Int) {
-        if (session != voiceSession) return // dismissed or moved on; ignore it
-        val order = voicePendingOrder ?: return
-        val heard = voicePendingHeard ?: return
-        val challenge = voicePendingChallenge
-        // v1.1.34: the pending order stays put until the check
-        // passes or finally fails, so a retry still has it.
-        viewModelScope.launch(Dispatchers.Default) {
-            val pcm = (sample as? VoiceEngine.VoiceSample.Captured)?.pcm
-            // The feature check runs on the challenge words, not the
-            // order words: the word count sets the speaking-rate
-            // feature, so it must match what was actually said.
-            val words = challenge?.split(Regex("\\s+"))?.count { it.isNotBlank() } ?: 1
-            val features = pcm?.let { extractVoiceFeatures(it, 16_000, words) }
-            val check = voiceCheckDecision(voiceStore.loadProfile(), features)
-            withContext(Dispatchers.Main) {
-                if (session != voiceSession) return@withContext
-                onVoiceOrder(heard, order, check)
-            }
-        }
-    }
-
-    private fun onVoiceOrder(heard: String, order: VoiceOrder, check: VoiceCheck) {
-        when (check) {
-            VoiceCheck.UNAVAILABLE -> {
-                // No usable audio: retry the phrase with the order
-                // intact. Only the last failure moves on, and it
-                // moves on to the read-back, not a cancellation.
-                if (retryVoiceCheck(vocabFor(order.language).voiceCheckFailed)) return
-                proceedToConfirmAfterVoiceMiss(
-                    order,
-                    vocabFor(order.language).voiceUnavailableNote
-                )
-            }
-            VoiceCheck.NOT_MATCHED -> {
-                // v1.1.34: the voice did not match, but the order
-                // stays and the phrase can be tried again, up to
-                // three tries. Only the last failure moves on, and
-                // it moves on to the read-back, not a cancellation.
-                if (retryVoiceCheck(vocabFor(order.language).voiceNotMatched)) return
-                proceedToConfirmAfterVoiceMiss(
-                    order,
-                    vocabFor(order.language).voiceMissNote
-                )
-            }
-            VoiceCheck.MATCHED -> {
-                voicePendingOrder = null
-                voicePendingHeard = null
-                clearChallengeState()
-                val ready = _tradingState.value is TradingState.Ready
-                _voiceSheet.value = VoiceSheet.Confirm(order, ready)
-                // The read-back is on screen; the user answers it
-                // out loud. Listening starts now, capped at two
-                // unclear tries, then the card waits for hang-up.
-                awaitingConfirmation = true
-                confirmUnclearTries = 0
-                _confirmListening.value = true
-                restartListening()
-            }
-        }
-    }
-
     /**
-     * v1.1.35: after three failed voice checks, the order still
-     * goes to the read-back. The voice similarity check is a first
-     * check, not the proof: the challenge words plus the read-back
-     * yes plus the fingerprint before any trade executes still
-     * gate every trade, and a voice miss must never cancel an
-     * order the user asked for. Flint's own voice failed the check
-     * three times in his phone test, and the order died each time
-     * with nothing to show for it. No CANCELLED history entry is
-     * recorded: nothing was cancelled.
+     * The plain context under the read-back: the current price of
+     * the picked side, the shares the amount buys at that price,
+     * and the trading balance. The fill price can move a little;
+     * the line says so. Close orders sell shares the user holds,
+     * so no price context is shown for them.
      */
-    private fun proceedToConfirmAfterVoiceMiss(order: VoiceOrder, note: String) {
-        voicePendingOrder = null
-        voicePendingHeard = null
-        clearChallengeState()
-        val ready = _tradingState.value is TradingState.Ready
-        _voiceSheet.value = VoiceSheet.Confirm(order, ready, note = note)
-        awaitingConfirmation = true
-        confirmUnclearTries = 0
-        _confirmListening.value = true
-        restartListening()
+    private fun confirmContextLines(order: VoiceOrder): List<String> {
+        if (order.isClose) return emptyList()
+        val vocab = vocabFor(order.language)
+        val lines = mutableListOf<String>()
+        val market = _home.value.markets.find { it.id == order.marketId }
+            ?: _detail.value.market?.takeIf { it.id == order.marketId }
+        val price = if (order.side == TradeSide.UP) market?.p0 else market?.p1
+        if (price != null && price > 0) {
+            val shares = (order.amountUsd / price).toInt()
+            lines.add(
+                fill(
+                    vocab.confirmPriceLine,
+                    "price" to formatOutcomePrice(price),
+                    "shares" to shares.toString()
+                )
+            )
+        }
+        val balance = _balance.value
+        if (balance != null) {
+            lines.add(fill(vocab.confirmBalanceLine, "balance" to (formatOutcomePrice(balance) + " USDT")))
+            if (order.amountUsd > balance) lines.add(vocab.confirmOverBalanceLine)
+        }
+        return lines
     }
 
     /** The user confirmed the read-back: place it through the same
@@ -2050,6 +2013,33 @@ private fun restartListening() {
     private var pendingBiometricRequestId: Long = 0L
     private var pendingBiometricTrade: PendingBiometricTrade? = null
 
+    /** Why trading cannot run right now, in the order language. */
+    private fun tradingNotReadyReason(language: VoiceLanguage): String = when (_tradingState.value) {
+        is TradingState.NotLinked -> vocabFor(language).linkWalletFirst
+        is TradingState.Linked -> vocabFor(language).noTradingSession
+        is TradingState.Unreachable -> vocabFor(language).serverUnreachable
+        else -> vocabFor(language).tradingNotOpen
+    }
+
+    /**
+     * Resolves a pending biometric trade as cancelled: the slot
+     * clears, the request id moves on so a late result is stale,
+     * and a tapped caller hears false instead of waiting forever.
+     */
+    private fun clearPendingBiometricTrade() {
+        val pending = pendingBiometricTrade ?: return
+        pendingBiometricTrade = null
+        pendingBiometricRequestId++
+        (pending as? PendingBiometricTrade.Tapped)?.onDone?.invoke(false)
+    }
+
+    /** Replaces the pending trade, resolving a replaced tapped
+     * caller as cancelled first. */
+    private fun setPendingBiometricTrade(next: PendingBiometricTrade) {
+        (pendingBiometricTrade as? PendingBiometricTrade.Tapped)?.onDone?.invoke(false)
+        pendingBiometricTrade = next
+    }
+
     /**
      * Voice confirm path: called only after the user says yes to the read back.
      * Stays behind the closed trading gate; never shows the prompt while trading is closed.
@@ -2064,13 +2054,31 @@ private fun restartListening() {
         // v1.1.34: a yes when trading is not ready used to die
         // silently, no biometric, no message, nothing. Say why.
         if (!sheet.tradingReady || _tradingState.value !is TradingState.Ready) {
-            val reason = when (_tradingState.value) {
-                is TradingState.NotLinked -> vocabFor(order.language).linkWalletFirst
-                is TradingState.Linked -> vocabFor(order.language).noTradingSession
-                is TradingState.Unreachable -> vocabFor(order.language).serverUnreachable
-                else -> vocabFor(order.language).tradingNotOpen
+            _voiceSheet.value = VoiceSheet.Message(
+                tradingNotReadyReason(order.language), isError = true
+            )
+            return
+        }
+
+        // v1.1.48: amount, minimum and balance are checked before
+        // the biometric prompt, so an amount that cannot trade
+        // never costs the user a fingerprint.
+        val amountError = orderAmountErrorForBalance(
+            formatVoiceAmount(order.amountUsd), _balance.value, order.isClose
+        )
+        if (amountError != null) {
+            // The refusal speaks the order language where the vocab
+            // has the line; the shape errors stay in plain English.
+            val vocab = vocabFor(order.language)
+            val balance = _balance.value
+            val spoken = when {
+                !order.isClose && order.amountUsd < MIN_BUY_USDT ->
+                    vocab.minAmountNote
+                !order.isClose && balance != null && order.amountUsd > balance ->
+                    vocab.confirmOverBalanceLine
+                else -> amountError
             }
-            _voiceSheet.value = VoiceSheet.Message(reason, isError = true)
+            _voiceSheet.value = VoiceSheet.Message(spoken, isError = true)
             return
         }
 
@@ -2091,11 +2099,13 @@ private fun restartListening() {
         }
 
         val requestId = ++pendingBiometricRequestId
-        pendingBiometricTrade = PendingBiometricTrade.Voice(
-            order = order,
-            marketId = order.marketId,
-            tokenId = tokenId,
-            asset = market?.asset ?: order.marketLabel.ifBlank { "more" }
+        setPendingBiometricTrade(
+            PendingBiometricTrade.Voice(
+                order = order,
+                marketId = order.marketId,
+                tokenId = tokenId,
+                asset = market?.asset ?: order.marketLabel.ifBlank { "more" }
+            )
         )
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
     }
@@ -2115,13 +2125,25 @@ private fun restartListening() {
             onDone(false)
             return
         }
+        // v1.1.48: amount, minimum and balance are checked before
+        // the biometric prompt, so an amount that cannot trade
+        // never costs the user a fingerprint.
+        val amountError = orderAmountErrorForBalance(amount, _balance.value)
+        if (amountError != null) {
+            _tradeMessage.value = amountError
+            _tradeMessageIsError.value = true
+            onDone(false)
+            return
+        }
         val requestId = ++pendingBiometricRequestId
-        pendingBiometricTrade = PendingBiometricTrade.Tapped(
-            marketId = marketId,
-            tokenId = tokenId,
-            side = side,
-            amount = amount,
-            onDone = onDone
+        setPendingBiometricTrade(
+            PendingBiometricTrade.Tapped(
+                marketId = marketId,
+                tokenId = tokenId,
+                side = side,
+                amount = amount,
+                onDone = onDone
+            )
         )
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
     }
@@ -2148,14 +2170,32 @@ private fun restartListening() {
                 }
                 is PendingBiometricTrade.Tapped -> {
                     _tradeMessage.value = refusal
+                    _tradeMessageIsError.value = true
                     pending.onDone(false)
                 }
             }
             return
         }
 
-        // Re-check the closed trading gate before execution.
-        if (_tradingState.value !is TradingState.Ready) return
+        // Re-check the closed trading gate before execution. A
+        // state flip since the prompt resolves the pending trade
+        // with the reason, never a silent strand.
+        if (_tradingState.value !is TradingState.Ready) {
+            when (pending) {
+                is PendingBiometricTrade.Voice -> {
+                    recordVoiceHistory(pending.order.readback, VoiceHistoryOutcome.CANCELLED)
+                    _voiceSheet.value = VoiceSheet.Message(
+                        tradingNotReadyReason(pending.order.language), isError = true
+                    )
+                }
+                is PendingBiometricTrade.Tapped -> {
+                    _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
+                    _tradeMessageIsError.value = true
+                    pending.onDone(false)
+                }
+            }
+            return
+        }
 
         when (pending) {
             is PendingBiometricTrade.Voice -> executeConfirmedVoiceOrder(pending)
@@ -2189,13 +2229,18 @@ private fun restartListening() {
                     AnalyticsEvents.PARAM_SUCCESS to ok.toString()
                 )
             )
+            val filled = lastOrderFillConfirmed
             val msg = _tradeMessage.value
-                ?: if (ok) "Order placed." else "Order could not be placed. Try again."
+                ?: when {
+                    ok && filled -> "Order filled."
+                    ok -> "Order accepted. The fill is not confirmed yet. Check your positions in a moment."
+                    else -> "Order could not be placed. Try again."
+                }
             // The user may have hung up while it placed: then the
             // sheet is gone and the result stays gone with it, so
             // the sheet never pops back up on its own.
             if (_voiceSheet.value is VoiceSheet.Executing) {
-                _voiceSheet.value = VoiceSheet.Executed(order, ok, msg)
+                _voiceSheet.value = VoiceSheet.Executed(order, ok, msg, fillConfirmed = filled)
             }
         }
         // v1.1.33: a close order sells the position (SELL + size),
@@ -2210,6 +2255,7 @@ private fun restartListening() {
     /** The user cancelled the read-back: nothing is placed. */
     fun cancelVoiceOrder() {
         val sheet = _voiceSheet.value as? VoiceSheet.Confirm ?: return
+        clearPendingBiometricTrade()
         awaitingConfirmation = false
         _confirmListening.value = false
         voiceSession++ // a pending listen result is stale; ignore it
@@ -2223,10 +2269,18 @@ private fun restartListening() {
      * listen and then listening stops: the card stays up until the
      * user hangs up, since there are no tap buttons on it. */
     private fun processConfirmFinal(event: VoiceEngine.Event.Final) {
-        val result = event.candidates
-            .map { parseConfirmation(it, _voiceLanguage.value) }
-            .firstOrNull { it != VoiceConfirmation.UNCLEAR }
-            ?: VoiceConfirmation.UNCLEAR
+        // The yes or no is parsed in the order language first,
+        // then the detected language, then the Settings language,
+        // then English: a Yoruba order answered "beeni" under
+        // English Settings is a yes. A no in any language wins.
+        val orderLanguage = (_voiceSheet.value as? VoiceSheet.Confirm)?.order?.language
+            ?: _voiceLanguage.value
+        val result = parseConfirmationForOrder(
+            event.candidates,
+            orderLanguage = orderLanguage,
+            settingsLanguage = _voiceLanguage.value,
+            detectedLanguage = event.detectedLanguage
+        )
         when (result) {
             VoiceConfirmation.YES -> {
                 awaitingConfirmation = false
@@ -2384,148 +2438,6 @@ private fun restartListening() {
         voiceStore.clearHistory()
     }
 
-    // ---- Voice enrollment ----
-
-    /** Starts (or restarts) voice enrollment from the first phrase.
-     * The three phrases are picked at random from the pool and
-     * stored, so each user enrolls on different words; coming back
-     * mid-enrollment reuses the stored assignment instead of
-     * dealing a new hand. */
-    fun startEnrollment() {
-        enrollSamples.clear()
-        val assigned = voiceStore.loadEnrollPhrases()
-        if (assigned != null && assigned.size == 3 && assigned.distinct().size == 3) {
-            // Phrases dealt in an earlier session mean the language
-            // was already picked, so the test shows straight away.
-            _enrollState.value = EnrollState(phrases = assigned, languagePicked = true)
-            return
-        }
-        // v1.1.29: the language comes first. A first-time setup
-        // deals no phrases yet: the language picker shows, and
-        // picking a language deals the phrases in that language.
-        _enrollState.value = EnrollState()
-    }
-
-    /** The user picked their language on the enroll screen, before
-     * the voice test. The voice language follows the pick, and the
-     * three phrases are dealt from that language's pool, so the
-     * test phrases are words the user can actually say. Picking
-     * the same language again reuses the stored phrases, so
-     * coming back mid-enrollment keeps the same three; picking a
-     * different language deals a fresh three in that language. */
-    fun pickEnrollLanguage(language: VoiceLanguage) {
-        val sameLanguage = _voiceLanguage.value == language
-        setVoiceLanguage(language)
-        enrollSamples.clear()
-        val assigned = if (sameLanguage) voiceStore.loadEnrollPhrases() else null
-        val phrases = if (assigned != null && assigned.size == 3 && assigned.distinct().size == 3) {
-            assigned
-        } else {
-            voiceStore.clearEnrollPhrases()
-            pickEnrollPhrases(
-                vocabFor(language).enrollPhrases, 3, Random.Default
-            ).also {
-                voiceStore.saveEnrollPhrases(it)
-            }
-        }
-        _enrollState.value = EnrollState(phrases = phrases, languagePicked = true)
-    }
-
-    /** The user tapped the mic on one enrollment phrase. Enrollment
-     * records the voice alone: no recognizer runs here, so the
-     * microphone is never shared. */
-    fun enrollListen(index: Int) {
-        if (index !in _enrollState.value.phrases.indices) return
-        if (!hasMicPermission()) {
-            voicePendingEnrollIndex = index
-            _voicePermissionNeeded.tryEmit(Unit)
-            return
-        }
-        startEnrollListening(index)
-    }
-
-    private fun startEnrollListening(index: Int) {
-        _enrollState.value = _enrollState.value.copy(current = index, listening = true, error = null)
-        voiceSession++
-        val session = voiceSession
-        // v1.1.35: one short phrase per capture, so the mic closes
-        // after 700 ms of silence.
-        voiceEngine.startVoiceCapture(maxSeconds = 10, shortAnswer = true) { sample ->
-            viewModelScope.launch { handleEnrollCapture(sample, session, index) }
-        }
-    }
-
-    /** Stops the enrollment recording; the phrase counts from what
-     * was recorded. The result is not dropped: stopping means the
-     * user is done speaking, not that the sample is cancelled. */
-    fun stopEnrollmentListening() {
-        voiceEngine.stopVoiceCapture()
-        _enrollState.value = _enrollState.value.copy(listening = false)
-    }
-
-    private fun handleEnrollCapture(sample: VoiceEngine.VoiceSample, session: Int, index: Int) {
-        if (session != voiceSession) return
-        viewModelScope.launch(Dispatchers.Default) {
-            val pcm = (sample as? VoiceEngine.VoiceSample.Captured)?.pcm
-            val words = _enrollState.value.phrases.getOrNull(index)
-                ?.split(Regex("\\s+"))?.count { it.isNotBlank() } ?: 0
-            val features = pcm?.let { extractVoiceFeatures(it, 16_000, words) }
-            withContext(Dispatchers.Main) {
-                if (session != voiceSession) return@withContext
-                if (sample is VoiceEngine.VoiceSample.Unavailable) {
-                    _enrollState.value = _enrollState.value.copy(
-                        listening = false,
-                        error = "Voice recognition is not available on this device."
-                    )
-                    return@withContext
-                }
-                if (features == null) {
-                    _enrollState.value = _enrollState.value.copy(
-                        listening = false,
-                        error = "I could not hear you clearly. Say it again."
-                    )
-                    return@withContext
-                }
-                enrollSamples[index] = features
-                val phrases = _enrollState.value.phrases
-                val done = phrases.indices.map { enrollSamples.containsKey(it) }
-                if (enrollSamples.size >= phrases.size) {
-                    val profile = buildVoiceProfile(enrollSamples.values.toList())
-                    if (profile == null) {
-                        _enrollState.value = _enrollState.value.copy(
-                            listening = false,
-                            error = "Something went wrong setting up your voice. Try again."
-                        )
-                        return@withContext
-                    }
-                    voiceStore.saveProfile(profile)
-                    _voiceEnrolled.value = true
-                    _enrollState.value = _enrollState.value.copy(done = done, listening = false, complete = true)
-                } else {
-                    val next = phrases.indices.firstOrNull { !done[it] } ?: 0
-                    _enrollState.value = _enrollState.value.copy(done = done, current = next, listening = false)
-                }
-            }
-        }
-    }
-
-    /** Removes the voice setup. Voice trading locks again until the
-     * user enrolls again. */
-    fun resetVoiceEnrollment() {
-        voiceStore.clearProfile()
-        voiceStore.clearEnrollPhrases()
-        _voiceEnrolled.value = false
-        enrollSamples.clear()
-        _enrollState.value = EnrollState()
-    }
-
-    /** Back to the language picker from the phrase test, so the
-     * user can switch the enrollment language. Picking a language
-     * again deals fresh phrases in it. */
-    fun changeEnrollLanguage() {
-        _enrollState.value = _enrollState.value.copy(languagePicked = false)
-    }
-
     override fun onCleared() {
         voiceEngine.destroy()
         super.onCleared()
@@ -2568,7 +2480,7 @@ private fun restartListening() {
             val url = linkPageUrl(nonce)
             _link.value = _link.value.copy(
                 linkUrl = url,
-                pendingAddress = address.lowercase(),
+                pendingAddress = normalizedWalletAddress(address),
                 message = "Link ready. Open it in your browser, or copy it and paste it in your own wallet app, then sign the message there and come back and tap Check link. We never open your wallet for you.",
                 isError = false
             )
@@ -2629,7 +2541,7 @@ private fun restartListening() {
                     // locked until the new link hands back its own
                     // session (redirect or a fresh link).
                     val oldLinked = tokens.linkedWallet
-                    if (oldLinked != null && !oldLinked.equals(address, ignoreCase = true)) {
+                    if (oldLinked != null && !walletAddressEquals(oldLinked, address)) {
                         tokens.clearTradingSession()
                     }
                     tokens.linkedWallet = address
@@ -2640,7 +2552,7 @@ private fun restartListening() {
                         mapOf(AnalyticsEvents.PARAM_ADDRESS_TYPE to walletAddressType(address))
                     )
                     _link.value = _link.value.copy(
-                        linkedAddress = address.lowercase(),
+                        linkedAddress = normalizedWalletAddress(address),
                         pendingAddress = null,
                         linkUrl = null,
                         message = "Wallet linked and verified. That wallet signed the link message, so we know it is yours. Trading in the app opens when the link page sends the session back.",
@@ -2681,13 +2593,22 @@ private fun restartListening() {
             val session = parsed.session?.trim()
             val address = parsed.address?.trim()
             if (!isAcceptableLinkedReturn(session, address, tokens.pendingLinkAddress, tokens.linkedWallet)) {
-                tokens.clearPendingLinkAddress()
-                _link.value = _link.value.copy(
-                    message = "That link could not be verified. Start the link again.",
-                    isError = true,
-                    linkUrl = null,
-                    pendingAddress = null
-                )
+                // A return for a different wallet is not ours: it
+                // must not clear the pending link this device is
+                // waiting on, or show an error for a flow the user
+                // never started. Only a return for our own wallet
+                // that fails verification ends the pending link.
+                val ours = walletAddressEquals(address, tokens.pendingLinkAddress) ||
+                    walletAddressEquals(address, tokens.linkedWallet)
+                if (ours) {
+                    tokens.clearPendingLinkAddress()
+                    _link.value = _link.value.copy(
+                        message = "That link could not be verified. Start the link again.",
+                        isError = true,
+                        linkUrl = null,
+                        pendingAddress = null
+                    )
+                }
                 return@launch
             }
             val valid = tradingRepo.validateSession(address!!, session!!)
@@ -2701,7 +2622,7 @@ private fun restartListening() {
             }
             tokens.saveTradingSession(address, session)
             _link.value = _link.value.copy(
-                linkedAddress = address.lowercase(),
+                linkedAddress = normalizedWalletAddress(address),
                 address = address,
                 pendingAddress = null,
                 linkUrl = null,

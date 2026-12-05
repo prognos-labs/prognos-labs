@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,25 +27,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
@@ -56,10 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.prognoslabs.app.data.SUPPORTED_VOICE_LANGUAGES
 import xyz.prognoslabs.app.data.VoiceOrder
-import xyz.prognoslabs.app.data.fill
-import xyz.prognoslabs.app.data.isEnrollComplete
 import xyz.prognoslabs.app.data.vocabFor
 
 /**
@@ -126,10 +117,7 @@ fun VoiceMicHeaderButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
  * order card, a spinner while it places, then the filled state.
  */
 @Composable
-fun VoiceSheetHost(
-    vm: AppViewModel,
-    onOpenVoiceEnroll: () -> Unit
-) {
+fun VoiceSheetHost(vm: AppViewModel) {
     val sheet by vm.voiceSheet.collectAsState()
     val listeningText by vm.voiceListeningText.collectAsState()
     val confirmListening by vm.confirmListening.collectAsState()
@@ -171,19 +159,13 @@ fun VoiceSheetHost(
                             text = current.text,
                             listeningText = listeningText
                         )
-                        is VoiceSheet.VoiceCheck -> VoiceCheckContent(
-                            challenge = current.challenge,
-                            phase = current.phase,
-                            note = current.note,
-                            instructionFirst = fill(vocabFor(vm.voiceLanguage.value).challengeInstructionFirst, "phrase" to current.challenge),
-                            instructionAgain = fill(vocabFor(vm.voiceLanguage.value).challengeInstructionAgain, "phrase" to current.challenge)
-                        )
                         is VoiceSheet.Confirm -> VoiceConfirmContent(
                             order = current.order,
                             tradingReady = current.tradingReady,
                             confirmListening = confirmListening,
                             listeningText = listeningText,
-                            note = current.note
+                            note = current.note,
+                            contextLines = current.contextLines
                         )
                         is VoiceSheet.Executing -> VoiceExecutingContent(
                             order = current.order
@@ -191,17 +173,12 @@ fun VoiceSheetHost(
                         is VoiceSheet.Executed -> VoiceExecutedContent(
                             order = current.order,
                             success = current.success,
-                            message = current.message
+                            message = current.message,
+                            fillConfirmed = current.fillConfirmed
                         )
                         is VoiceSheet.Message -> VoiceMessageContent(
                             text = current.text,
                             isError = current.isError
-                        )
-                        is VoiceSheet.EnrollRequired -> VoiceEnrollRequiredContent(
-                            onEnroll = {
-                                vm.dismissVoiceSheet()
-                                onOpenVoiceEnroll()
-                            }
                         )
                         is VoiceSheet.Unavailable -> VoiceMessageContent(
                             text = "Voice is not available on this device. The tap buttons still work.",
@@ -381,32 +358,6 @@ private fun AppBubble(text: String) {
     }
 }
 
-/**
- * The voice check pass: the app shows and speaks a fresh challenge
- * phrase, and the user says it back. WORDS is the recognizer pass
- * for the phrase; VOICE is the microphone pass that checks the
- * voice itself on those words.
- */
-@Composable
-private fun VoiceCheckContent(
-    challenge: String,
-    phase: VoiceCheckPhase,
-    note: String?,
-    instructionFirst: String,
-    instructionAgain: String
-) {
-    val c = appColors()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        VoiceCallMicBlock()
-        Spacer(modifier = Modifier.height(20.dp))
-        AppBubble(if (phase == VoiceCheckPhase.WORDS) instructionFirst else instructionAgain)
-        if (note != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(note, fontSize = 14.sp, color = AskRed, textAlign = TextAlign.Center)
-        }
-    }
-}
-
 @Composable
 private fun VoiceListeningContent(text: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -454,7 +405,8 @@ private fun VoiceConfirmContent(
     tradingReady: Boolean,
     confirmListening: Boolean,
     listeningText: String,
-    note: String? = null
+    note: String? = null,
+    contextLines: List<String> = emptyList()
 ) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -470,6 +422,12 @@ private fun VoiceConfirmContent(
         // was spoken in, so a Yoruba order never gets an English reply.
         val confirmVocab = vocabFor(order.language)
         AppBubble("${order.readback}. ${confirmVocab.sayYesToTrade}")
+        // v1.1.48: price, estimated shares and balance under the
+        // read-back, so the spoken yes is an informed one.
+        for (line in contextLines) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(line, fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center)
+        }
         Spacer(modifier = Modifier.height(12.dp))
         Text(confirmVocab.sayYesOrNo, fontSize = 14.sp, color = c.grey)
         if (note != null) {
@@ -510,7 +468,8 @@ private fun VoiceExecutingContent(order: VoiceOrder) {
 private fun VoiceExecutedContent(
     order: VoiceOrder,
     success: Boolean,
-    message: String
+    message: String,
+    fillConfirmed: Boolean = false
 ) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -529,7 +488,11 @@ private fun VoiceExecutedContent(
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
-            if (success) "Order filled" else "Order not placed",
+            when {
+                success && fillConfirmed -> "Order filled"
+                success -> "Order accepted"
+                else -> "Order not placed"
+            },
             fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold,
             color = c.ink
@@ -553,266 +516,5 @@ private fun VoiceMessageContent(text: String, isError: Boolean) {
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(text, fontSize = 16.sp, color = c.ink, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun VoiceEnrollRequiredContent(onEnroll: () -> Unit) {
-    val c = appColors()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Set up your voice first", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            "Say three short phrases so the app learns your voice.",
-            fontSize = 15.sp,
-            color = c.ink,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        // The one button on this gate, and the deliberate exception
-        // to the call screen's hang-up-only rule: without it, a
-        // first tap on the mic with no voice set up would be a dead
-        // end. Hanging up is the "not now".
-        Button(
-            onClick = onEnroll,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF111111))
-        ) {
-            Text("Set up your voice", fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-// ---- Enrollment screen ----
-
-@Composable
-fun VoiceEnrollScreen(vm: AppViewModel, onBack: () -> Unit) {
-    val c = appColors()
-    val state by vm.enrollState.collectAsState()
-    val enrolled by vm.voiceEnrolled.collectAsState()
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(c.surface2)
-                    .clickable { onBack() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(20.dp))
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Text("Set up your voice", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        // v1.1.29: the language comes first. The phrases are only
-        // shown once the user has picked the language they speak,
-        // so a speaker of another language never has to read the
-        // test phrases in English.
-        val voiceLanguage by vm.voiceLanguage.collectAsState()
-        if (!state.languagePicked) {
-            Text(
-                "Choose your language first.",
-                fontSize = 15.sp,
-                color = c.ink
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "The phrases you say will be in this language.",
-                fontSize = 14.sp,
-                color = c.grey
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            SUPPORTED_VOICE_LANGUAGES.forEach { lang ->
-                // v1.1.30: same designed rows as the settings picker.
-                // Each language shows its own name underneath, and the
-                // picked one gets a lime tint, a lime border and a
-                // lime check, not a word.
-                val picked = lang == voiceLanguage
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).clickable { vm.pickEnrollLanguage(lang) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (picked) Lime.copy(alpha = 0.25f) else c.surface
-                    ),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, if (picked) Lime else c.border),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                lang.displayName,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = c.ink
-                            )
-                            Text(
-                                lang.nativeName,
-                                fontSize = 13.sp,
-                                fontFamily = PrognosMonoFamily,
-                                color = c.grey
-                            )
-                        }
-                        if (picked) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(CircleShape)
-                                    .background(Lime),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Filled.Check,
-                                    contentDescription = null,
-                                    tint = Color(0xFF111111),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-        Text(
-            "Say each phrase out loud.",
-            fontSize = 15.sp,
-            color = c.ink
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().clickable { vm.changeEnrollLanguage() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Language: ${voiceLanguage.displayName}",
-                fontSize = 13.sp,
-                fontFamily = PrognosMonoFamily,
-                color = c.grey,
-                modifier = Modifier.weight(1f)
-            )
-            Text("Change", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Lime)
-        }
-        // v1.1.14: when a voice is already set up from an earlier
-        // session, this screen is a re-do. Say so plainly, and show
-        // this session's real progress: unlocked only after all
-        // three phrases here are done.
-        if (enrolled && !state.complete) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "Your voice is already set up. Say the phrases again to set it up again.",
-                fontSize = 14.sp,
-                color = c.grey
-            )
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        val doneCount = state.done.count { it }
-        Text(
-            "$doneCount of ${state.phrases.size} done",
-            fontSize = 13.sp,
-            fontFamily = PrognosMonoFamily,
-            color = c.grey
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        state.phrases.forEachIndexed { index, phrase ->
-            val done = state.done.getOrNull(index) == true
-            val active = state.current == index && !state.complete
-            val listening = active && state.listening
-            Card(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                colors = CardDefaults.cardColors(containerColor = c.surface),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, if (active) Lime else c.border),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .background(if (done) BidGreen else if (listening) Lime else c.surface2, CircleShape)
-                            .clickable(enabled = !done && !state.listening) { vm.enrollListen(index) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (done) Icons.Filled.Check else Icons.Filled.Mic,
-                            contentDescription = if (done) "Done" else "Say this phrase",
-                            tint = if (done || listening) Color.White else c.ink,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("\"$phrase\"", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            when {
-                                done -> "Done"
-                                // v1.1.14: the capture stops by itself
-                                // once the phrase is heard and the user
-                                // goes quiet. Stop is only the manual
-                                // way out.
-                                listening -> "Listening... it stops by itself when you finish"
-                                else -> "Tap the mic and say it"
-                            },
-                            fontSize = 13.sp,
-                            color = c.grey
-                        )
-                    }
-                    if (listening) {
-                        OutlinedButton(onClick = { vm.stopEnrollmentListening() }) {
-                            Text("Stop")
-                        }
-                    }
-                }
-            }
-        }
-        val enrollError = state.error
-        if (enrollError != null) {
-            Text(enrollError, fontSize = 14.sp, color = AskRed)
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        // v1.1.14: "Voice unlocked" shows only when all three
-        // phrases in this session are done. The old code showed it
-        // whenever a profile from an earlier session existed, even
-        // at zero of three here.
-        if (state.complete && isEnrollComplete(state.done)) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = c.surface),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, Lime),
-                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = BidGreen, modifier = Modifier.size(22.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        "Voice unlocked. Only your voice can trade by voice now.",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = c.ink,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF111111))
-            ) {
-                Text("Done", fontWeight = FontWeight.Bold)
-            }
-        }
-        }
     }
 }

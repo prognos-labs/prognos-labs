@@ -86,6 +86,7 @@ import xyz.prognoslabs.app.data.PAGE_SIZE
 import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.TradingState
+import xyz.prognoslabs.app.data.orderAmountErrorForBalance
 import xyz.prognoslabs.app.data.btcEquivalentText
 import xyz.prognoslabs.app.data.buildForecastContext
 import xyz.prognoslabs.app.data.dashboardShowsSpinner
@@ -596,6 +597,7 @@ fun DashboardScreen(
     val balance by vm.balance.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
     val positions by vm.positions.collectAsState()
+    val tradingDataError by vm.tradingDataError.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     val balanceText = fmtMoney(balance, currency, rates)
@@ -763,6 +765,10 @@ fun DashboardScreen(
             item {
                 SectionHeader("Your positions")
                 Spacer(modifier = Modifier.height(8.dp))
+                if (tradingDataError != null) {
+                    Text(tradingDataError!!, fontSize = 13.sp, color = AskRed)
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
                 if (positions.isNotEmpty()) {
                     for (pos in positions.take(3)) {
                         Row(
@@ -778,7 +784,7 @@ fun DashboardScreen(
                         }
                         HorizontalDivider(color = c.border)
                     }
-                } else {
+                } else if (tradingDataError == null) {
                     HorizontalEmptyState(
                         Icons.Filled.ShowChart,
                         "No open positions yet",
@@ -1044,6 +1050,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val balance by vm.balance.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
     val positions by vm.positions.collectAsState()
+    val tradingDataError by vm.tradingDataError.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     val balanceText = fmtMoney(balance, currency, rates)
@@ -1102,6 +1109,10 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         Spacer(modifier = Modifier.height(SectionGap))
         SectionHeader("Positions")
         Spacer(modifier = Modifier.height(8.dp))
+        if (tradingDataError != null) {
+            Text(tradingDataError!!, fontSize = 13.sp, color = AskRed)
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         if (positions.isNotEmpty()) {
             for (pos in positions) {
                 Row(
@@ -1117,7 +1128,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
                 }
                 HorizontalDivider(color = c.border)
             }
-        } else {
+        } else if (tradingDataError == null) {
             HorizontalEmptyState(
                 Icons.Filled.ShowChart,
                 "No open positions yet",
@@ -1277,7 +1288,6 @@ fun SettingsDropDownRow(
 fun SettingsScreen(
     vm: AppViewModel,
     onBack: () -> Unit,
-    onOpenVoiceEnroll: () -> Unit = {},
     onOpenChangePassword: () -> Unit = {}
 ) {
     val c = appColors()
@@ -1552,7 +1562,7 @@ fun SettingsScreen(
         }
         Spacer(modifier = Modifier.height(SectionGap))
 
-        // Voice trading (v1.1.7): enrollment, voice lock, history.
+        // Voice trading (v1.1.7): language and feedback.
         SectionHeader("Voice")
         Spacer(modifier = Modifier.height(8.dp))
         Card(
@@ -1563,10 +1573,10 @@ fun SettingsScreen(
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                // v1.1.41: voice setup is retired with the voiceprint
-                // check. The mic works without enrollment; the
+                // The mic works with no voice setup; the
                 // fingerprint, face or passcode is the gate before
-                // any trade. The voice language picker below stays.
+                // any trade. v1.1.48 removed the enrollment and
+                // voiceprint machinery. The language picker stays.
                 Row(
     modifier = Modifier
         .fillMaxWidth()
@@ -2005,6 +2015,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit) {
     val tradeMessage by vm.tradeMessage.collectAsState()
     val tradeIsError by vm.tradeMessageIsError.collectAsState()
     val tradeBusy by vm.tradeBusy.collectAsState()
+    val balance by vm.balance.collectAsState()
     val market = detail.market
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
     // The amount starts at the default trade size from Settings, not a
@@ -2174,12 +2185,25 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit) {
                 }
             }
         }
-        val amt = amount.toDoubleOrNull()
+        val amt = amount.toDoubleOrNull()?.takeIf { it.isFinite() }
         if (amt != null && price != null && price > 0) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 "About ${String.format("%,.0f", amt / price)} shares at ${fmtPrice(price)}.",
                 fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
+            )
+        }
+        // v1.1.48: the amount is validated here, before the button
+        // can fire: shape, the 5 USDT minimum, and the trading
+        // balance. An amount that cannot trade shows why and the
+        // button stays off, so it never costs a fingerprint.
+        val amountError = orderAmountErrorForBalance(amount, balance)
+        if (tradingState is TradingState.Ready && amount.isNotBlank() && amountError != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                amountError,
+                fontSize = 13.sp, color = AskRed, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -2190,7 +2214,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit) {
         val tradingReady = tradingState is TradingState.Ready
         Button(
             onClick = { if (tradingReady) vm.requestTappedOrder(market.id, tokenId, selectedSide, amount) },
-            enabled = tradingReady && !tradeBusy,
+            enabled = tradingReady && !tradeBusy && amountError == null,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(

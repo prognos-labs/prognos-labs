@@ -24,11 +24,11 @@ import xyz.prognoslabs.app.data.trimVoicedPcm
 import xyz.prognoslabs.app.data.vocabFor
 import xyz.prognoslabs.app.data.voiceLanguageForLocale
 import xyz.prognoslabs.app.data.voiceLanguageSupported
-import xyz.prognoslabs.app.data.whisperCodeFor
+import xyz.prognoslabs.app.data.speechCodeFor
 import xyz.prognoslabs.app.voice.VoiceGate
-import xyz.prognoslabs.app.voice.WhisperModelManager
-import xyz.prognoslabs.app.voice.WhisperNative
-import xyz.prognoslabs.app.voice.WhisperRecognizer
+import xyz.prognoslabs.app.voice.SpeechModelManager
+import xyz.prognoslabs.app.voice.SpeechNative
+import xyz.prognoslabs.app.voice.OnDeviceRecognizer
 
 /**
  * Result of one recognition pass: the text, plus the language the
@@ -42,8 +42,9 @@ data class AsrTranscript(
 )
 
 /**
- * Optional cloud ASR provider for languages where on-device ggml-tiny
- * has low accuracy (e.g. Igbo, Yoruba, Hausa, Filipino).
+ * Optional cloud speech provider for languages where the bundled
+ * on-device model has low accuracy (e.g. Igbo, Yoruba, Hausa,
+ * Filipino).
  */
 fun interface AsrProvider {
     /**
@@ -80,6 +81,11 @@ class VoiceEngine(
         ) : Event()
         data class Error(val message: String, val silent: Boolean = false) : Event()
         object Unavailable : Event()
+
+        /** Capture ended and transcription started. The caller
+         * re-arms its watchdog for the transcription phase, so a
+         * slow transcription is not cut off by the capture timer. */
+        object Transcribing : Event()
     }
 
     companion object {
@@ -90,8 +96,9 @@ class VoiceEngine(
          * phrase) needs far less silence before the mic closes
          * than a full question. 700 ms is enough for the pause
          * between two short words, and it cuts about half a
-         * second of dead air off every short turn, which Flint
-         * felt as the slow response. Full questions keep 1200 ms
+         * second of dead air off every short turn, which felt as
+         * the slow response in the device test. Full questions
+         * keep 1200 ms
          * so a two-sentence question is not cut off mid-thought.
          */
         const val CAPTURE_SILENCE_TO_STOP_SHORT_MS = 700L
@@ -153,23 +160,23 @@ class VoiceEngine(
     private var onEvent: ((Event) -> Unit)? = null
     private var listening = false
 
-    private val whisperModel = WhisperModelManager(
+    private val speechModel = SpeechModelManager(
         context.filesDir,
-        bundledModel = { context.assets.open(WhisperModelManager.MODEL_FILE_NAME) }
+        bundledModel = { context.assets.open(SpeechModelManager.MODEL_FILE_NAME) }
     )
-    private var whisperRecognizer: WhisperRecognizer? = null
-    private val whisperScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var onDeviceRecognizer: OnDeviceRecognizer? = null
+    private val speechScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     init {
-        if (WhisperNative.isAvailable) {
-            whisperScope.launch { whisperModel.ensureModel() }
+        if (SpeechNative.isAvailable) {
+            speechScope.launch { speechModel.ensureModel() }
         }
     }
 
     fun isAvailable(): Boolean =
         (cloudAsr != null && voiceLanguage() != VoiceLanguage.IGBO) ||
-            whisperModel.isModelReady() ||
-            whisperModel.hasBundledModel()
+            speechModel.isModelReady() ||
+            speechModel.hasBundledModel()
 
     fun startListening(onEvent: (Event) -> Unit, shortAnswer: Boolean = false) {
         this.onEvent = onEvent
@@ -185,18 +192,18 @@ class VoiceEngine(
     }
 
     private fun startOnDeviceListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false, shortAnswer: Boolean = false) {
-        if (!WhisperNative.isAvailable) {
+        if (!SpeechNative.isAvailable) {
             onEvent(Event.Unavailable)
             return
         }
-        if (whisperModel.isModelReady()) {
-            startWhisperListening(onEvent, autoDetect, shortAnswer)
+        if (speechModel.isModelReady()) {
+            startRecognizerListening(onEvent, autoDetect, shortAnswer)
             return
         }
-        whisperScope.launch {
-            val ready = whisperModel.ensureModel()
+        speechScope.launch {
+            val ready = speechModel.ensureModel()
             withContext(Dispatchers.Main) {
-                if (ready) startWhisperListening(onEvent, autoDetect, shortAnswer)
+                if (ready) startRecognizerListening(onEvent, autoDetect, shortAnswer)
                 else onEvent(Event.Unavailable)
             }
         }
@@ -220,62 +227,85 @@ class VoiceEngine(
                     onEvent(Event.Error(vocabFor(lang).askAgain, silent = true))
                 }
                 is VoiceSample.Captured -> {
-                    whisperScope.launch {
+                    speechScope.launch {
                         // v1.1.35: send only the voice, not the
                         // silence around it. The capture is up to
                         // a second of pre-roll plus 1.2 seconds of
                         // silence after the words, and all of it
                         // was uploaded and transcribed before. A
-                        // shorter upload is a faster answer, and
-                        // the voice check then measures the same
-                        // clean clip the transcription came from.
+                        // shorter upload is a faster answer.
                         val pcm = trimVoicedPcm(sample.pcm, sample.sampleRate)
+                        // Transcription starts: the caller re-arms
+                        // its watchdog for this phase.
+                        mainHandler.post { onEvent(Event.Transcribing) }
                         val result = runCatching {
                             cloudAsr?.transcribe(pcm, sample.sampleRate, hintCode)
                         }.getOrNull()
                         val cleaned = result?.text?.let { cleanRecognizedText(it) }
-                        withContext(Dispatchers.Main) {
-                            if (cleaned.isNullOrBlank()) {
-                                // Cloud returned nothing. Fall back to
-                                // on-device listening, and let it detect
-                                // the language itself: the cloud just
-                                // failed, so nothing is known about what
-                                // was spoken, and forcing the language
-                                // set in Settings onto audio spoken in
-                                // another language only returns garbage.
-                                startOnDeviceListening(onEvent, autoDetect = true)
-                            } else {
-                                val detected = result?.detectedLanguage
-                                // v1.1.28: the detector can mishear
-                                // accented speech as another language
-                                // entirely. the reported English "Open my
-                                // portfolio now" came back as
-                                // Portuguese "Ai, mas posso folio
-                                // não", and the app refused it. When
-                                // the detected language is not the
-                                // one set in Settings, run the same
-                                // audio once more forced to the
-                                // Settings language, and hand both
-                                // transcripts to the parser: it scores
-                                // each in its own language and the
-                                // better parse wins. A genuine turn
-                                // in another language still wins its
-                                // tie, because the auto transcript
-                                // comes first. One extra call, only
-                                // on a mismatch, so the free tier is
-                                // not burned on ordinary turns.
-                                var candidates = listOf(cleaned)
-                                var candidateLanguages = listOf<VoiceLanguage>()
-                                if (detected != null && detected != lang && lang != VoiceLanguage.IGBO) {
-                                    val forced = runCatching {
-                                        cloudAsr?.transcribe(pcm, sample.sampleRate, lang.code)
-                                    }.getOrNull()
-                                    val forcedCleaned = forced?.text?.let { cleanRecognizedText(it) }
-                                    if (!forcedCleaned.isNullOrBlank() && forcedCleaned != cleaned) {
-                                        candidates = listOf(cleaned, forcedCleaned)
-                                        candidateLanguages = listOf(detected, lang)
-                                    }
+                        if (cleaned.isNullOrBlank()) {
+                            // The cloud returned nothing for audio
+                            // the user already spoke. Transcribe
+                            // the SAME captured audio on-device
+                            // before asking for a repeat: the
+                            // words are in hand, and discarding
+                            // them made the user say everything
+                            // twice. Language auto-detects, since
+                            // the cloud failure proves nothing
+                            // about what was spoken.
+                            val local = transcribeCapturedOnDevice(pcm)
+                            withContext(Dispatchers.Main) {
+                                if (!local.isNullOrBlank()) {
+                                    onEvent(Event.Final(local, listOf(local), pcm))
+                                } else {
+                                    // Nothing heard on either path.
+                                    // Listen again on-device, keeping
+                                    // the short-answer timing of this
+                                    // turn.
+                                    startOnDeviceListening(
+                                        onEvent,
+                                        autoDetect = true,
+                                        shortAnswer = shortAnswer
+                                    )
                                 }
+                            }
+                        } else {
+                            // The forced retry below is a second cloud
+                            // call: it runs here on the IO scope, not
+                            // on the main thread. Only the Final event
+                            // is delivered on Main.
+                            val detected = result?.detectedLanguage
+                            // v1.1.28: the detector can mishear
+                            // accented speech as another language
+                            // entirely. the reported English "Open my
+                            // portfolio now" came back as
+                            // Portuguese "Ai, mas posso folio
+                            // não", and the app refused it. When
+                            // the detected language is not the
+                            // one set in Settings, run the same
+                            // audio once more forced to the
+                            // Settings language, and hand both
+                            // transcripts to the parser: it scores
+                            // each in its own language and the
+                            // better parse wins. A genuine turn
+                            // in another language still wins its
+                            // tie, because the auto transcript
+                            // comes first. One extra call, only
+                            // on a mismatch, so the extra call is
+                            // not spent on ordinary turns.
+                            var candidates = listOf(cleaned)
+                            var candidateLanguages = listOf<VoiceLanguage>()
+                            if (detected != null && detected != lang && lang != VoiceLanguage.IGBO) {
+                                mainHandler.post { onEvent(Event.Transcribing) }
+                                val forced = runCatching {
+                                    cloudAsr?.transcribe(pcm, sample.sampleRate, lang.code)
+                                }.getOrNull()
+                                val forcedCleaned = forced?.text?.let { cleanRecognizedText(it) }
+                                if (!forcedCleaned.isNullOrBlank() && forcedCleaned != cleaned) {
+                                    candidates = listOf(cleaned, forcedCleaned)
+                                    candidateLanguages = listOf(detected, lang)
+                                }
+                            }
+                            withContext(Dispatchers.Main) {
                                 onEvent(
                                     Event.Final(
                                         cleaned,
@@ -293,18 +323,35 @@ class VoiceEngine(
         }
     }
 
-    private fun startWhisperListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false, shortAnswer: Boolean = false) {
+    /**
+     * Transcribes audio captured earlier on-device, for the cloud
+     * blank path. Returns the cleaned text, or null when the model
+     * is not ready or nothing was heard. Runs on the caller's IO
+     * scope; the native call blocks.
+     */
+    private suspend fun transcribeCapturedOnDevice(pcm: ShortArray): String? {
+        if (!SpeechNative.isAvailable) return null
+        if (!speechModel.isModelReady() && !speechModel.ensureModel()) return null
+        val rec = onDeviceRecognizer ?: OnDeviceRecognizer(
+            modelManager = speechModel,
+            languageCode = { speechCodeFor(voiceLanguage()) }
+        ).also { onDeviceRecognizer = it }
+        mainHandler.post { onEvent?.invoke(Event.Transcribing) }
+        return runCatching { rec.transcribeCaptured(pcm, "auto") }.getOrNull()
+    }
+
+    private fun startRecognizerListening(onEvent: (Event) -> Unit, autoDetect: Boolean = false, shortAnswer: Boolean = false) {
         stopListening()
-        val rec = whisperRecognizer ?: WhisperRecognizer(
-            modelManager = whisperModel,
-            languageCode = { whisperCodeFor(voiceLanguage()) }
-        ).also { whisperRecognizer = it }
+        val rec = onDeviceRecognizer ?: OnDeviceRecognizer(
+            modelManager = speechModel,
+            languageCode = { speechCodeFor(voiceLanguage()) }
+        ).also { onDeviceRecognizer = it }
         // The language for this listen: "auto" when the cloud just
         // missed and nothing is known about what was spoken, so the
         // on-device recognizer detects it instead of forcing the
         // language set in Settings; otherwise the language set in
         // Settings, as before.
-        rec.setLanguageCode(if (autoDetect) "auto" else whisperCodeFor(voiceLanguage()))
+        rec.setLanguageCode(if (autoDetect) "auto" else speechCodeFor(voiceLanguage()))
         // v1.1.35: a short answer closes the mic sooner, same as
         // the cloud path, so the two paths do not drift apart.
         rec.shortAnswer = shortAnswer
@@ -321,7 +368,7 @@ class VoiceEngine(
         if (!listening) return
         listening = false
         try {
-            whisperRecognizer?.stop()
+            onDeviceRecognizer?.stop()
         } catch (e: Exception) {
             // Already stopped.
         }
@@ -367,13 +414,13 @@ class VoiceEngine(
     fun destroy() {
         stopListening()
         stopVoiceCapture()
-        whisperScope.cancel()
+        speechScope.cancel()
         try {
-            whisperRecognizer?.release()
+            onDeviceRecognizer?.release()
         } catch (e: Exception) {
             // Already released.
         }
-        whisperRecognizer = null
+        onDeviceRecognizer = null
         captureExecutor?.shutdownNow()
         captureExecutor = null
     }
@@ -445,7 +492,11 @@ class VoiceEngine(
         }
         audioOk = true
         val gate = VoiceGate()
-        val buf = ByteArray(minBuf)
+        // 1024 samples (64 ms) per read, not the whole hardware
+        // buffer: the gate judges frames, and a 250 ms hardware
+        // frame smears a short leading word into the silence
+        // around it. The AudioRecord buffer stays minBuf * 2.
+        val buf = ByteArray(2048)
         val maxBytes = sampleRate * 2 * 30
         val preRollMaxBytes = sampleRate * 2
         val preRoll = ArrayDeque<ByteArray>()
@@ -465,7 +516,7 @@ class VoiceEngine(
             if (read <= 0) break
 
             val shorts = bytesToShorts(buf, read)
-            val rms = WhisperRecognizer.rmsOf(shorts)
+            val rms = OnDeviceRecognizer.rmsOf(shorts)
             val elapsedMs = nowMs - startedMs
             val wasHeard = speechHeard
             gate.onFrame(rms, nowMs, elapsedMs)
