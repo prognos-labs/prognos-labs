@@ -94,8 +94,8 @@ jobs:
           if-no-files-found: error
 
       # The signed release build type already uses the same stable signing key restored above,
-      # with no code shrinking, so the release APK installs over the
-      # debug builds and the AAB is ready to upload to a store.
+      # with code shrinking and the keep rules in proguard-rules.pro, so the release APK
+      # installs over the debug builds and the AAB is ready to upload to a store.
       - name: Build release APK and AAB
         working-directory: android-app
         run: |
