@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Certificate pinning for prognoslabs.xyz (v1.1.48).
+
+  The two pins are the SHA-256 public key hashes of the Let's
+  Encrypt roots ISRG Root X1 and ISRG Root X2, the same list as
+  CertificatePins.kt, which pins the OkHttp clients. This file
+  covers the platform stack, including the HttpURLConnection
+  cloud speech client. Pinning the roots survives leaf renewals
+  and intermediate changes; either root validates.
+
+  No expiration is set: the pins stay until a new build changes
+  them. If both roots ever rotate at once, a new build with
+  fresh pins is required.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">prognoslabs.xyz</domain>
+        <pin-set>
+            <pin digest="SHA-256">C5+lpZ7tcVwmwQIMcRtPbsQtWLABXhQzejna0wHFr8M=</pin>
+            <pin digest="SHA-256">diGVwiVYbubAI3RW4hB9xU8e/CH2GnkuvVFZE8zmgzI=</pin>
+        </pin-set>
+    </domain-config>
+</network-security-config>
