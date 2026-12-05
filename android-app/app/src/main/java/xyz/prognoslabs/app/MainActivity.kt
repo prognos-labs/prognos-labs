@@ -69,7 +69,6 @@ import xyz.prognoslabs.app.ui.PortfolioScreen
 import xyz.prognoslabs.app.ui.PrognosTheme
 import xyz.prognoslabs.app.ui.SettingsScreen
 import xyz.prognoslabs.app.ui.SplashScreen
-import xyz.prognoslabs.app.ui.VoiceEnrollScreen
 import xyz.prognoslabs.app.ui.VoiceSheetHost
 import xyz.prognoslabs.app.ui.WalletScreen
 import xyz.prognoslabs.app.ui.appColors
@@ -82,9 +81,9 @@ class MainActivity : FragmentActivity() {
 
     // v1.1.21: the mic permission launcher lives on the activity,
     // registered once here. It used to live in the Compose scaffold,
-    // and on a fresh install the first tap on an enrollment mic
-    // closed the app before the permission box ever appeared.
-    // Launching from the activity is the safe pattern.
+    // and on a fresh install the first tap on the mic closed the
+    // app before the permission box ever appeared. Launching from
+    // the activity is the safe pattern.
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             vm.onVoicePermissionResult(granted)
@@ -322,15 +321,11 @@ fun MainScaffold(vm: AppViewModel) {
                 SettingsScreen(
                     vm,
                     onBack = { nav.popBackStack() },
-                    onOpenVoiceEnroll = { nav.navigate("voiceEnroll") },
                     onOpenChangePassword = { nav.navigate("changePassword") }
                 )
             }
             composable("changePassword") {
                 ChangePasswordScreen(vm, onBack = { nav.popBackStack() })
-            }
-            composable("voiceEnroll") {
-                VoiceEnrollScreen(vm, onBack = { nav.popBackStack() })
             }
             composable(
                 "market/{id}",
@@ -348,9 +343,6 @@ fun MainScaffold(vm: AppViewModel) {
             }
         }
     }
-        VoiceSheetHost(
-            vm,
-            onOpenVoiceEnroll = { vm.startEnrollment(); nav.navigate("voiceEnroll") }
-        )
+        VoiceSheetHost(vm)
     }
 }
