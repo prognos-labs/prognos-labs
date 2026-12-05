@@ -60,6 +60,7 @@ fun createApi(): PrognosApi {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
+        .certificatePinner(CertificatePins.pinner())
         .build()
     return Retrofit.Builder()
         .baseUrl(AppConfig.TRADING_BASE_URL.substringBeforeLast("/") + "/")

@@ -91,6 +91,7 @@ fun createAuthApi(baseUrl: String = AppConfig.AUTH_BASE_URL): AuthApi {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
+        .certificatePinner(CertificatePins.pinner())
         .build()
     // Retrofit needs a base URL ending in "/"; auth.php is the file, so
     // use the host root and put auth.php in each endpoint path.

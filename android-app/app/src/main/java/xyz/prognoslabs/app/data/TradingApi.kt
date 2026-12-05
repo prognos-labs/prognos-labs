@@ -11,6 +11,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Query
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /**
@@ -107,6 +108,7 @@ fun createTradingApi(baseUrl: String = AppConfig.TRADING_BASE_URL): TradingApi {
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
+        .certificatePinner(CertificatePins.pinner())
         .build()
     val root = baseUrl.substringBeforeLast("/") + "/"
     return Retrofit.Builder()
@@ -138,10 +140,67 @@ fun orderAmountError(amount: String): String? {
     val raw = amount.trim()
     if (raw.isEmpty()) return "Enter an amount."
     val v = raw.toDoubleOrNull() ?: return "Enter an amount in numbers only."
+    // "NaN" and "Infinity" parse as doubles. Neither is an amount,
+    // and NaN slips past a plain <= 0 check.
+    if (!v.isFinite()) return "Enter an amount in numbers only."
     if (v <= 0) return "Enter an amount above zero."
+    // The server amount check takes plain decimals only.
+    if (!Regex("^\\d+(\\.\\d+)?$").matches(raw)) return "Enter an amount in numbers only."
     val decimals = raw.substringAfter(".", "").length
     if (raw.contains(".") && decimals > 6) return "Enter at most 6 decimal places."
     return null
+}
+
+/** The minimum buy, in USDT. Sells are exempt. */
+const val MIN_BUY_USDT = 5.0
+
+/**
+ * The full pre-trade amount check: shape, the 5 USDT minimum for
+ * buys, and the trading balance when it is known. Runs before the
+ * biometric prompt, so an amount that cannot trade never costs
+ * the user a fingerprint. Close orders sell shares, so the
+ * minimum and the balance check do not apply to them.
+ */
+fun orderAmountErrorForBalance(
+    amount: String,
+    tradingBalance: Double?,
+    isClose: Boolean = false
+): String? {
+    orderAmountError(amount)?.let { return it }
+    if (isClose) return null
+    val v = amount.trim().toDouble()
+    if (v < MIN_BUY_USDT) return "Minimum trade is 5 USDT."
+    if (tradingBalance != null && tradingBalance.isFinite() && v > tradingBalance) {
+        return "That amount is above your trading balance."
+    }
+    return null
+}
+
+/**
+ * One client order id per confirmed order intent. A retry of the
+ * same intent (same market, token, side and amount) reuses the
+ * id, so the server and broker dedupe it instead of placing a
+ * second order after an ambiguous failure. Any change to the
+ * intent, or [clear] after a definitive answer, starts a new id.
+ */
+class ClientOrderIds(
+    private val newId: () -> String = { "prognos-" + UUID.randomUUID().toString() }
+) {
+    private var intentKey: String? = null
+    private var currentId: String? = null
+
+    fun idFor(key: String): String {
+        if (intentKey != key || currentId == null) {
+            intentKey = key
+            currentId = newId()
+        }
+        return currentId!!
+    }
+
+    fun clear() {
+        intentKey = null
+        currentId = null
+    }
 }
 
 /** Body for a market order: buy one side for a USDT amount. Both the
@@ -152,17 +211,25 @@ fun buildPlaceOrderBody(
     address: String,
     session: String,
     tokenId: String,
-    side: TradeSide,
-    totalCost: String
-): Map<String, Any> = mapOf(
-    "address" to address,
-    "session" to session,
-    "token_id" to tokenId,
-    "side" to "BUY",
-    "order_mode" to "MARKET",
-    "order_type" to "GTC",
-    "total_cost" to totalCost
-)
+    // The outcome the user picked. Direction rides on the token
+    // id (the caller passes the Up or Down token), so the wire
+    // side is always BUY: buying the Down token is the down bet.
+    outcomeSide: TradeSide,
+    totalCost: String,
+    clientOrderId: String? = null
+): Map<String, Any> {
+    val body = mutableMapOf<String, Any>(
+        "address" to address,
+        "session" to session,
+        "token_id" to tokenId,
+        "side" to "BUY",
+        "order_mode" to "MARKET",
+        "order_type" to "GTC",
+        "total_cost" to totalCost
+    )
+    if (!clientOrderId.isNullOrBlank()) body["client_order_id"] = clientOrderId
+    return body
+}
 
 /** v1.1.33: body for closing a position: sells the position's own
  * token for its size (shares), at the market price. The server
@@ -171,16 +238,21 @@ fun buildCloseOrderBody(
     address: String,
     session: String,
     tokenId: String,
-    quantity: String
-): Map<String, Any> = mapOf(
-    "address" to address,
-    "session" to session,
-    "token_id" to tokenId,
-    "side" to "SELL",
-    "order_mode" to "MARKET",
-    "order_type" to "GTC",
-    "size" to quantity
-)
+    quantity: String,
+    clientOrderId: String? = null
+): Map<String, Any> {
+    val body = mutableMapOf<String, Any>(
+        "address" to address,
+        "session" to session,
+        "token_id" to tokenId,
+        "side" to "SELL",
+        "order_mode" to "MARKET",
+        "order_type" to "GTC",
+        "size" to quantity
+    )
+    if (!clientOrderId.isNullOrBlank()) body["client_order_id"] = clientOrderId
+    return body
+}
 
 /** One open position, read leniently: the service reply shape is not fixed. */
 data class PositionItem(
@@ -306,6 +378,100 @@ fun orderIdFromJson(root: JsonObject?): String? {
     return null
 }
 
+/** The filled size in an order reply, or null when the reply
+ * carries no filled figure. Only explicit filled keys count: a
+ * plain size field is the requested size, not a fill. */
+fun filledSizeFromJson(root: JsonObject?): Double? {
+    if (root == null) return null
+    val keys = arrayOf(
+        "filled_size", "filled_quantity", "executed_size",
+        "deal_size", "filled_amount", "filled"
+    )
+    jsonNumber(root, *keys)?.let { return it }
+    val data = root.get("data")
+    if (data != null && data.isJsonObject) return jsonNumber(data.asJsonObject, *keys)
+    return null
+}
+
+/** The order status in a reply, or null when it carries none. */
+fun orderStatusFromJson(root: JsonObject?): String? {
+    if (root == null) return null
+    jsonString(root, "status")?.let { return it }
+    val data = root.get("data")
+    if (data != null && data.isJsonObject) return jsonString(data.asJsonObject, "status")
+    return null
+}
+
+/**
+ * What one order call proved. [ambiguous] is true when the order
+ * may or may not exist (a network failure, or a 2xx reply with no
+ * recognised order id): the same client order id must be reused
+ * on retry so the retry cannot place a second order.
+ */
+data class OrderResult(
+    val orderId: String?,
+    val error: String?,
+    val filledSize: Double? = null,
+    val status: String? = null,
+    val ambiguous: Boolean = false
+)
+
+/** How an accepted order ended, for the words shown to the user. */
+enum class OrderFillOutcome { FILLED, PARTIAL, NO_FILL, ACCEPTED_UNCONFIRMED, FAILED }
+
+/**
+ * Reads an order reply strictly. A 2xx body with an error field,
+ * or with no recognised order id, is a failure, never a placed
+ * order: the server passes the broker reply through, so an
+ * unrecognised success shape must not read as success.
+ */
+fun orderResultFromJson(root: JsonObject?): OrderResult {
+    if (root == null) {
+        return OrderResult(
+            null,
+            "The order could not be confirmed. Check your positions before trying again.",
+            ambiguous = true
+        )
+    }
+    val serverError = jsonString(root, "error")
+    if (!serverError.isNullOrBlank()) return OrderResult(null, serverError)
+    val id = orderIdFromJson(root)
+    if (id.isNullOrBlank()) {
+        return OrderResult(
+            null,
+            "The order could not be confirmed. Check your positions before trying again.",
+            ambiguous = true
+        )
+    }
+    return OrderResult(
+        orderId = id,
+        error = null,
+        filledSize = filledSizeFromJson(root),
+        status = orderStatusFromJson(root)
+    )
+}
+
+/** The fill outcome an order result proves, before any position
+ * polling. A zero filled size, or a cancelled status with no
+ * fill, is a plain no-fill: fill-and-kill orders can fill
+ * nothing at the current price. */
+fun orderFillOutcome(result: OrderResult): OrderFillOutcome {
+    if (result.error != null || result.orderId.isNullOrBlank()) return OrderFillOutcome.FAILED
+    val status = result.status?.trim()?.lowercase()
+    val filled = result.filledSize
+    if (filled != null) {
+        if (filled <= 0.0) return OrderFillOutcome.NO_FILL
+        return if (status in setOf("cancelled", "canceled", "expired", "partial", "partially_filled")) {
+            OrderFillOutcome.PARTIAL
+        } else OrderFillOutcome.FILLED
+    }
+    return when (status) {
+        "filled", "executed", "complete", "completed", "success" -> OrderFillOutcome.FILLED
+        "cancelled", "canceled", "rejected", "expired", "failed" -> OrderFillOutcome.NO_FILL
+        else -> OrderFillOutcome.ACCEPTED_UNCONFIRMED
+    }
+}
+
 /**
  * Trading availability, decided from what the server actually said.
  * Unreachable covers a dead server, a lock page (401/403) and any
@@ -387,20 +553,6 @@ class TradingRepository(
         }
     }
 
-    /**
-     * Sends a finished link (address + signed message + signature) to the
-     * server. The app never signs: the signature comes from the user's
-     * own wallet app. Returns the session token on success, null otherwise.
-     */
-    suspend fun submitLink(address: String, message: String, signature: String): String? {
-        return try {
-            val r = api.linkWallet(body = mapOf("address" to address, "message" to message, "signature" to signature))
-            if (!r.isSuccessful) null else r.body()?.session?.takeIf { it.isNotBlank() }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
     suspend fun loadBalance(address: String, session: String): Double? {
         return try {
             val r = api.balance(address = address, session = session)
@@ -438,15 +590,28 @@ class TradingRepository(
     }
 
     /**
-     * Places a market order. Returns the order id on success, or a plain
-     * error message. A null id with no message means trading is locked.
+     * Places a market order. The result carries the order id and
+     * any filled size the reply proves, or a plain error. A 2xx
+     * reply with no recognised order id is an error, never a
+     * placed order.
      */
-    suspend fun placeOrder(address: String, session: String, tokenId: String, side: TradeSide, totalCost: String): Pair<String?, String?> {
-        val amountErr = orderAmountError(totalCost)
-        if (amountErr != null) return null to amountErr
-        if (tokenId.isBlank()) return null to "This market has no tradeable token for that side yet."
+    suspend fun placeOrder(
+        address: String,
+        session: String,
+        tokenId: String,
+        side: TradeSide,
+        totalCost: String,
+        clientOrderId: String? = null
+    ): OrderResult {
+        // Balance is null here on purpose: the repository does not
+        // hold the live balance, so the ceiling check runs in the
+        // ViewModel before the biometric prompt. The minimum and
+        // shape checks still run here.
+        val amountErr = orderAmountErrorForBalance(totalCost, null)
+        if (amountErr != null) return OrderResult(null, amountErr)
+        if (tokenId.isBlank()) return OrderResult(null, "This market has no tradeable token for that side yet.")
         return try {
-            val r = api.placeOrder(body = buildPlaceOrderBody(address, session, tokenId, side, totalCost))
+            val r = api.placeOrder(body = buildPlaceOrderBody(address, session, tokenId, side, totalCost, clientOrderId))
             if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 val msg = when {
@@ -454,26 +619,35 @@ class TradingRepository(
                     !serverMsg.isNullOrBlank() -> serverMsg
                     else -> "Trading is not available right now. Please try again later."
                 }
-                return null to msg
+                return OrderResult(null, msg)
             }
-            val id = orderIdFromJson(r.body())
-            id to null
+            orderResultFromJson(r.body())
         } catch (e: Exception) {
-            null to "Trading is not available right now. Please try again later."
+            OrderResult(
+                null,
+                "Trading is not available right now. Please try again later.",
+                ambiguous = true
+            )
         }
     }
 
     /**
-     * v1.1.33: sells an open position. Returns the order id on success,
-     * or a plain error message. A null id with no message means trading
-     * is locked.
+     * v1.1.33: sells an open position. The result carries the
+     * order id and any filled size the reply proves, or a plain
+     * error.
      */
-    suspend fun closePosition(address: String, session: String, tokenId: String, quantity: String): Pair<String?, String?> {
+    suspend fun closePosition(
+        address: String,
+        session: String,
+        tokenId: String,
+        quantity: String,
+        clientOrderId: String? = null
+    ): OrderResult {
         val qty = quantity.toDoubleOrNull()
-        if (qty == null || qty <= 0) return null to "That position has no size to sell."
-        if (tokenId.isBlank()) return null to "This position has no tradeable token."
+        if (qty == null || !qty.isFinite() || qty <= 0) return OrderResult(null, "That position has no size to sell.")
+        if (tokenId.isBlank()) return OrderResult(null, "This position has no tradeable token.")
         return try {
-            val r = api.placeOrder(body = buildCloseOrderBody(address, session, tokenId, quantity))
+            val r = api.placeOrder(body = buildCloseOrderBody(address, session, tokenId, quantity, clientOrderId))
             if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 val msg = when {
@@ -481,12 +655,15 @@ class TradingRepository(
                     !serverMsg.isNullOrBlank() -> serverMsg
                     else -> "Trading is not available right now. Please try again later."
                 }
-                return null to msg
+                return OrderResult(null, msg)
             }
-            val id = orderIdFromJson(r.body())
-            id to null
+            orderResultFromJson(r.body())
         } catch (e: Exception) {
-            null to "Trading is not available right now. Please try again later."
+            OrderResult(
+                null,
+                "Trading is not available right now. Please try again later.",
+                ambiguous = true
+            )
         }
     }
 }

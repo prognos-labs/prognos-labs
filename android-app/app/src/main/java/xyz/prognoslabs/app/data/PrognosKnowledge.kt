@@ -18,7 +18,7 @@ import xyz.prognoslabs.app.model.NewsItem
  */
 
 /**
- * The brand name as Groq actually hears it. The multilingual real-speech
+ * The brand name as the recognizer actually hears it. The multilingual real-speech
  * test (25 Nov) caught these variants: prognose, pronios, prognus,
  * prognoz, provenos, probe news, nefrognos, provenal. Matching on them
  * here means "what is Prognos Labs" is answered even when the name is
@@ -29,7 +29,7 @@ private fun isPrognos(t: String) = t.contains("prognos") || t.contains("prognose
     t.contains("pronios") || t.contains("prognus") || t.contains("prognoz") ||
     t.contains("provenos") || t.contains("probe news") || t.contains("nefrognos") ||
     t.contains("provenal") ||
-    // v1.1.29: Groq mishears the brand as "food, Ms. Labs" — the
+    // v1.1.29: The recognizer mishears the brand as "food, Ms. Labs": the
     // first word is lost but "labs" survives, so a "tell me about
     // ... labs" question is still about Prognos Labs. Every use of
     // this check also needs an about word, so a bare "labs" never
@@ -38,7 +38,7 @@ private fun isPrognos(t: String) = t.contains("prognos") || t.contains("prognose
 
 /**
  * Traditional to simplified Chinese, for the trigger characters only.
- * Groq sometimes returns traditional script ("買什麼" for "买什么"),
+ * The recognizer sometimes returns traditional script ("買什麼" for "买什么"),
  * which does not match the simplified triggers. Applied to the
  * transcript before matching, Chinese only.
  */

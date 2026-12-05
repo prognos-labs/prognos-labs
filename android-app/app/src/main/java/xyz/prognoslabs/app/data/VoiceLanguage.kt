@@ -75,9 +75,9 @@ const val UNSUPPORTED_LANGUAGE_NOTE =
 const val IGBO_FALLBACK_NOTE =
     "Igbo voice recognition is not available on-device yet, so voice listens in English for now."
 
-fun whisperCodeFor(language: VoiceLanguage): String = when (language) {
+fun speechCodeFor(language: VoiceLanguage): String = when (language) {
     VoiceLanguage.FILIPINO -> "tl"
-    VoiceLanguage.IGBO -> "en" // whisper.cpp has no Igbo; falls back to English
+    VoiceLanguage.IGBO -> "en" // the on-device model has no Igbo; falls back to English
     else -> language.code
 }
 
@@ -177,7 +177,19 @@ data class LanguageVocab(
     val serverUnreachable: String,
     val tradingNotOpen: String,
     val marketGone: String,
-    val readbackClose: String
+    val readbackClose: String,
+    /** v1.1.48: a sell verb with an Up side would buy the opposite
+     * of what selling means, so the app asks instead of trading. */
+    val clarifySellUp: String,
+    /** v1.1.48: price context on the confirm card. */
+    val confirmPriceLine: String,
+    /** v1.1.48: the trading balance line on the confirm card. */
+    val confirmBalanceLine: String,
+    /** v1.1.48: shown on the confirm card when the amount is above
+     * the trading balance. */
+    val confirmOverBalanceLine: String,
+    /** v1.1.48: a spoken amount under the 5 USDT minimum. */
+    val minAmountNote: String
 )
 
 fun vocabFor(language: VoiceLanguage): LanguageVocab = when (language) {
@@ -232,6 +244,45 @@ private val ENGLISH_NAV_TARGETS = mapOf(
     "notifications" to "notifications", "balance" to "dashboard"
 )
 
+/**
+ * Phrase pools kept as vocabulary data. v1.1.48 removed the
+ * enrollment and challenge machinery that used them; the lists
+ * stay so the vocab shape is unchanged for every language.
+ */
+val VOICE_ENROLL_PHRASE_POOL: List<String> = listOf(
+    "buy fifty yes on bitcoin above ninety thousand",
+    "sell twenty no on ethereum this evening",
+    "what is my balance right now",
+    "show me the bitcoin chart please",
+    "open the ethereum market for me",
+    "trade bitcoin up with fifty dollars",
+    "how much is bitcoin worth today",
+    "sell my position on solana now",
+    "buy one hundred yes on bitcoin",
+    "what is the price of ethereum",
+    "open my wallet and show positions",
+    "trade ethereum down with thirty dollars",
+    "show the most liquid market today",
+    "buy twenty five no on solana",
+    "what are the latest bitcoin headlines",
+    "sell fifty yes on ethereum now",
+    "how do i trade on prognos labs",
+    "open the markets list for me",
+    "buy seventy five yes on bitcoin",
+    "check my balance and positions please",
+    "trade solana up with forty dollars",
+    "show me the ethereum price chart"
+)
+
+val VOICE_CHALLENGE_PHRASES: List<String> = listOf(
+    "blue river", "green apple", "morning light", "quiet harbor",
+    "silver bridge", "golden field", "happy garden", "rapid stream",
+    "gentle breeze", "bright candle", "steady mountain", "open window",
+    "fresh coffee", "warm summer", "clear sky", "soft rain",
+    "kind doctor", "brave sailor", "proud eagle", "calm ocean",
+    "swift arrow", "tall pine"
+)
+
 const val IGBO_CANNOT_HEAR_YET =
     "Enweghị m ike ịnụ Igbo ugbu a. Biko jiri asụsụ ọzọ ma ọ bụ bọtịnụ dị na ihuenyo."
 
@@ -279,7 +330,7 @@ val ENGLISH_VOCAB = LanguageVocab(
     balanceWords = setOf("balance", "my money", "my funds", "how much do i have", "my account", "wallet", "my wallet", "how much is in my wallet", "in my wallet"),
     marketWords = setOf("market", "markets"),
     tradingOpenWords = setOf("trading open", "when does trading open", "when can i trade"),
-    navVerbs = setOf("open", "go", "show", "take me", "navigate"),
+    navVerbs = setOf("open", "go", "show", "take me", "navigate", "look", "look at"),
     navTargets = ENGLISH_NAV_TARGETS,
     numberWords = ENGLISH_NUMBER_WORDS,
     truncatedTailWords = ENGLISH_TRUNCATED_TAIL,
@@ -380,7 +431,12 @@ val ENGLISH_VOCAB = LanguageVocab(
     serverUnreachable = "I cannot reach the trading server right now. Try again in a moment.",
     tradingNotOpen = "Trading is not ready yet. Trading opens 2 December.",
     marketGone = "I could not find that market any more. Say it again.",
-    readbackClose = "Sell your {label} at the current price"
+    readbackClose = "Sell your {label} at the current price",
+    clarifySellUp = "Selling Yes would buy No. Say No if that is what you want, or say sell my position to close a trade.",
+    confirmPriceLine = "Price {price}. About {shares} shares. The fill price can move a little.",
+    confirmBalanceLine = "Trading balance {balance}.",
+    confirmOverBalanceLine = "That is above your trading balance.",
+    minAmountNote = "Minimum trade is 5 USDT. Say a bigger amount."
 )
 
 val SPANISH_VOCAB = LanguageVocab(
@@ -426,7 +482,7 @@ val SPANISH_VOCAB = LanguageVocab(
     balanceWords = setOf("saldo", "mi saldo", "mi dinero", "cuánto tengo", "cuanto tengo", "mi cuenta"),
     marketWords = setOf("mercado", "mercados"),
     tradingOpenWords = setOf("cuándo abre", "cuando abre", "cuándo empieza", "cuando empieza"),
-    navVerbs = setOf("abre", "abrir", "ir", "muestra", "muéstrame", "muestrame", "llévame", "llevame"),
+    navVerbs = setOf("abre", "abrir", "ir", "muestra", "muéstrame", "muestrame", "llévame", "llevame", "mira", "mirar"),
     navTargets = mapOf(
         "mercados" to "markets", "mercado" to "markets",
         "panel" to "dashboard", "inicio" to "dashboard",
@@ -557,7 +613,12 @@ val SPANISH_VOCAB = LanguageVocab(
     serverUnreachable = "No puedo llegar al servidor de trading ahora mismo. Inténtalo de nuevo en un momento.",
     tradingNotOpen = "El trading aún no está listo. El trading abre el 2 de diciembre.",
     marketGone = "Ya no pude encontrar ese mercado. Dilo de nuevo.",
-    readbackClose = "Vende tus {label} al precio actual"
+    readbackClose = "Vende tus {label} al precio actual",
+    clarifySellUp = "Vender Sí compraría No. Di No si eso quieres, o di vende mi posición para cerrar una operación.",
+    confirmPriceLine = "Precio {price}. Unas {shares} participaciones. El precio de ejecución puede moverse un poco.",
+    confirmBalanceLine = "Saldo de trading {balance}.",
+    confirmOverBalanceLine = "Eso está por encima de tu saldo de trading.",
+    minAmountNote = "La operación mínima es 5 USDT. Di una cantidad mayor."
 )
 
 val FRENCH_VOCAB = LanguageVocab(
@@ -731,7 +792,12 @@ val FRENCH_VOCAB = LanguageVocab(
     serverUnreachable = "Je ne peux pas joindre le serveur de trading pour le moment. Réessaie dans un instant.",
     tradingNotOpen = "Le trading n'est pas encore prêt. Le trading ouvre le 2 décembre.",
     marketGone = "Je ne trouve plus ce marché. Dis-le encore une fois.",
-    readbackClose = "Vends tes {label} au prix actuel"
+    readbackClose = "Vends tes {label} au prix actuel",
+    clarifySellUp = "Vendre Oui achèterait Non. Dis Non si c'est ce que tu veux, ou dis vends ma position pour fermer une position.",
+    confirmPriceLine = "Prix {price}. Environ {shares} parts. Le prix d'exécution peut bouger un peu.",
+    confirmBalanceLine = "Solde de trading {balance}.",
+    confirmOverBalanceLine = "C'est au-dessus de ton solde de trading.",
+    minAmountNote = "Le trade minimum est de 5 USDT. Dis un montant plus grand."
 )
 
 val PORTUGUESE_VOCAB = LanguageVocab(
@@ -776,7 +842,7 @@ val PORTUGUESE_VOCAB = LanguageVocab(
     balanceWords = setOf("saldo", "meu saldo", "meu dinheiro", "quanto eu tenho", "minha conta"),
     marketWords = setOf("mercado", "mercados"),
     tradingOpenWords = setOf("quando abre", "quando começa", "quando comeca", "quando o trading abre"),
-    navVerbs = setOf("abre", "abrir", "ir", "mostra", "me mostra", "me leva", "navega"),
+    navVerbs = setOf("abre", "abrir", "ir", "mostra", "me mostra", "me leva", "navega", "olha", "olhe"),
     navTargets = mapOf(
         "mercados" to "markets", "mercado" to "markets",
         "painel" to "dashboard", "início" to "dashboard",
@@ -908,7 +974,12 @@ val PORTUGUESE_VOCAB = LanguageVocab(
     serverUnreachable = "Não consigo alcançar o servidor de negociação agora. Tente novamente em um momento.",
     tradingNotOpen = "A negociação ainda não está pronta. A negociação abre em 2 de dezembro.",
     marketGone = "Não consegui mais encontrar esse mercado. Diga novamente.",
-    readbackClose = "Venda seus {label} pelo preço atual"
+    readbackClose = "Venda seus {label} pelo preço atual",
+    clarifySellUp = "Vender Sim compraria Não. Diga Não se é isso que quer, ou diga vende a minha posição para fechar uma operação.",
+    confirmPriceLine = "Preço {price}. Cerca de {shares} participações. O preço de execução pode mexer um pouco.",
+    confirmBalanceLine = "Saldo de trading {balance}.",
+    confirmOverBalanceLine = "Isso está acima do seu saldo de trading.",
+    minAmountNote = "A operação mínima é 5 USDT. Diga um valor maior."
 )
 
 val GERMAN_VOCAB = LanguageVocab(
@@ -1086,7 +1157,12 @@ val GERMAN_VOCAB = LanguageVocab(
     serverUnreachable = "Ich kann den Trading-Server gerade nicht erreichen. Versuch es in einem Moment nochmal.",
     tradingNotOpen = "Das Trading ist noch nicht bereit. Das Trading öffnet am 2. Dezember.",
     marketGone = "Ich konnte diesen Markt nicht mehr finden. Sag es nochmal.",
-    readbackClose = "Verkaufe deine {label} zum aktuellen Preis"
+    readbackClose = "Verkaufe deine {label} zum aktuellen Preis",
+    clarifySellUp = "Ja zu verkaufen würde Nein kaufen. Sag Nein, wenn du das willst, oder sag verkaufe meine Position, um eine Position zu schließen.",
+    confirmPriceLine = "Preis {price}. Etwa {shares} Anteile. Der Ausführungspreis kann sich ein wenig bewegen.",
+    confirmBalanceLine = "Trading-Guthaben {balance}.",
+    confirmOverBalanceLine = "Das liegt über deinem Trading-Guthaben.",
+    minAmountNote = "Der Mindesthandel ist 5 USDT. Sag einen größeren Betrag."
 )
 
 val TURKISH_VOCAB = LanguageVocab(
@@ -1267,7 +1343,12 @@ val TURKISH_VOCAB = LanguageVocab(
     serverUnreachable = "Şu an işlem sunucusuna ulaşamıyorum. Bir dakika sonra tekrar dene.",
     tradingNotOpen = "İşlem henüz hazır değil. İşlem 2 Aralık'ta açılıyor.",
     marketGone = "Artık o piyasayı bulamadım. Tekrar söyle.",
-    readbackClose = "{label} pozisyonunu güncel fiyattan sat"
+    readbackClose = "{label} pozisyonunu güncel fiyattan sat",
+    clarifySellUp = "Evet satmak Hayır almak olur. Bunu istiyorsan Hayır de, ya da pozisyonumu kapatmak için pozisyonumu sat de.",
+    confirmPriceLine = "Fiyat {price}. Yaklaşık {shares} pay. Gerçekleşme fiyatı biraz değişebilir.",
+    confirmBalanceLine = "İşlem bakiyesi {balance}.",
+    confirmOverBalanceLine = "Bu, işlem bakiyenin üzerinde.",
+    minAmountNote = "Minimum işlem 5 USDT. Daha büyük bir tutar söyle."
 )
 
 val ARABIC_VOCAB = LanguageVocab(
@@ -1441,7 +1522,12 @@ val ARABIC_VOCAB = LanguageVocab(
     serverUnreachable = "لا أستطيع الوصول إلى خادم التداول الآن. حاول مرة أخرى بعد لحظة.",
     tradingNotOpen = "التداول ليس جاهزا بعد. يفتح التداول في 2 ديسمبر.",
     marketGone = "لم أعد أجد ذلك السوق. قلها مرة أخرى.",
-    readbackClose = "بِع {label} بالسعر الحالي"
+    readbackClose = "بِع {label} بالسعر الحالي",
+    clarifySellUp = "بيع نعم يعني شراء لا. قل لا إذا كان هذا ما تريده، أو قل بع مركزي لإغلاق صفقة.",
+    confirmPriceLine = "السعر {price}. حوالي {shares} حصة. يمكن أن يتحرك سعر التنفيذ قليلا.",
+    confirmBalanceLine = "رصيد التداول {balance}.",
+    confirmOverBalanceLine = "هذا أعلى من رصيد التداول الخاص بك.",
+    minAmountNote = "الحد الأدنى للتداول هو 5 USDT. قل مبلغا أكبر."
 )
 
 val IGBO_VOCAB = LanguageVocab(
@@ -1565,7 +1651,12 @@ val IGBO_VOCAB = LanguageVocab(
     serverUnreachable = "Enweghị m ike iru ihe nkesa ahịa ugbu a. Nwaa ọzọ n'otu ntabi anya.",
     tradingNotOpen = "Ahịa adịbeghị njikere. Ahịa ga-emepe na 2 Disemba.",
     marketGone = "Achọtaghị m ahịa ahụ ọzọ. Kwuo ya ọzọ.",
-    readbackClose = "Ree {label} gị n'ọnụahịa dị ugbu a"
+    readbackClose = "Ree {label} gị n'ọnụahịa dị ugbu a",
+    clarifySellUp = "Ire Yes ga-azụta No. Kwuo No ma ọ bụrụ na nke ahụ bụ ihe ị chọrọ, ma ọ bụ kwuo ree ọnọdụ m iji mechie ahịa.",
+    confirmPriceLine = "Ọnụ ahịa {price}. Ihe dị ka {shares} òkè. Ọnụ ahịa mmezu nwere ike ịgbanwe ntakịrị.",
+    confirmBalanceLine = "Ego ahịa {balance}.",
+    confirmOverBalanceLine = "Nke ahụ karịrị ego ahịa gị.",
+    minAmountNote = "Ahịa kacha nta bụ 5 USDT. Kwuo ego ka ukwuu."
 )
 
 val YORUBA_VOCAB = LanguageVocab(
@@ -1587,7 +1678,7 @@ val YORUBA_VOCAB = LanguageVocab(
     balanceWords = setOf("owo mi", "balance", "akọọlẹ mi", "akoole mi", "elo", "wallet mi", "elo lo wa", "ninu wallet"),
     marketWords = setOf("ọja", "oja", "market"),
     tradingOpenWords = setOf("nigbawo ni ọja yoo ṣii", "when does trading open"),
-    navVerbs = setOf("ṣi", "si", "fi han", "lọ si", "lo si", "open", "show"),
+    navVerbs = setOf("ṣi", "si", "fi han", "lọ si", "lo si", "open", "show", "wo", "ba mi wo", "fi chart han"),
     navTargets = mapOf(
         "ọja" to "markets", "oja" to "markets", "markets" to "markets",
         "ile" to "dashboard", "dashboard" to "dashboard",
@@ -1690,7 +1781,12 @@ val YORUBA_VOCAB = LanguageVocab(
     serverUnreachable = "Mi o le de ọdọ olupin iṣowo bayii. Gbiyanju lẹẹkan si ni iṣẹju diẹ.",
     tradingNotOpen = "Iṣowo ko ti ṣetan sibẹ. Yoo ṣi ni Oṣu Kejila ọjọ 2.",
     marketGone = "Mi o le ri ọja yẹn mọ. Sọ ọ lẹẹkan si.",
-    readbackClose = "Ta {label} rẹ ni iye owó bayii"
+    readbackClose = "Ta {label} rẹ ni iye owó bayii",
+    clarifySellUp = "Tita Yes yoo ra No. Sọ No ti iyẹn ba jẹ ohun ti o fẹ, tabi sọ ta ipo mi lati pa iṣowo kan de.",
+    confirmPriceLine = "Iye {price}. Nipa {shares} ipin. Iye ti yoo pari le yipada diẹ.",
+    confirmBalanceLine = "Owo iṣowo {balance}.",
+    confirmOverBalanceLine = "Iyẹn ju owo iṣowo rẹ lọ.",
+    minAmountNote = "Iṣowo to kere ju ni 5 USDT. Sọ iye ti o tobi ju."
 )
 
 val HAUSA_VOCAB = LanguageVocab(
@@ -1815,7 +1911,12 @@ val HAUSA_VOCAB = LanguageVocab(
     serverUnreachable = "Ba zan iya isa ga uwar garken ciniki a yanzu ba. Ka sake gwadawa nan da ɗan lokaci.",
     tradingNotOpen = "Ciniki bai shirya ba tukuna. Ciniki zai buɗe a ranar 2 ga Disamba.",
     marketGone = "Ban sami wannan kasuwa ba kuma. Ka sake faɗa.",
-    readbackClose = "Ka sayar da {label} ɗinka a farashin yanzu"
+    readbackClose = "Ka sayar da {label} ɗinka a farashin yanzu",
+    clarifySellUp = "Sayar da Yes zai sayi No. Fadi No idan haka kake so, ko fadi sayar da matsayina don rufe ciniki.",
+    confirmPriceLine = "Farashi {price}. Kimanin {shares} hannun jari. Farashin cikawa na iya canzawa kadan.",
+    confirmBalanceLine = "Kudin ciniki {balance}.",
+    confirmOverBalanceLine = "Wannan ya fi kudin cinikinka.",
+    minAmountNote = "Mafi karancin ciniki shine 5 USDT. Fadi adadi mafi girma."
 )
 
 val FILIPINO_VOCAB = LanguageVocab(
@@ -1946,7 +2047,12 @@ val FILIPINO_VOCAB = LanguageVocab(
     serverUnreachable = "Hindi ko maabot ang trading server ngayon. Subukan mo ulit mamaya.",
     tradingNotOpen = "Hindi pa handa ang trading. Magbubukas ang trading sa Disyembre 2.",
     marketGone = "Hindi ko na makita ang merkadong iyan. Ulitin mo.",
-    readbackClose = "Ibenta ang {label} mo sa kasalukuyang presyo"
+    readbackClose = "Ibenta ang {label} mo sa kasalukuyang presyo",
+    clarifySellUp = "Ang pagbenta ng Oo ay bibili ng Hindi. Sabihin ang Hindi kung iyon ang gusto mo, o sabihin ang ibenta ang posisyon ko para isara ang trade.",
+    confirmPriceLine = "Presyo {price}. Mga {shares} shares. Maaaring gumalaw nang kaunti ang fill price.",
+    confirmBalanceLine = "Balanse sa trading {balance}.",
+    confirmOverBalanceLine = "Mas mataas iyan sa balanse mo sa trading.",
+    minAmountNote = "Ang minimum na trade ay 5 USDT. Sabihin ang mas malaking halaga."
 )
 val CHINESE_VOCAB = LanguageVocab(
     language = VoiceLanguage.CHINESE,
@@ -2067,5 +2173,10 @@ val CHINESE_VOCAB = LanguageVocab(
     serverUnreachable = "现在无法连接到交易服务器。请稍后再试。",
     tradingNotOpen = "交易尚未就绪。交易将于12月2日开放。",
     marketGone = "再也找不到那个市场了。请再说一次。",
-    readbackClose = "按当前价格卖出你的{label}"
+    readbackClose = "按当前价格卖出你的{label}",
+    clarifySellUp = "卖出是等于买入否。如果这正是你想要的，请说否；如果要平仓，请说卖出我的持仓。",
+    confirmPriceLine = "价格 {price}。约 {shares} 份。成交价可能会小幅变动。",
+    confirmBalanceLine = "交易余额 {balance}。",
+    confirmOverBalanceLine = "这超过了你的交易余额。",
+    minAmountNote = "最低交易金额为 5 USDT。请说一个更大的金额。"
 )

@@ -65,7 +65,9 @@ fun parseLinkedReturn(url: String?): LinkedReturn {
     // server logs. Accept the fragment first, then the query for
     // older links.
     val fragment = url.substringAfter("#", "")
-    val query = if (fragment.contains("session=")) fragment else url.substringAfter("?", "")
+    // A "?" after the fragment values is a stray query marker, not
+    // part of the session value. Cut it off first.
+    val query = if (fragment.contains("session=")) fragment.substringBefore("?") else url.substringAfter("?", "")
     if (query.isBlank()) return LinkedReturn(null, null)
     var session: String? = null
     var address: String? = null
@@ -97,9 +99,33 @@ fun isLinkedReturnUrl(url: String?): Boolean {
     val lower = url.lowercase()
     if (lower.startsWith("https://prognoslabs.xyz/linked")) {
         val rest = lower.removePrefix("https://prognoslabs.xyz/linked")
-        return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("#") || rest == "/" || rest.startsWith("/?")
+        // "/#" is the same return with a trailing slash before the
+        // fragment; the wallet browser can land on that form.
+        return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("#") || rest == "/" || rest.startsWith("/?") || rest.startsWith("/#")
     }
     return false
+}
+
+/**
+ * The stored form of a wallet address. EVM addresses (0x...) are
+ * hex, so case carries no meaning and they are lowercased.
+ * Solana addresses are base58, where case is part of the
+ * address: lowercasing one corrupts it, so the case is kept.
+ */
+fun normalizedWalletAddress(address: String): String {
+    val trimmed = address.trim()
+    return if (trimmed.startsWith("0x", ignoreCase = true)) trimmed.lowercase() else trimmed
+}
+
+/** True when two addresses name the same wallet: case-blind for
+ * EVM hex addresses, exact for case-sensitive ones. */
+fun walletAddressEquals(a: String?, b: String?): Boolean {
+    val x = a?.trim().orEmpty()
+    val y = b?.trim().orEmpty()
+    if (x.isEmpty() || y.isEmpty()) return false
+    return if (x.startsWith("0x", ignoreCase = true) && y.startsWith("0x", ignoreCase = true)) {
+        x.equals(y, ignoreCase = true)
+    } else x == y
 }
 
 /** A trading session token is 64 lowercase-or-uppercase hex chars. */
@@ -126,8 +152,9 @@ fun isAcceptableLinkedReturn(
 ): Boolean {
     if (!isValidTradingSession(session)) return false
     if (address.isNullOrBlank() || !isValidWalletAddress(address)) return false
-    val want = address.trim().lowercase()
-    if (!pendingLinkAddress.isNullOrBlank() && pendingLinkAddress.trim().lowercase() == want) return true
-    if (!linkedWallet.isNullOrBlank() && linkedWallet.trim().lowercase() == want) return true
+    // Case-blind for EVM hex addresses, exact for Solana base58:
+    // lowercasing a Solana address changes the address.
+    if (walletAddressEquals(address, pendingLinkAddress)) return true
+    if (walletAddressEquals(address, linkedWallet)) return true
     return false
 }

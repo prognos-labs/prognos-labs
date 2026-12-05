@@ -47,14 +47,28 @@ private val THANK_YOU_SENTENCES = setOf(
     "teşekkür ederim", "teşekkürler", "teşekkür", "شكرا"
 )
 
-/** Drops sentences that are only a bare thank-you, and keeps
- * everything else, punctuation included. */
+/** Whole sentences the recognizer invents from silence, in the
+ * style of video captions. Dropped only as a whole sentence,
+ * never as part of a real command. */
+private val HALLUCINATION_SENTENCES = setOf(
+    "thanks for watching", "thank you for watching",
+    "please subscribe", "subscribe to my channel",
+    "like and subscribe", "see you in the next video",
+    "thanks for listening", "thank you for listening"
+)
+
+/** Drops sentences that are only a bare thank-you or a known
+ * silence hallucination, and keeps everything else, punctuation
+ * included. */
 internal fun stripThankYouSentences(text: String): String {
     val sentences = text.split(Regex("(?<=[.!?])\\s+"))
     return sentences
         .filter { sentence ->
             val core = sentence.trim().trimEnd('.', '?', '!', ',').lowercase()
-            core !in THANK_YOU_SENTENCES
+            core !in THANK_YOU_SENTENCES &&
+                core !in HALLUCINATION_SENTENCES &&
+                !core.startsWith("subtitles by") &&
+                !core.startsWith("subs by")
         }
         .joinToString(" ")
         .trim()

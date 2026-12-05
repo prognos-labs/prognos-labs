@@ -35,6 +35,9 @@ data class VoiceOrder(
     val marketId: String,
     val marketLabel: String,
     val side: TradeSide,
+    /** The USDT amount for an open order. For a close order
+     * ([isClose]) this holds the position quantity in shares
+     * instead, because a close sells shares, not dollars. */
     val amountUsd: Double,
     /** Plain-words read-back, e.g. "Buy 50 Yes on BTC close above $90k". */
     val readback: String,
@@ -239,6 +242,146 @@ fun hasBalanceWord(lower: String, vocab: LanguageVocab): Boolean {
             (w.length >= 5 && targets.any { levenshtein(w, it) <= 2 })
     }
 }
+
+/** Words that negate the outcome word after them, per language.
+ * "up not down" means up: the negation flips the side word it
+ * stands before. Kept in the parser because negation is grammar,
+ * not vocabulary. */
+private fun negationWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("not", "no", "never")
+    VoiceLanguage.SPANISH -> setOf("no", "nunca", "jamas", "jamás")
+    VoiceLanguage.FRENCH -> setOf("non", "pas", "jamais", "ne")
+    VoiceLanguage.PORTUGUESE -> setOf("nao", "não", "nunca", "jamais")
+    VoiceLanguage.GERMAN -> setOf("nicht", "nie", "niemals", "kein", "keine", "nein")
+    VoiceLanguage.TURKISH -> setOf("degil", "değil", "asla", "hayir", "hayır")
+    VoiceLanguage.ARABIC -> setOf("لا", "ليس", "لن", "لم")
+    VoiceLanguage.IGBO -> setOf("mba")
+    VoiceLanguage.YORUBA -> setOf("rara", "rárá")
+    VoiceLanguage.HAUSA -> setOf("ba", "babu")
+    VoiceLanguage.FILIPINO -> setOf("hindi", "huwag", "wag")
+    VoiceLanguage.CHINESE -> setOf("不", "不是", "不要")
+}
+
+/**
+ * v1.1.48: the side the user actually settled on. The LAST outcome
+ * word wins, and a negation in the two words before an outcome
+ * word flips it: "up not down" is Up, "down not up" is Down, "no
+ * down" is Up. The old check looked for down words first, so a
+ * spoken correction flipped the trade direction. Words inside
+ * [excludeStart]..[excludeEnd] (a price limit phrase such as
+ * "below 35") never count. Returns null when no outcome word was
+ * said.
+ */
+internal fun spokenSide(
+    lower: String,
+    vocab: LanguageVocab,
+    language: VoiceLanguage,
+    excludeStart: Int = -1,
+    excludeEnd: Int = -1
+): TradeSide? {
+    val tokens = tokenize(lower)
+    val negs = negationWords(language)
+    data class Hit(val start: Int, val end: Int, val side: TradeSide)
+    val hits = mutableListOf<Hit>()
+    fun negatedBefore(charPos: Int): Boolean {
+        if (language == VoiceLanguage.CHINESE) {
+            val pre = lower.substring(maxOf(0, charPos - 3), charPos)
+            return negs.any { pre.endsWith(it) }
+        }
+        val before = tokens.filter { it.end <= charPos }.takeLast(2)
+        return before.any { it.word.lowercase() in negs }
+    }
+    fun addHit(start: Int, end: Int, side: TradeSide) {
+        if (excludeStart >= 0 && start >= excludeStart && end <= excludeEnd) return
+        val resolved = if (negatedBefore(start)) {
+            if (side == TradeSide.UP) TradeSide.DOWN else TradeSide.UP
+        } else side
+        hits.add(Hit(start, end, resolved))
+    }
+    val upSingles = vocab.upWords.filter { !it.contains(' ') && !it.contains('-') }
+    val downSingles = vocab.downWords.filter { !it.contains(' ') && !it.contains('-') }
+    for (tok in tokens) {
+        val w = tok.word.lowercase()
+        if (w in upSingles) addHit(tok.start, tok.end, TradeSide.UP)
+        if (w in downSingles) addHit(tok.start, tok.end, TradeSide.DOWN)
+    }
+    val normLower = lower.replace('-', ' ')
+    for ((words, side) in listOf(vocab.upWords to TradeSide.UP, vocab.downWords to TradeSide.DOWN)) {
+        for (word in words) {
+            val isPhrase = word.contains(' ') || word.contains('-')
+            val isCjk = word.any { it in '\u4E00'..'\u9FFF' }
+            if (!isPhrase && !isCjk) continue
+            val needle = word.replace('-', ' ')
+            var from = 0
+            while (true) {
+                val idx = normLower.indexOf(needle, from)
+                if (idx < 0) break
+                addHit(idx, idx + needle.length, side)
+                from = idx + needle.length
+            }
+        }
+    }
+    return hits.maxWithOrNull(compareBy<Hit> { it.start }.thenBy { it.end })?.side
+}
+
+/** Chart words per language: "show the Bitcoin chart" opens the
+ * market, it never asks up or down. */
+private fun chartWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("chart", "graph", "price chart")
+    VoiceLanguage.SPANISH -> setOf("grafico", "gráfico", "grafica", "gráfica", "chart")
+    VoiceLanguage.FRENCH -> setOf("graphique", "chart", "courbe")
+    VoiceLanguage.PORTUGUESE -> setOf("grafico", "gráfico", "grafica", "chart")
+    VoiceLanguage.GERMAN -> setOf("chart", "grafik", "diagramm")
+    VoiceLanguage.TURKISH -> setOf("grafik", "chart")
+    VoiceLanguage.ARABIC -> setOf("رسم بياني", "مخطط", "chart")
+    VoiceLanguage.IGBO -> setOf("chart")
+    VoiceLanguage.YORUBA -> setOf("chart")
+    VoiceLanguage.HAUSA -> setOf("chart", "girafu")
+    VoiceLanguage.FILIPINO -> setOf("chart", "graph")
+    VoiceLanguage.CHINESE -> setOf("图表", "走势图", "k线", "chart")
+}
+
+/** "How much" cues that sit in the balance words of two languages:
+ * with a coin named they ask the price, not the balance. */
+private fun priceCueWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.YORUBA -> setOf("elo")
+    VoiceLanguage.HAUSA -> setOf("nawa")
+    else -> emptySet()
+}
+
+/** True when the sentence names the wallet or the account itself,
+ * so a balance answer wins over a price answer. The bare "how
+ * much" words (elo, nawa) do not count: with a coin named they
+ * ask the price. */
+private fun hasWalletCue(lower: String, vocab: LanguageVocab): Boolean {
+    val ambiguous = setOf("elo", "nawa", "elo lo wa")
+    if (vocab.balanceWords.any { it !in ambiguous && containsWord(lower, it) }) return true
+    val misheard = setOf("wwaletse", "wale", "walet", "walete", "etsimi")
+    return tokenize(lower).any { tok ->
+        val w = tok.word.lowercase()
+        w in misheard || (w.length >= 5 && levenshtein(w, "wallet") <= 2)
+    }
+}
+
+/** The clarify question for a sell verb with an Up side: selling
+ * Yes would buy No, the opposite of what the words say, so the
+ * app asks instead of trading. The pending order carries the
+ * amount and the market, so a one-word answer completes it. */
+private fun clarifySellUpResult(
+    vocab: LanguageVocab,
+    market: Market,
+    amount: Double
+): VoiceParseResult.AskAgain = VoiceParseResult.AskAgain(
+    vocab.clarifySellUp,
+    PendingDisambiguation(
+        asset = market.asset,
+        side = null,
+        amountUsd = amount,
+        candidateIds = listOf(market.id),
+        marketId = market.id,
+        verb = TradeVerb.BUY
+    )
+)
 
 private val ARABIC_INDIC_DIGITS = mapOf(
     '٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4',
@@ -832,6 +975,11 @@ fun levenshtein(a: String, b: String): Int {
  */
 fun normalizeHeard(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH): String {
     var t = text.trim()
+    // v1.1.48: a decimal comma ("25,5" in European locales) is a
+    // decimal point, not two numbers. Only a comma with one or two
+    // digits after it converts; a thousands comma ("90,000") keeps
+    // its shape for the market matchers.
+    t = t.replace(Regex("(?<=\\d),(?=\\d{1,2}(?!\\d))"), ".")
     // v1.1.15: the recognizer writes a curly apostrophe ("What’s");
     // the matchers use a straight one. Normalise it first, so
     // "what's" matches in every branch that checks for it.
@@ -1018,8 +1166,11 @@ fun parseBestVoiceUtteranceMulti(
     )
 }
 fun formatVoiceAmount(v: Double): String {
-    if (v == v.toLong().toDouble()) return v.toLong().toString()
-    return v.toString().trimEnd('0').trimEnd('.')
+    // Plain decimal notation only: the server amount check rejects
+    // scientific notation, and Double.toString emits it for very
+    // large or small values.
+    if (!v.isFinite()) return "0"
+    return java.math.BigDecimal(v.toString()).stripTrailingZeros().toPlainString()
 }
 
 /** Short plain label for the confirm card, e.g. "BTC close above $90k". */
@@ -1046,7 +1197,11 @@ private fun numberAppearsIn(question: String, value: Double): Boolean {
     // in "6:35PM", so the amount was thrown away as part of the
     // market. Times are never prices: strip them first.
     val qNoTimes = q.replace(Regex("\\d{1,2}:\\d{2}(\\s?[ap]m)?"), "")
-    return candidates.filter { it.isNotBlank() }.any { qNoTimes.contains(it) }
+    // v1.1.48: whole-number boundaries. A bare substring read the
+    // amount 5 inside a 95k strike and threw a valid amount away.
+    return candidates.filter { it.isNotBlank() }.any { candidate ->
+        Regex("(?<![0-9])" + Regex.escape(candidate) + "(?![0-9])").containsMatchIn(qNoTimes)
+    }
 }
 
 /** The time window inside a market question ("6:35PM-6:40PM ET"),
@@ -1139,9 +1294,10 @@ private fun isDateNumber(text: String, number: SpokenNumber): Boolean {
 /** v1.1.38: true when [number] is part of a clock time ("6:30",
  * "6.30 pm"), not an amount or a price. The recognizer writes
  * times dotted ("6.30pm"), so the number reads as a decimal
- * (6.3). A time answer must never become the amount: Flint
- * answered the which-time question with "6:30 p.m." and the app
- * read back a $6.30 order he never asked for. A time-shaped
+ * (6.3). A time answer must never become the amount: in the
+ * device test the which-time question was answered with
+ * "6:30 p.m." and the app read back a $6.30 order never asked
+ * for. A time-shaped
  * number sits inside a digits-colon-or-dot-digits match; the
  * number's span overlaps that match, whether the recognizer
  * wrote a colon ("6:30", two tokens) or a dot ("6.30", one). */
@@ -1178,7 +1334,8 @@ private fun marketDate(question: String): String? {
 /**
  * v1.1.35: when the user names a date and no open market for the
  * coin is on that date, say so instead of silently offering another
- * date's windows. Flint said "November 30" and the app offered
+ * date's windows. In the device test "November 30" was said
+ * and the app offered
  * December 1 windows without a word, then read back a December 1
  * order. Empty when no date was named or the date matches.
  */
@@ -1324,7 +1481,12 @@ private fun resolvePendingAnswer(
         val amountErr = orderAmountError(formatVoiceAmount(amount))
         if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
         if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+        if (amount < MIN_BUY_USDT) return VoiceParseResult.AskAgain(
+            vocab.minAmountNote,
+            pending.copy(amountUsd = null, side = side, candidateIds = listOf(market.id), marketId = market.id, suggestedAmountUsd = 50.0)
+        )
         val verb = pending.verb ?: actionVerb(lower, language)
+        if (verb == TradeVerb.SELL && side == TradeSide.UP) return clarifySellUpResult(vocab, market, amount)
         val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
         return VoiceParseResult.Order(
             VoiceOrder(
@@ -1374,7 +1536,12 @@ private fun resolvePendingAnswer(
                 val amountErr = orderAmountError(formatVoiceAmount(amount))
                 if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
                 if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+                if (amount < MIN_BUY_USDT) return VoiceParseResult.AskAgain(
+                    vocab.minAmountNote,
+                    pending.copy(suggestedAmountUsd = 50.0)
+                )
                 val verb = pending.verb ?: actionVerb(lower, language)
+                if (verb == TradeVerb.SELL && side == TradeSide.UP) return clarifySellUpResult(vocab, market, amount)
                 val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
                 return VoiceParseResult.Order(
                     VoiceOrder(
@@ -1400,23 +1567,26 @@ private fun resolvePendingAnswer(
     // with "say it again", so a verb-only order could never
     // complete.
     if (pending.side == null && pending.asset != null && !hasPriceWord && time == null) {
-        val sideTokens = tokenize(lower).map { it.word.lowercase() }
-        val sideWord = when {
-            vocab.downWords.any { it in sideTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
-            vocab.upWords.any { it in sideTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
-            else -> null
-        }
+        val sideWord = spokenSide(lower, vocab, language)
         if (sideWord != null) {
             val renamed = assetMention(clean)?.first
             if (renamed == null || renamed == pending.asset) {
                 val marketId = pending.marketId ?: pending.candidateIds.singleOrNull()
                 val market = marketId?.let { id -> markets.firstOrNull { it.id == id } }
-                val amount = numbers.firstOrNull()?.value
+                // The amount may already be carried by the pending
+                // order (the clarify question keeps it), so a bare
+                // side answer completes the order.
+                val amount = numbers.firstOrNull()?.value ?: pending.amountUsd
                 if (market != null && amount != null) {
                     val amountErr = orderAmountError(formatVoiceAmount(amount))
                     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
                     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+                    if (amount < MIN_BUY_USDT) return VoiceParseResult.AskAgain(
+                        vocab.minAmountNote,
+                        pending.copy(side = sideWord, amountUsd = null, marketId = market.id, candidateIds = listOf(market.id), suggestedAmountUsd = 50.0)
+                    )
                     val verb = pending.verb ?: actionVerb(lower, language)
+                    if (verb == TradeVerb.SELL && sideWord == TradeSide.UP) return clarifySellUpResult(vocab, market, amount)
                     val readback = buildReadback(vocab, sideWord, amount, marketShortLabel(market), verb)
                     return VoiceParseResult.Order(
                         VoiceOrder(
@@ -1483,10 +1653,7 @@ private fun resolvePendingAnswer(
     // No limit phrase is stripped here: "above" in "above 58k"
     // is also the up word, exactly as the main order path reads
     // it when there is no price limit to hide inside.
-    val tokens = tokenize(lower).map { it.word.lowercase() }
-    val side = pending.side ?: when {
-        vocab.downWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
-        vocab.upWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
+    val side = pending.side ?: spokenSide(lower, vocab, language) ?: when {
         containsAnyWord(lower, vocab.sellVerbs) -> TradeSide.DOWN
         containsAnyWord(lower, vocab.buyVerbs) -> TradeSide.UP
         else -> null
@@ -1511,7 +1678,12 @@ private fun resolvePendingAnswer(
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr, pending)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount, pending)
+    if (amount < MIN_BUY_USDT) return VoiceParseResult.AskAgain(
+        vocab.minAmountNote,
+        pending.copy(side = side, amountUsd = null, suggestedAmountUsd = 50.0, marketId = market.id)
+    )
     val verb = pending.verb ?: actionVerb(lower, language)
+    if (verb == TradeVerb.SELL && side == TradeSide.UP) return clarifySellUpResult(vocab, market, amount)
     val readback = buildReadback(vocab, side, amount, marketShortLabel(market), verb)
     return VoiceParseResult.Order(
         VoiceOrder(
@@ -1608,6 +1780,7 @@ fun parseVoiceUtterance(
         !containsAnyWord(lower, vocab.priceWords) &&
         !containsAnyWord(lower, vocab.newsWords) &&
         !containsAnyWord(lower, vocab.navVerbs) &&
+        !containsAnyWord(lower, chartWords(language)) &&
         !isAssetAvailabilityQuestion(lower, assetMention0, language)
     if (startsQuestion || (!hasTradeVerb && !assetOnlyStart)) {
         return parseVoiceQuestion(clean, markets, currentMarketId, language)
@@ -1651,12 +1824,15 @@ fun parseVoiceUtterance(
     // 35" is the limit, not a down direction. The side stays
     // unknown here when nothing names it; the limit can still
     // settle it from the prices, and otherwise the app asks.
-    val tokens = tokenize(lower).filter { tok ->
-        limit == null || tok.start < limit.start || tok.end > limit.end
-    }.map { it.word.lowercase() }
-    val side: TradeSide? = when {
-        vocab.downWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
-        vocab.upWords.any { it in tokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
+    // v1.1.48: the last outcome word wins, with negation flips
+    // ("up not down" is Up). The verb defaults stay as the last
+    // resort when no outcome word was said; the read-back states
+    // the side either way, and the user confirms it out loud.
+    val side: TradeSide? = spokenSide(
+        lower, vocab, language,
+        excludeStart = limit?.start ?: -1,
+        excludeEnd = limit?.end ?: -1
+    ) ?: when {
         rememberedSide != null && mention == null && currentMarketId != null -> rememberedSide
         containsAnyWord(lower, vocab.sellVerbs) -> TradeSide.DOWN
         containsAnyWord(lower, vocab.buyVerbs) -> TradeSide.UP
@@ -1764,7 +1940,18 @@ fun parseVoiceUtterance(
             )
             return VoiceParseResult.Question(VoiceQuestion.Knowledge("$marketLine $limitLine"), text)
         }
-        limitMarket = meeting[0]
+        // v1.1.48: several markets can meet the limit. Score them
+        // with the same matcher the disambiguation path uses and
+        // take the best; a tie settles on the soonest expiry, and
+        // the read-back names its window.
+        limitMarket = if (meeting.size == 1) meeting[0] else {
+            val limitNumbers = spokenNumbers(clean, language)
+                .filter { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }
+            meeting.maxWithOrNull(
+                compareBy<Market> { disambiguationScore(lower, it, limitNumbers, language) }
+                    .thenBy { if (it.end > 0) -it.end else Long.MIN_VALUE }
+            ) ?: meeting[0]
+        }
         limitSide = side ?: when {
             meets(limitMarket, TradeSide.UP) && !meets(limitMarket, TradeSide.DOWN) -> TradeSide.UP
             meets(limitMarket, TradeSide.DOWN) && !meets(limitMarket, TradeSide.UP) -> TradeSide.DOWN
@@ -1854,8 +2041,27 @@ fun parseVoiceUtterance(
     val amountErr = orderAmountError(formatVoiceAmount(amount))
     if (amountErr != null) return VoiceParseResult.AskAgain(amountErr)
     if (amount <= 0) return VoiceParseResult.AskAgain(vocab.askAmount)
+    if (amount < MIN_BUY_USDT) return VoiceParseResult.AskAgain(
+        vocab.minAmountNote,
+        PendingDisambiguation(
+            asset = market.asset,
+            side = resolvedSide,
+            amountUsd = null,
+            candidateIds = listOf(market.id),
+            suggestedAmountUsd = 50.0,
+            marketId = market.id,
+            verb = actionVerb(lower, language)
+        )
+    )
 
     val verb = actionVerb(lower, language)
+    // v1.1.48: a sell verb with an Up side would buy Yes, the
+    // opposite of selling. Ask instead of trading. A buy verb with
+    // a Down side buys No, exactly what the read-back states, so
+    // it stays a valid order.
+    if (verb == TradeVerb.SELL && resolvedSide == TradeSide.UP) {
+        return clarifySellUpResult(vocab, market, amount)
+    }
     val readback = buildReadback(vocab, resolvedSide, amount, marketShortLabel(market), verb)
     return VoiceParseResult.Order(
         VoiceOrder(
@@ -1988,7 +2194,7 @@ private fun parseVoiceQuestion(
     // balance" opens the dashboard instead of reading the balance
     // out loud. A plain question ("what is my balance") has no
     // open/show verb, so it still gets a spoken answer.
-    val nav = parseNavigation(lower, markets, language)
+    val nav = parseNavigation(lower, markets, language, currentMarketId)
     if (nav != null) return nav
 
     if (isPortfolioQuestion(lower, language)) {
@@ -1996,12 +2202,18 @@ private fun parseVoiceQuestion(
     }
 
     when {
-        hasBalanceWord(lower, vocab) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
-        containsAnyWord(lower, vocab.priceWords) -> {
+        // v1.1.48: the wallet named wins the balance answer. A
+        // price word, or a bare "how much" cue with a coin named
+        // ("Elo lo nibe Bitcoin"), asks the price before the
+        // balance branch can claim it.
+        hasWalletCue(lower, vocab) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
+        containsAnyWord(lower, vocab.priceWords) ||
+            (mention != null && containsAnyWord(lower, priceCueWords(language))) -> {
             val asset = mention?.first ?: currentMarket?.asset
             if (asset != null) return VoiceParseResult.Question(VoiceQuestion.Price(asset), text)
             return VoiceParseResult.AskAgain(vocab.askPrice)
         }
+        hasBalanceWord(lower, vocab) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
         isAssetAvailabilityQuestion(lower, mention, language) -> {
             // v1.1.26: an asset-availability question is a trading
             // question, not a refusal. A matching loaded market
@@ -2050,12 +2262,7 @@ private fun parseVoiceQuestion(
     // instead of refusing it. A number must be present, so a plain
     // question ("Is XRP up?") still falls through to out of scope.
     if (mention != null && spokenNumbers(text, language).isNotEmpty()) {
-        val qTokens = tokenize(lower).map { it.word.lowercase() }
-        val sideWord = when {
-            vocab.downWords.any { it in qTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.DOWN
-            vocab.upWords.any { it in qTokens || (it.contains(' ') && lower.contains(it)) } -> TradeSide.UP
-            else -> null
-        }
+        val sideWord = spokenSide(lower, vocab, language)
         if (sideWord != null) {
             val ids = markets.filter { it.asset == mention.first }.map { it.id }
             return VoiceParseResult.AskAgain(
@@ -2190,9 +2397,18 @@ private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean
  * markets" opens the markets tab; "go to wallet" opens the wallet.
  * Returns null when the sentence is not a navigation command.
  */
-internal fun parseNavigation(lower: String, markets: List<Market>, language: VoiceLanguage = VoiceLanguage.ENGLISH): VoiceParseResult? {
+internal fun parseNavigation(
+    lower: String,
+    markets: List<Market>,
+    language: VoiceLanguage = VoiceLanguage.ENGLISH,
+    currentMarketId: String? = null
+): VoiceParseResult? {
     val vocab = vocabFor(language)
-    val wantsOpen = vocab.navVerbs.any { verb ->
+    // v1.1.48: a chart word is navigation on its own ("Bitcoin
+    // chart", "Ba mi wo chart lori Bitcoin", "Olha o chart do
+    // Bitcoin"). It opens the market, never asks up or down.
+    val chartHit = containsAnyWord(lower, chartWords(language))
+    val wantsOpen = chartHit || vocab.navVerbs.any { verb ->
         lower.startsWith(verb) || lower.startsWith("$verb ") || lower.contains(" $verb ")
     }
     if (!wantsOpen) return null
@@ -2208,6 +2424,13 @@ internal fun parseNavigation(lower: String, markets: List<Market>, language: Voi
             return VoiceParseResult.AskAgain(fill(vocab.answerNoMarketOpen, "asset" to code))
         }
         return VoiceParseResult.Navigate("market/${best.id}", marketShortLabel(best))
+    }
+    if (chartHit) {
+        val current = currentMarketId?.let { id -> markets.firstOrNull { it.id == id } }
+        if (current != null) {
+            return VoiceParseResult.Navigate("market/${current.id}", marketShortLabel(current))
+        }
+        return VoiceParseResult.AskAgain(vocab.askMarket)
     }
     for ((target, route) in vocab.navTargets) {
         val hit = if (target.contains(' ')) lower.contains(target) else containsWord(lower, target)
@@ -2243,4 +2466,31 @@ fun parseConfirmation(text: String, language: VoiceLanguage = VoiceLanguage.ENGL
     if (containsAnyWord(lower, vocab.noWords)) return VoiceConfirmation.NO
     if (containsAnyWord(lower, vocab.yesWords)) return VoiceConfirmation.YES
     return VoiceConfirmation.UNCLEAR
+}
+
+/**
+ * v1.1.48: the spoken yes or no for one read-back, parsed in the
+ * language the order was spoken in first, then the detected
+ * language of the answer, then the Settings language, then
+ * English. A Yoruba order confirmed with "beeni" now confirms
+ * even when Settings is English. A no in any of those languages
+ * wins over a yes, and an unclear answer never confirms.
+ */
+fun parseConfirmationForOrder(
+    candidates: List<String>,
+    orderLanguage: VoiceLanguage,
+    settingsLanguage: VoiceLanguage,
+    detectedLanguage: VoiceLanguage? = null
+): VoiceConfirmation {
+    val languages = listOfNotNull(
+        orderLanguage, detectedLanguage, settingsLanguage, VoiceLanguage.ENGLISH
+    ).distinct()
+    val results = candidates.flatMap { candidate ->
+        languages.map { parseConfirmation(candidate, it) }
+    }
+    return when {
+        results.any { it == VoiceConfirmation.NO } -> VoiceConfirmation.NO
+        results.any { it == VoiceConfirmation.YES } -> VoiceConfirmation.YES
+        else -> VoiceConfirmation.UNCLEAR
+    }
 }

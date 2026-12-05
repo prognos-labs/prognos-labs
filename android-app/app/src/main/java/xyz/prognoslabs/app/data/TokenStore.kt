@@ -79,10 +79,12 @@ class TokenStore(
         get() = prefs.getString("trading_session", null)
         set(v) = prefs.edit().putString("trading_session", v).apply()
 
-    /** Wallet address the trading session belongs to, lowercased. */
+    /** Wallet address the trading session belongs to, stored
+     * normalized (see normalizedWalletAddress: EVM lowercased,
+     * Solana case kept). */
     var linkedWallet: String?
         get() = prefs.getString("linked_wallet", null)
-        set(v) = prefs.edit().putString("linked_wallet", v?.lowercase()).apply()
+        set(v) = prefs.edit().putString("linked_wallet", v?.let { normalizedWalletAddress(it) }).apply()
 
     /**
      * The wallet address the app itself asked to link, set when the
@@ -94,7 +96,7 @@ class TokenStore(
      */
     var pendingLinkAddress: String?
         get() = prefs.getString("pending_link_address", null)
-        set(v) = prefs.edit().putString("pending_link_address", v?.lowercase()).apply()
+        set(v) = prefs.edit().putString("pending_link_address", v?.let { normalizedWalletAddress(it) }).apply()
 
     fun clearPendingLinkAddress() {
         prefs.edit().remove("pending_link_address").apply()
@@ -111,7 +113,7 @@ class TokenStore(
 
     fun saveTradingSession(address: String, session: String) {
         prefs.edit()
-            .putString("linked_wallet", address.lowercase())
+            .putString("linked_wallet", normalizedWalletAddress(address))
             .putString("trading_session", session)
             .apply()
     }
