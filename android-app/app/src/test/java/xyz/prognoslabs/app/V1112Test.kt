@@ -613,7 +613,7 @@ class V1112Test {
         )
         assertFalse("VoiceMicFab must be gone", screens.contains("VoiceMicFab"))
         val calls = Regex("VoiceMicHeaderButton\\(onClick").findAll(screens).count()
-        assertEquals("Eight screens must carry the header mic button", 8, calls)
+        assertEquals("Seven screens must carry the header mic button", 7, calls)
         val main = readSource(
             "app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"
         )

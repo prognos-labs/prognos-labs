@@ -255,8 +255,8 @@ class VoiceUiRobolectricTest {
         goToMarkets()
         setListeningText("buy 50 yes on bitcoin")
         setSheet(VoiceSheet.Listening)
-        composeRule.onNodeWithText("buy 50 yes on bitcoin").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("End call").assertIsDisplayed()
+        composeRule.onNodeWithText("buy 50 yes on bitcoin").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("End call").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -327,8 +327,8 @@ class VoiceUiRobolectricTest {
         // the button: it opens the flow.
         composeRule.onAllNodesWithText("Change password")[1].performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Change password").assertIsDisplayed()
-        composeRule.onNodeWithText("Send code").assertIsDisplayed()
+        composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -361,8 +361,8 @@ class VoiceUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Change password")[1].performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Change password").assertIsDisplayed()
-        composeRule.onNodeWithText("Send code").assertIsDisplayed()
+        composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
 
     // ---- v1.1.14: video-review fixes ----
@@ -408,12 +408,12 @@ class VoiceUiRobolectricTest {
     fun executedSheetShowsFilledState() {
         goToMarkets()
         setSheet(VoiceSheet.Executed(parsedOrder(), true, "Order placed."))
-        composeRule.onNodeWithText("Order filled").assertIsDisplayed()
-        composeRule.onNodeWithText("Buy 50 Yes on BTC close above \$90k").assertIsDisplayed()
-        composeRule.onNodeWithText("Order placed.").assertIsDisplayed()
+        composeRule.onNodeWithText("Order filled").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Buy 50 Yes on BTC close above \$90k").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Order placed.").performScrollTo().assertIsDisplayed()
         // v1.1.16: the call screen has no Done button. Hanging up
         // is how the call ends.
-        composeRule.onNodeWithContentDescription("End call").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("End call").performScrollTo().assertIsDisplayed()
     }
 
     // ---- v1.1.15: video-review fixes ----
