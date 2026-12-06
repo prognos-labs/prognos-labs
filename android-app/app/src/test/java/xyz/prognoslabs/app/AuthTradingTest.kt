@@ -40,7 +40,7 @@ import java.net.ServerSocket
 
 /**
  * v1.1.0: rename, server auth contract, OTP, trading lock states and
- * the Buy Up / Sell Down colour rule. Pure JVM tests, no Android.
+ * the Buy Up / Buy Down colour rule. Pure JVM tests, no Android.
  */
 class AuthTradingTest {
 
@@ -202,7 +202,7 @@ class AuthTradingTest {
         assertEquals("Trading opens soon", AppConfig.TRADING_OPENS_SOON)
     }
 
-    // ---- 5. Buy Up green / Sell Down red, colour persists ----
+    // ---- 5. Buy Up green / Buy Down red, colour persists ----
 
     @Test
     fun buyUpIsGreenAndSellDownIsRed() {

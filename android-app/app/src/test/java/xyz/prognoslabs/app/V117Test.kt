@@ -237,7 +237,6 @@ class V117Test {
     @Test
     fun noVersionNumbersInUserFacingScreens() {
         val uiFiles = listOf(
-            "java/xyz/prognoslabs/app/ui/Screens.kt",
             "java/xyz/prognoslabs/app/ui/VoiceScreens.kt",
             "java/xyz/prognoslabs/app/MainActivity.kt"
         )
@@ -246,6 +245,14 @@ class V117Test {
             assertFalse("$f must not show a version number", src.contains("VERSION_NAME"))
             assertFalse("$f must not show a version number", src.contains("Version "))
         }
+        // v1.1.49: the one exception is the About card in Settings,
+        // which shows the version for support questions (UI audit
+        // m10). Exactly one use, and it is the About line.
+        val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
+        assertEquals(
+            "Screens must use the version exactly once, in About",
+            1, countOccurrences(screens, "BuildConfig.VERSION_NAME")
+        )
     }
 
     @Test
@@ -268,10 +275,12 @@ class V117Test {
     }
 
     @Test
-    fun aboutCardKeepsOnlyTheName() {
+    fun aboutCardShowsNameAndVersion() {
         val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
         assertTrue("The About card must keep the name", screens.contains("Text(\"Prognos Labs\""))
-        assertFalse("The About card must not show a version", screens.contains("BuildConfig"))
+        // v1.1.49: the About card shows the version, so support
+        // questions can name the build (UI audit m10).
+        assertTrue("The About card must show the version", screens.contains("BuildConfig.VERSION_NAME"))
     }
 
     @Test

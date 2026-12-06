@@ -102,7 +102,7 @@ class V113Test {
         val fc = forecastFor(m, NOW, ForecastContext(bookUp = wallBook()))
         assertNotNull(fc)
         assertEquals("One-sided", fc!!.verdict)
-        assertTrue(fc.reason.contains("buy side is sitting at \$12k in liquidity walls at 0.72"))
+        assertTrue(fc.reason.contains("buy side is sitting at \$12k in liquidity walls at 72%"))
         // The $146 ask level is below the $1,000 wall line, so it is not cited.
         assertFalse(fc.reason.contains("sell side"))
     }

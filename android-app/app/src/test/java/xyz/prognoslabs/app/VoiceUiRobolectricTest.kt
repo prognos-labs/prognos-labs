@@ -129,17 +129,19 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
 
-    /** The dashboard header toggle, the same one the user taps. The flip
-     * lands through DataStore on an IO thread, so wait for the flow.
-     * Dark mode persists in DataStore, so a previous test in this
-     * class may already have left it on; then there is nothing to tap. */
+    /** Dark mode lives in Settings now (the dashboard header toggle
+     * was removed in v1.1.49). The flip lands through DataStore on
+     * an IO thread, so wait for the flow. Dark mode persists in
+     * DataStore, so a previous test in this class may already have
+     * left it on; then there is nothing to tap. Ends back on the
+     * dashboard. */
     private fun switchToDark() {
-        if (composeRule.onAllNodesWithContentDescription("Switch to light mode")
-                .fetchSemanticsNodes().isNotEmpty()
-        ) return
-        composeRule.onNodeWithContentDescription("Switch to dark mode").performClick()
+        if (vm().darkMode.value) return
+        goToSettings()
+        composeRule.onNodeWithContentDescription("Dark mode switch").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5000) { vm().darkMode.value }
-        composeRule.onNodeWithContentDescription("Switch to light mode").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.waitForIdle()
     }
 
     private fun testMarket(): Market = Market(
@@ -274,13 +276,17 @@ class VoiceUiRobolectricTest {
     @Test
     fun confirmCardShowsLinkWalletWhenNotReady() {
         // v1.1.20: with trading open but the wallet not linked, the
-        // read-back still shows and says so plainly. There is no
-        // Confirm button to disable any more: the call screen has no
+        // read-back still shows and says so plainly. v1.1.49: the
+        // say-yes line hides in this state, so the screen never
+        // says "say yes to trade" and "link your wallet first" at
+        // once. There is no Confirm button: the call screen has no
         // buttons but the hang-up.
         goToMarkets()
         setSheet(VoiceSheet.Confirm(parsedOrder(), tradingReady = false))
         composeRule.onNodeWithText("Please link your wallet to Prognos Labs first.").assertIsDisplayed()
-        composeRule.onNodeWithText("Say yes or no").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Say yes or no").fetchSemanticsNodes().let { nodes ->
+            assertEquals("Say yes or no must hide when trading is not ready", 0, nodes.size)
+        }
         composeRule.onNodeWithContentDescription("End call").assertIsDisplayed()
     }
 

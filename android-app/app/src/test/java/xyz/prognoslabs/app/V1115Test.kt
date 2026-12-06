@@ -22,8 +22,8 @@ class V1115Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(58, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.48", BuildConfig.VERSION_NAME)
+        assertEquals(59, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.49", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: the mic is a header button, never floating ----
@@ -45,13 +45,14 @@ class V1115Test {
     fun headerMicButtonOnEveryScreen() {
         // One small mic button in the header of every screen a user
         // browses: dashboard, markets, portfolio, wallet, settings,
-        // notifications, market detail, change password. It lives in
-        // the layout, so it can never overlap content.
+        // notifications, market detail. It lives in the layout, so
+        // it can never overlap content. v1.1.49 removed it from
+        // change password, where voice has no job (UI audit m10).
         val screens = sourceFile(
             "src/main/java/xyz/prognoslabs/app/ui/Screens.kt"
         ).readText()
         val count = screens.split("VoiceMicHeaderButton(onClick = { vm.onMicTapped() })").size - 1
-        assertEquals("Eight screens must carry the header mic button", 8, count)
+        assertEquals("Seven screens must carry the header mic button", 7, count)
     }
 
     @Test

@@ -38,8 +38,8 @@ class V1123Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 58"))
-        assertTrue(gradle.contains("versionName = \"1.1.48\""))
+        assertTrue(gradle.contains("versionCode = 59"))
+        assertTrue(gradle.contains("versionName = \"1.1.49\""))
     }
 
     // ---- The hint: only the languages the provider cannot detect ----

@@ -71,8 +71,8 @@ class V1138Test {
     @Test
     fun versionIs1138() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 58"))
-        assertTrue(gradle.contains("versionName = \"1.1.48\""))
+        assertTrue(gradle.contains("versionCode = 59"))
+        assertTrue(gradle.contains("versionName = \"1.1.49\""))
     }
 
     private fun buyDownPending() = PendingDisambiguation(

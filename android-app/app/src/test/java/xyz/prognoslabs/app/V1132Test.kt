@@ -43,26 +43,26 @@ class V1132Test {
     @Test
     fun versionIs1132() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 58"))
-        assertTrue(gradle.contains("versionName = \"1.1.48\""))
+        assertTrue(gradle.contains("versionCode = 59"))
+        assertTrue(gradle.contains("versionName = \"1.1.49\""))
     }
 
     @Test
     fun linkShowsCopyAndOpenButtons() {
         // Both wallet screens (Settings row and Wallet tab) show the
-        // link with a Copy link button and an Open in browser button.
+        // link with a Copy link button and an Open link button.
         val screens = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/Screens.kt"
         )
         assertTrue(screens.split("Copy link").size - 1 >= 2)
-        assertTrue(screens.split("Open in browser").size - 1 >= 2)
+        assertTrue(screens.split("Open link").size - 1 >= 2)
         assertTrue(screens.contains("LocalClipboardManager"))
     }
 
     @Test
     fun startWalletLinkDoesNotOpenBrowser() {
         // Starting a link only shows the link. Nothing opens until
-        // the user taps Open in browser, which is the only place the
+        // the user taps Open link, which is the only place the
         // browser is emitted from the link flow.
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
