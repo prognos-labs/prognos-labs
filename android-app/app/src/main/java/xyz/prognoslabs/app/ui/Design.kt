@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package xyz.prognoslabs.app.ui
 
 import androidx.compose.foundation.BorderStroke
@@ -283,7 +284,7 @@ fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                         if (sel) c.primary else Color.Transparent,
                         RoundedCornerShape(999.dp)
                     )
-                    .semantics { selected = sel }
+                    .semantics { this.selected = sel }
                     .clickable(
                         role = Role.Button,
                         onClickLabel = label,
@@ -334,7 +335,7 @@ fun FilterPills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                         if (sel) Color.Transparent else c.border,
                         RoundedCornerShape(999.dp)
                     )
-                    .semantics { selected = sel }
+                    .semantics { this.selected = sel }
                     .clickable(role = Role.Button, onClickLabel = label) { onSelect(i) }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center

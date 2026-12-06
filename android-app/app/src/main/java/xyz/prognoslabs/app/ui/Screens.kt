@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package xyz.prognoslabs.app.ui
 
 import androidx.compose.foundation.background
@@ -1105,7 +1106,7 @@ fun MarketsScreen(
                         }
                     } else if (visible.size > PAGE_SIZE) {
                         Text(
-                            "Showing all ${marketCountText(visible.size)}."
+                            "Showing all ${marketCountText(visible.size)}.",
                             fontSize = 13.sp,
                             color = c.grey,
                             textAlign = TextAlign.Center,
@@ -1721,7 +1722,7 @@ fun SettingsScreen(
             for (opt in DisplayCurrency.entries) {
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .semantics { selected = opt == currency }
+                        .semantics { this.selected = opt == currency }
                         .clickable(role = Role.Button, onClickLabel = opt.label) {
                             expandedRow = null
                             vm.setDisplayCurrency(opt.code)
@@ -1831,7 +1832,7 @@ if (showLanguagePicker) {
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (picked) Lime.copy(alpha = 0.30f) else Color.Transparent)
-                            .semantics { selected = picked }
+                            .semantics { this.selected = picked }
                             .clickable(role = Role.Button, onClickLabel = lang.displayName) {
                                 vm.setVoiceLanguage(lang)
                                 showLanguagePicker = false
