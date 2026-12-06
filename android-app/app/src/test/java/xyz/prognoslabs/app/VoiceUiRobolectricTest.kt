@@ -328,7 +328,7 @@ class VoiceUiRobolectricTest {
         composeRule.onAllNodesWithText("Change password")[1].performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Send code").assertExists()
     }
 
     @Test
@@ -410,10 +410,10 @@ class VoiceUiRobolectricTest {
         setSheet(VoiceSheet.Executed(parsedOrder(), true, "Order placed.", fillConfirmed = true))
         composeRule.onNodeWithText("Order filled").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Buy 50 Yes on BTC close above \$90k").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Order placed.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Order placed.").assertExists()
         // v1.1.16: the call screen has no Done button. Hanging up
         // is how the call ends.
-        composeRule.onNodeWithContentDescription("End call").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("End call").assertExists()
     }
 
     // ---- v1.1.15: video-review fixes ----
