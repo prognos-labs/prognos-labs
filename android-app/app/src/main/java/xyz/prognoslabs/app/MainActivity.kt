@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -44,8 +45,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
@@ -186,7 +192,14 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable(interactionSource = remember(t.route) { MutableInteractionSource() }, indication = null) { onSelect(t.route) },
+                    .heightIn(min = 48.dp)
+                    .semantics { selected = sel }
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = t.label,
+                        interactionSource = remember(t.route) { MutableInteractionSource() },
+                        indication = null
+                    ) { onSelect(t.route) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Icon(
@@ -200,16 +213,23 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
                     t.label,
                     fontSize = 11.sp,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color = if (sel) c.ink else c.grey2
+                    color = if (sel) c.ink else c.grey2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                // Short lime line under the ACTIVE label only, centred.
-                // v9 replaced the 5dp dot with this line.
+                // Short line under the ACTIVE label only, centred.
+                // Ink in light mode, where lime on white cannot be
+                // seen; lime in dark mode.
                 Box(
                     modifier = Modifier
                         .size(width = 24.dp, height = 3.dp)
                         .background(
-                            if (sel) Lime else androidx.compose.ui.graphics.Color.Transparent,
+                            if (sel) {
+                                if (c.isDark) Lime else Color(0xFF111111)
+                            } else {
+                                Color.Transparent
+                            },
                             RoundedCornerShape(2.dp)
                         )
                 )
@@ -242,6 +262,7 @@ fun MainScaffold(vm: AppViewModel) {
         Tab("portfolio", "Portfolio", Icons.Filled.PieChart),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
     )
+    var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val showBar = route == "dashboard" || route == "markets" || route == "portfolio" || route == "wallet"
@@ -296,12 +317,22 @@ fun MainScaffold(vm: AppViewModel) {
                     onOpenMarket = { id -> nav.navigate("market/$id") },
                     onBrowseMarkets = { goTab("markets") },
                     onOpenNotifications = { nav.navigate("notifications") },
-                    onOpenSettings = { nav.navigate("settings") }
+                    onOpenSettings = { nav.navigate("settings") },
+                    onOpenPortfolio = { goTab("portfolio") },
+                    onOpenWatchlist = {
+                        marketsInitialTab = 3
+                        goTab("markets")
+                    }
                 )
             }
             composable("markets") {
                 tab = "markets"
-                MarketsScreen(vm, onOpenMarket = { id -> nav.navigate("market/$id") })
+                MarketsScreen(
+                    vm,
+                    onOpenMarket = { id -> nav.navigate("market/$id") },
+                    initialTab = marketsInitialTab,
+                    onInitialTabConsumed = { marketsInitialTab = null }
+                )
             }
             composable("portfolio") {
                 tab = "portfolio"
@@ -315,7 +346,11 @@ fun MainScaffold(vm: AppViewModel) {
                 WalletScreen(vm)
             }
             composable("notifications") {
-                NotificationsScreen(vm, onBack = { nav.popBackStack() })
+                NotificationsScreen(
+                    vm,
+                    onBack = { nav.popBackStack() },
+                    onOpenMarket = { id -> nav.navigate("market/$id") }
+                )
             }
             composable("settings") {
                 SettingsScreen(
@@ -339,7 +374,12 @@ fun MainScaffold(vm: AppViewModel) {
                     vm.startDetailPolling(id)
                     onDispose { vm.stopDetailPolling() }
                 }
-                MarketDetailScreen(vm, marketId = id, onBack = { nav.popBackStack() })
+                MarketDetailScreen(
+                    vm,
+                    marketId = id,
+                    onBack = { nav.popBackStack() },
+                    onOpenWallet = { goTab("wallet") }
+                )
             }
         }
     }
