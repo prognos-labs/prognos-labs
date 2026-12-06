@@ -15,7 +15,15 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 58
+        versionCode = 59
+        // v1.1.49: the UI audit fix build. Money truth: no fake
+        // performance figures, real holdings and history, loading
+        // states instead of dashes and false empty states, state
+        // specific trade buttons, Buy Down naming, one share
+        // estimator and percent prices everywhere, locale pinned
+        // money formatting. System: 48dp tap targets, AA contrast
+        // tokens, font scale safe heights, keyboard insets, pull
+        // to refresh, voice waveform from the real mic level.
         // v1.1.48: voice side logic fixed (last side word wins,
         // negation flips, a sell verb with an Up side asks instead
         // of trading), spoken yes and no parsed in the order
@@ -31,7 +39,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.48"
+        versionName = "1.1.49"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.
