@@ -517,6 +517,10 @@ class VoiceEngine(
 
             val shorts = bytesToShorts(buf, read)
             val rms = OnDeviceRecognizer.rmsOf(shorts)
+            // The waveform reads this level, so the bars move with
+            // the real voice and rest flat in silence.
+            val normLevel = (rms / 4000.0).toFloat().coerceIn(0f, 1f)
+            mainHandler.post { onEvent?.invoke(Event.Level(normLevel)) }
             val elapsedMs = nowMs - startedMs
             val wasHeard = speechHeard
             gate.onFrame(rms, nowMs, elapsedMs)

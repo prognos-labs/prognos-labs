@@ -92,8 +92,13 @@ import xyz.prognoslabs.app.data.ClientOrderIds
 import xyz.prognoslabs.app.data.MIN_BUY_USDT
 import xyz.prognoslabs.app.data.OrderFillOutcome
 import xyz.prognoslabs.app.data.normalizedWalletAddress
+import xyz.prognoslabs.app.data.estimatedShares
+import xyz.prognoslabs.app.data.fmtMoney
+import xyz.prognoslabs.app.data.fmtOutcomePrice
+import xyz.prognoslabs.app.data.fmtShares
 import xyz.prognoslabs.app.data.orderAmountError
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.shortOrderRef
 import xyz.prognoslabs.app.data.orderFillOutcome
 import xyz.prognoslabs.app.data.parseConfirmationForOrder
 import xyz.prognoslabs.app.data.walletAddressEquals
@@ -128,7 +133,9 @@ data class HomeState(
     val flags: List<WatchFlag> = emptyList(),
     val prevPrices: Map<String, Double?> = emptyMap(),
     val learnedScored: Int? = null,
-    val news: NewsFeed = NewsFeed()
+    val news: NewsFeed = NewsFeed(),
+    /** When the markets last loaded, for the "Updated" line. */
+    val lastUpdatedMs: Long? = null
 )
 
 data class DetailState(
@@ -347,6 +354,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * load must never read as an empty account. */
     private val _tradingDataError = MutableStateFlow<String?>(null)
     val tradingDataError: StateFlow<String?> = _tradingDataError.asStateFlow()
+
+    /** True once the first trading-data load has completed (or the
+     * trading state is known to hold no data, e.g. not linked).
+     * Empty states wait for this, so loading never reads as empty. */
+    private val _tradingDataLoaded = MutableStateFlow(false)
+    val tradingDataLoaded: StateFlow<Boolean> = _tradingDataLoaded.asStateFlow()
 
     /** Trade panel: which side is picked per market. The pick stays put. */
     private val _tradeSides = MutableStateFlow<Map<String, TradeSide>>(emptyMap())
@@ -684,6 +697,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _positions.value = emptyList()
             _orders.value = emptyList()
             _tradingState.value = TradingState.Unreachable
+            _tradingDataLoaded.value = false
             _link.value = WalletLinkState()
         }
     }
@@ -880,7 +894,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     val markets = marketsJob.await()
                     if (markets != null) {
                         val prev = _home.value.markets.associate { it.id to it.p0 }
-                        _home.value = _home.value.copy(markets = markets, prevPrices = prev)
+                        _home.value = _home.value.copy(
+                            markets = markets,
+                            prevPrices = prev,
+                            lastUpdatedMs = System.currentTimeMillis()
+                        )
                         // v1.1.8: the forecast read runs off the main
                         // thread; it used to run on it, one string
                         // build per market on every refresh.
@@ -1035,6 +1053,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 _positions.value = emptyList()
                 _orders.value = emptyList()
                 _tradingDataError.value = null
+                // The state itself is the answer: there is no trading
+                // data to load, so empty states may show.
+                _tradingDataLoaded.value = true
             }
         }
     }
@@ -1056,6 +1077,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             if (balances == null || positions == null || orders == null) {
                 _tradingDataError.value =
                     "Your trading data could not be loaded. Try again in a moment."
+                _tradingDataLoaded.value = true
                 return@coroutineScope
             }
             _tradingDataError.value = null
@@ -1063,6 +1085,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _vaultBalance.value = balances.vault
             _positions.value = positions
             _orders.value = orders
+            _tradingDataLoaded.value = true
         }
     }
 
@@ -1169,7 +1192,8 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     OrderFillOutcome.FILLED -> {
                         lastOrderFillConfirmed = true
                         val shares = result.filledSize?.let { " " + formatVoiceAmount(it) + " shares." } ?: ""
-                        _tradeMessage.value = "Order filled (${result.orderId})." + shares
+                        val ref = shortOrderRef(result.orderId)?.let { " $it." } ?: ""
+                        _tradeMessage.value = "Order filled.$ref" + shares
                         _tradeMessageIsError.value = false
                         loadTradingData(state.address, session)
                         onDone(true)
@@ -1186,12 +1210,13 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                         val filled = confirmFillByPositions(
                             state.address, session, tokenId, beforeQty, closing = false
                         )
+                        val ref = shortOrderRef(result.orderId)?.let { " $it." } ?: ""
                         if (filled) {
                             lastOrderFillConfirmed = true
-                            _tradeMessage.value = "Order filled (${result.orderId})."
+                            _tradeMessage.value = "Order filled.$ref"
                         } else {
                             _tradeMessage.value =
-                                "Order accepted (${result.orderId}). The fill is not confirmed yet. Check your positions in a moment."
+                                "Order accepted.$ref The fill is not confirmed yet. Check your positions in a moment."
                         }
                         _tradeMessageIsError.value = false
                         loadTradingData(state.address, session)
@@ -1252,7 +1277,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     }
                     OrderFillOutcome.FILLED -> {
                         lastOrderFillConfirmed = true
-                        _tradeMessage.value = "Position sold (${result.orderId})."
+                        _tradeMessage.value = "Position sold." + (shortOrderRef(result.orderId)?.let { " $it." } ?: "")
                         _tradeMessageIsError.value = false
                         loadTradingData(state.address, session)
                         onDone(true)
@@ -1271,10 +1296,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                         )
                         if (filled) {
                             lastOrderFillConfirmed = true
-                            _tradeMessage.value = "Position sold (${result.orderId})."
+                            _tradeMessage.value = "Position sold." + (shortOrderRef(result.orderId)?.let { " $it." } ?: "")
                         } else {
+                            val ref = shortOrderRef(result.orderId)?.let { " $it." } ?: ""
                             _tradeMessage.value =
-                                "Sale accepted (${result.orderId}). The fill is not confirmed yet. Check your positions in a moment."
+                                "Sale accepted.$ref The fill is not confirmed yet. Check your positions in a moment."
                         }
                         _tradeMessageIsError.value = false
                         loadTradingData(state.address, session)
@@ -1400,6 +1426,10 @@ private fun restartListening() {
      * ignored, so the sheet does not pop back up. A pending
      * biometric trade is resolved as cancelled, never stranded. */
     fun dismissVoiceSheet() {
+        // Never dismiss mid-execution: the order finishes inside
+        // the call view first.
+        if (_voiceSheet.value is VoiceSheet.Executing) return
+        _voiceAudioLevel.value = 0f
         clearPendingBiometricTrade()
         val sheet = _voiceSheet.value
         if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.Conversation) {
@@ -1966,18 +1996,25 @@ private fun restartListening() {
             ?: _detail.value.market?.takeIf { it.id == order.marketId }
         val price = if (order.side == TradeSide.UP) market?.p0 else market?.p1
         if (price != null && price > 0) {
-            val shares = (order.amountUsd / price).toInt()
-            lines.add(
-                fill(
-                    vocab.confirmPriceLine,
-                    "price" to formatOutcomePrice(price),
-                    "shares" to shares.toString()
+            val shares = estimatedShares(order.amountUsd, price)
+            if (shares != null) {
+                lines.add(
+                    fill(
+                        vocab.confirmPriceLine,
+                        "price" to fmtOutcomePrice(price),
+                        "shares" to fmtShares(shares)
+                    )
                 )
-            )
+            }
         }
         val balance = _balance.value
         if (balance != null) {
-            lines.add(fill(vocab.confirmBalanceLine, "balance" to (formatOutcomePrice(balance) + " USDT")))
+            lines.add(
+                fill(
+                    vocab.confirmBalanceLine,
+                    "balance" to fmtMoney(balance, displayCurrency.value, rates.value)
+                )
+            )
             if (order.amountUsd > balance) lines.add(vocab.confirmOverBalanceLine)
         }
         return lines
@@ -2308,6 +2345,7 @@ private fun restartListening() {
      * doing. On the confirm card it cancels the order, like tapping
      * Cancel. The overlay going away is the end of the session. */
     fun hangUpVoice() {
+        if (_voiceSheet.value is VoiceSheet.Executing) return
         if (_voiceSheet.value is VoiceSheet.Confirm) {
             cancelVoiceOrder()
             return
@@ -2422,7 +2460,7 @@ private fun restartListening() {
 
     private fun formatUsd(v: Double): String = "$" + String.format(Locale.US, "%,.2f", v)
 
-    private fun formatOutcomePrice(v: Double): String = String.format(Locale.US, "%.2f", v)
+    private fun formatOutcomePrice(v: Double): String = fmtOutcomePrice(v)
 
     private fun recordVoiceHistory(text: String, outcome: VoiceHistoryOutcome) {
         val updated = addVoiceHistory(

@@ -78,31 +78,57 @@ data class AppColors(
     val border: Color,
     val primary: Color,
     val onPrimary: Color,
+    /** Up/gain text colour, readable on this theme's surfaces. */
+    val bid: Color,
+    /** Down/loss and error text colour, readable on this theme's surfaces. */
+    val ask: Color,
+    /** Change-pill background for gains. */
+    val bidTint: Color,
+    /** Change-pill background for losses. */
+    val askTint: Color,
+    /** Auth field placeholder colour. */
+    val placeholder: Color,
     val isDark: Boolean = false
 )
 
+// v1.1.49: grey and grey2 retuned to pass WCAG AA on light surfaces
+// (grey 5.98:1 on white, grey2 4.83:1). The old grey2 (#9CA3AF,
+// 2.54:1) made inactive tabs and field hints unreadable.
 private val LightAppColors = AppColors(
     background = Color(0xFFFFFFFF),
     surface = Color(0xFFFFFFFF),
     surface2 = Color(0xFFF4F4F5),
     ink = Color(0xFF111111),
-    grey = Color(0xFF6B7280),
-    grey2 = Color(0xFF9CA3AF),
+    grey = Color(0xFF5B6472),
+    grey2 = Color(0xFF6B7280),
     border = Color(0xFFE5E7EB),
     primary = Color(0xFF111111),
-    onPrimary = Color(0xFFFFFFFF)
+    onPrimary = Color(0xFFFFFFFF),
+    bid = Color(0xFF1E7D32),
+    ask = Color(0xFFC62828),
+    bidTint = Color(0xFFE6F4EA),
+    askTint = Color(0xFFFDECEA),
+    placeholder = Color(0xFF737373)
 )
 
+// v1.1.49: dark grey2 lifted to 5.90:1 on surface, and bid/ask get
+// dark variants (9.10:1 and 7.50:1) so order-book prices and error
+// text stay readable on near-black. Pill tints go dark with them.
 private val DarkAppColors = AppColors(
     background = Color(0xFF0B0B0B),
     surface = Color(0xFF161616),
     surface2 = Color(0xFF1F1F1F),
     ink = Color(0xFFF5F5F5),
-    grey = Color(0xFF9CA3AF),
-    grey2 = Color(0xFF6B7280),
+    grey = Color(0xFFA8B0BC),
+    grey2 = Color(0xFF8A94A3),
     border = Color(0xFF2A2A2A),
     primary = Color(0xFFF5F5F5),
     onPrimary = Color(0xFF111111),
+    bid = Color(0xFF7BC98A),
+    ask = Color(0xFFF08A8A),
+    bidTint = Color(0xFF1E3325),
+    askTint = Color(0xFF3A2222),
+    placeholder = Color(0xFF8A94A3),
     isDark = true
 )
 
@@ -120,7 +146,7 @@ private val LightScheme = lightColorScheme(
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF111111),
     surfaceVariant = Color(0xFFF4F4F5),
-    onSurfaceVariant = Color(0xFF6B7280),
+    onSurfaceVariant = Color(0xFF5B6472),
     error = AskRed
 )
 
@@ -133,8 +159,8 @@ private val DarkScheme = darkColorScheme(
     surface = Color(0xFF161616),
     onSurface = Color(0xFFF5F5F5),
     surfaceVariant = Color(0xFF1F1F1F),
-    onSurfaceVariant = Color(0xFF9CA3AF),
-    error = AskRed
+    onSurfaceVariant = Color(0xFFA8B0BC),
+    error = Color(0xFFF08A8A)
 )
 
 @Composable

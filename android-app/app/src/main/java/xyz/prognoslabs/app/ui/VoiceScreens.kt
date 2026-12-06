@@ -11,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,15 +32,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -88,18 +94,24 @@ fun VoiceMicHeaderButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val (micScale, micSource) = rememberPressScale()
     Box(
         modifier = modifier
-            .size(40.dp)
-            .border(1.dp, appColors().border, RoundedCornerShape(20.dp))
-            .graphicsLayer(scaleX = micScale, scaleY = micScale)
-            .clickable(interactionSource = micSource, indication = null) { onClick() },
+            .size(48.dp)
+            .clickable(role = Role.Button, onClickLabel = "Voice trading", interactionSource = micSource, indication = null) { onClick() },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            Icons.Filled.Mic,
-            contentDescription = "Voice trading",
-            tint = appColors().ink,
-            modifier = Modifier.size(20.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .border(1.dp, appColors().border, RoundedCornerShape(20.dp))
+                .graphicsLayer(scaleX = micScale, scaleY = micScale),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Mic,
+                contentDescription = "Voice trading",
+                tint = appColors().ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -121,9 +133,12 @@ fun VoiceSheetHost(vm: AppViewModel) {
     val sheet by vm.voiceSheet.collectAsState()
     val listeningText by vm.voiceListeningText.collectAsState()
     val confirmListening by vm.confirmListening.collectAsState()
+    val audioLevel by vm.voiceAudioLevel.collectAsState()
     val current = sheet ?: return
     val c = appColors()
-    BackHandler { vm.hangUpVoice() }
+    // Back never dismisses mid-execution: the order finishes
+    // inside the call view first.
+    BackHandler(enabled = current !is VoiceSheet.Executing) { vm.hangUpVoice() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -153,11 +168,13 @@ fun VoiceSheetHost(vm: AppViewModel) {
                     Spacer(modifier = Modifier.height(24.dp))
                     when (current) {
                         is VoiceSheet.Listening -> VoiceListeningContent(
-                            text = listeningText
+                            text = listeningText,
+                            audioLevel = audioLevel
                         )
                         is VoiceSheet.Conversation -> VoiceConversationContent(
                             text = current.text,
-                            listeningText = listeningText
+                            listeningText = listeningText,
+                            audioLevel = audioLevel
                         )
                         is VoiceSheet.Confirm -> VoiceConfirmContent(
                             order = current.order,
@@ -165,7 +182,8 @@ fun VoiceSheetHost(vm: AppViewModel) {
                             confirmListening = confirmListening,
                             listeningText = listeningText,
                             note = current.note,
-                            contextLines = current.contextLines
+                            contextLines = current.contextLines,
+                            audioLevel = audioLevel
                         )
                         is VoiceSheet.Executing -> VoiceExecutingContent(
                             order = current.order
@@ -204,12 +222,14 @@ fun VoiceSheetHost(vm: AppViewModel) {
 @Composable
 private fun VoiceCallHangUp(onHangUp: () -> Unit) {
     val c = appColors()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Hang up") { onHangUp() }
+    ) {
         Box(
             modifier = Modifier
                 .size(64.dp)
-                .background(AskRed, CircleShape)
-                .clickable { onHangUp() },
+                .background(AskRed, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -227,7 +247,7 @@ private fun VoiceCallHangUp(onHangUp: () -> Unit) {
 /** The big mic: the centre of the call screen. It pulses while
  * the call is live. */
 @Composable
-private fun VoiceCallMicBlock() {
+private fun VoiceCallMicBlock(audioLevel: Float = 0f) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val transition = rememberInfiniteTransition(label = "voiceMic")
@@ -237,9 +257,12 @@ private fun VoiceCallMicBlock() {
             animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
             label = "voiceMicPulse"
         )
+        // The pulse scales the drawing only: the layout box stays
+        // 120dp, so nothing under the mic ever moves.
         Box(
             modifier = Modifier
-                .size((120 * pulse).dp)
+                .size(120.dp)
+                .graphicsLayer(scaleX = pulse, scaleY = pulse)
                 .background(Lime, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -251,37 +274,42 @@ private fun VoiceCallMicBlock() {
             )
         }
         Spacer(modifier = Modifier.height(16.dp))
-        VoiceWaveform()
+        VoiceWaveform(audioLevel)
         Spacer(modifier = Modifier.height(12.dp))
         Text("Listening...", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
     }
 }
 
-/** The waveform under the mic: ink and lime bars, as the mockups
- * draw them. */
+/** The waveform under the mic, driven by the real microphone level:
+ *  flat in silence, taller with the voice. The bars tell the truth. */
 @Composable
-private fun VoiceWaveform() {
+private fun VoiceWaveform(audioLevel: Float) {
     val c = appColors()
-    val transition = rememberInfiniteTransition(label = "voiceWave")
+    val factors = listOf(0.45f, 0.75f, 1f, 0.65f, 0.95f, 0.55f, 0.8f)
     Row(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(24.dp)
     ) {
         for (i in 0 until 7) {
-            val h by transition.animateFloat(
-                initialValue = 6f,
-                targetValue = 22f,
-                animationSpec = infiniteRepeatable(
-                    tween(500, delayMillis = i * 90),
-                    RepeatMode.Reverse
-                ),
+            val target = 6f + audioLevel.coerceIn(0f, 1f) * 16f * factors[i]
+            val h by animateFloatAsState(
+                targetValue = target,
+                animationSpec = tween(120),
                 label = "voiceWaveBar$i"
             )
             Box(
                 modifier = Modifier
                     .width(4.dp)
                     .height(h.dp)
-                    .background(if (i % 2 == 0) c.ink else Lime, RoundedCornerShape(2.dp))
+                    .background(
+                        if (audioLevel > 0.02f) {
+                            if (i % 2 == 0) c.ink else Lime
+                        } else {
+                            c.grey2
+                        },
+                        RoundedCornerShape(2.dp)
+                    )
             )
         }
     }
@@ -339,29 +367,31 @@ private fun AppBubble(text: String) {
     ) {
         Text("PROGNOS LABS", fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey)
         Spacer(modifier = Modifier.height(4.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (dark) Lime else Color(0xFF111111),
-                    RoundedCornerShape(16.dp)
+        BoxWithConstraints {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = maxWidth * 0.85f)
+                    .background(
+                        if (dark) Lime else Color(0xFF111111),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Text(
+                    text,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (dark) Color(0xFF111111) else Color(0xFFF5F2EB)
                 )
-                .padding(horizontal = 16.dp, vertical = 14.dp)
-        ) {
-            Text(
-                text,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (dark) Color(0xFF111111) else Color(0xFFF5F2EB)
-            )
+            }
         }
     }
 }
 
 @Composable
-private fun VoiceListeningContent(text: String) {
+private fun VoiceListeningContent(text: String, audioLevel: Float = 0f) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        VoiceCallMicBlock()
+        VoiceCallMicBlock(audioLevel)
         if (text.isNotBlank()) {
             Spacer(modifier = Modifier.height(20.dp))
             UserBubble(text)
@@ -378,16 +408,17 @@ private fun VoiceListeningContent(text: String) {
 @Composable
 private fun VoiceConversationContent(
     text: String,
-    listeningText: String
+    listeningText: String,
+    audioLevel: Float = 0f
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        VoiceCallMicBlock()
+        VoiceCallMicBlock(audioLevel)
+        Spacer(modifier = Modifier.height(20.dp))
+        AppBubble(text)
         if (listeningText.isNotBlank()) {
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             UserBubble(listeningText)
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        AppBubble(text)
     }
 }
 
@@ -406,37 +437,70 @@ private fun VoiceConfirmContent(
     confirmListening: Boolean,
     listeningText: String,
     note: String? = null,
-    contextLines: List<String> = emptyList()
+    contextLines: List<String> = emptyList(),
+    audioLevel: Float = 0f
 ) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (confirmListening) {
-            VoiceCallMicBlock()
+            VoiceCallMicBlock(audioLevel)
             Spacer(modifier = Modifier.height(20.dp))
         }
         if (listeningText.isNotBlank()) {
             UserBubble(listeningText)
             Spacer(modifier = Modifier.height(12.dp))
         }
-        // v1.1.36: the confirm lines answer in the language the order
-        // was spoken in, so a Yoruba order never gets an English reply.
+        // The confirm lines answer in the language the order was
+        // spoken in, so a Yoruba order never gets an English reply.
+        // The say-yes line only shows when trading can actually
+        // happen; otherwise the link instruction is the primary line.
         val confirmVocab = vocabFor(order.language)
-        AppBubble("${order.readback}. ${confirmVocab.sayYesToTrade}")
-        // v1.1.48: price, estimated shares and balance under the
-        // read-back, so the spoken yes is an informed one.
-        for (line in contextLines) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(line, fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center)
+        AppBubble(
+            if (tradingReady) "${order.readback}. ${confirmVocab.sayYesToTrade}"
+            else order.readback
+        )
+        // Price, estimated shares and balance in one card under the
+        // read-back, in ink, so the decision facts stand out from
+        // the hints and the spoken yes is an informed one.
+        if (contextLines.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = c.surface),
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    for (line in contextLines) {
+                        Text(
+                            line,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.ink,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                        )
+                    }
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(confirmVocab.sayYesOrNo, fontSize = 14.sp, color = c.grey)
+        if (tradingReady) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(confirmVocab.sayYesOrNo, fontSize = 14.sp, color = c.grey)
+        } else {
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                confirmVocab.linkWalletFirst,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                textAlign = TextAlign.Center
+            )
+        }
         if (note != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(note, fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center)
-        }
-        if (!tradingReady) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(confirmVocab.linkWalletFirst, fontSize = 13.sp, color = c.grey)
         }
     }
 }
@@ -476,13 +540,13 @@ private fun VoiceExecutedContent(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .background(if (success) Lime else c.surface2, CircleShape),
+                .background(if (success) Lime else c.askTint, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                if (success) Icons.Filled.Check else Icons.Filled.MicOff,
+                if (success) Icons.Filled.Check else Icons.Filled.Close,
                 contentDescription = null,
-                tint = if (success) Color(0xFF111111) else c.grey,
+                tint = if (success) Color(0xFF111111) else c.ask,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -509,9 +573,9 @@ private fun VoiceMessageContent(text: String, isError: Boolean) {
     val c = appColors()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            if (isError) Icons.Filled.MicOff else Icons.Filled.Mic,
+            if (isError) Icons.Filled.Close else Icons.Filled.Mic,
             contentDescription = null,
-            tint = if (isError) AskRed else Lime,
+            tint = if (isError) c.ask else if (c.isDark) Lime else c.ink,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))
