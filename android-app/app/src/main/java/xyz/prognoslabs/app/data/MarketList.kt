@@ -8,9 +8,16 @@ import xyz.prognoslabs.app.model.TickerAsset
  * Filters are small chips, not big tabs: All, Gainers, Losers, Watchlist.
  * Gainers and Losers follow the asset's 24h move from the ticker.
  */
-enum class MarketFilter { ALL, GAINERS, LOSERS, WATCHLIST }
+enum class MarketFilter { ALL, GAINERS, LOSERS, WATCHLIST, ENDING_SOON }
 
-enum class MarketSort { ENDING_SOON, PRICE_HIGH, PRICE_LOW, MOST_ONE_SIDED }
+enum class MarketSort { DEFAULT, ENDING_SOON, PRICE_HIGH, PRICE_LOW, MOST_ONE_SIDED }
+
+/** The "Ending soon" window: markets ending within the next 24 hours. */
+const val ENDING_SOON_WINDOW_SECS = 24L * 3600L
+
+/** "1 market" / "12 markets", with the plural right. */
+fun marketCountText(count: Int): String =
+    "$count ${if (count == 1) "market" else "markets"}" 
 
 /** Markets are shown a page at a time, never as one endless list. */
 const val PAGE_SIZE = 8
@@ -36,7 +43,8 @@ fun filterMarkets(
     filter: MarketFilter,
     sector: String,
     watchIds: Set<String>,
-    tickerChg: Map<String, Double>
+    tickerChg: Map<String, Double>,
+    nowSec: Long = System.currentTimeMillis() / 1000
 ): List<Market> {
     var list = markets
     if (query.isBlank() && sector != "all") {
@@ -50,12 +58,16 @@ fun filterMarkets(
         MarketFilter.GAINERS -> list = list.filter { (tickerChg[it.asset] ?: 0.0) > 0.0 }
         MarketFilter.LOSERS -> list = list.filter { (tickerChg[it.asset] ?: 0.0) < 0.0 }
         MarketFilter.WATCHLIST -> list = list.filter { watchIds.contains(it.id) }
+        MarketFilter.ENDING_SOON -> list = list.filter {
+            it.end > nowSec && it.end - nowSec <= ENDING_SOON_WINDOW_SECS
+        }
     }
     return list
 }
 
 fun sortMarkets(markets: List<Market>, sort: MarketSort): List<Market> {
     return when (sort) {
+        MarketSort.DEFAULT -> markets
         MarketSort.ENDING_SOON -> markets.sortedWith(
             compareBy<Market> { it.end <= 0L }.thenBy { it.end }
         )
@@ -67,6 +79,15 @@ fun sortMarkets(markets: List<Market>, sort: MarketSort): List<Market> {
         }
     }
 }
+
+/**
+ * The first live market for an asset: not closed, ending soonest.
+ * A mover card opens this market, never the generic list.
+ */
+fun firstLiveMarketForAsset(markets: List<Market>, asset: String, nowSec: Long): Market? =
+    markets
+        .filter { it.asset == asset && !it.closed && (it.end <= 0L || it.end > nowSec) }
+        .minByOrNull { if (it.end <= 0L) Long.MAX_VALUE else it.end }
 
 fun topMovers(ticker: List<TickerAsset>, count: Int = 4): List<TickerAsset> {
     return ticker.filter { it.chg24 != null }

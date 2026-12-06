@@ -117,6 +117,24 @@ fun normalizedWalletAddress(address: String): String {
     return if (trimmed.startsWith("0x", ignoreCase = true)) trimmed.lowercase() else trimmed
 }
 
+/**
+ * The specific problem with a typed wallet address, in plain words,
+ * or null when it looks valid. Shown live under the address field
+ * so the user can check the full address before linking.
+ */
+fun walletAddressProblem(address: String): String? {
+    val s = address.trim()
+    if (s.isEmpty()) return null
+    if (isValidWalletAddress(s)) return null
+    if (s.startsWith("0x", ignoreCase = true)) {
+        if (s.length != 42) return "An address starting with 0x needs 42 characters. This one has ${s.length}."
+        return "An address starting with 0x uses only 0 to 9 and a to f after the 0x."
+    }
+    if (s.length < 32) return "That address looks too short. Check for missing characters."
+    if (s.length > 44) return "That address looks too long. Check for extra characters."
+    return "That address has characters a wallet address cannot have."
+}
+
 /** True when two addresses name the same wallet: case-blind for
  * EVM hex addresses, exact for case-sensitive ones. */
 fun walletAddressEquals(a: String?, b: String?): Boolean {

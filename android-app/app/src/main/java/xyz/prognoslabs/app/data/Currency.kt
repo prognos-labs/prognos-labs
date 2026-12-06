@@ -98,7 +98,17 @@ fun fmtMoney(amountUsd: Double?, currency: DisplayCurrency, rates: FxRates?): St
 fun btcEquivalentText(balanceUsd: Double?, btcPriceUsd: Double?): String? {
     if (balanceUsd == null || btcPriceUsd == null || btcPriceUsd <= 0) return null
     val btc = balanceUsd / btcPriceUsd
-    return "\u2248 " + String.format(Locale.US, "%.4f", btc) + " BTC"
+    // A tiny balance must not read as "0.0000 BTC": below 0.00005
+    // BTC the line hides, and small values get more decimals so
+    // the figure stays true.
+    if (btc < 0.00005) return null
+    val decimals = when {
+        btc >= 0.01 -> 4
+        btc >= 0.001 -> 5
+        btc >= 0.0001 -> 6
+        else -> 8
+    }
+    return "\u2248 " + String.format(Locale.US, "%.${decimals}f", btc) + " BTC"
 }
 
 /** How long the "Send a new code" link stays disabled after a code is sent. */

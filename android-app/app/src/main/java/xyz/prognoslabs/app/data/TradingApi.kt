@@ -123,7 +123,7 @@ fun createTradingApi(baseUrl: String = AppConfig.TRADING_BASE_URL): TradingApi {
 enum class TradeSide { UP, DOWN }
 
 /**
- * The colour a side button shows. Buy Up is green, Sell Down is red,
+ * The colour a side button shows. Buy Up is green, Buy Down is red,
  * and the colour stays on the side that was tapped until the other
  * side is tapped. Unselected sides show no colour.
  */
@@ -204,7 +204,7 @@ class ClientOrderIds(
 }
 
 /** Body for a market order: buy one side for a USDT amount. Both the
- *  Buy Up and the Sell Down buttons buy the chosen outcome's token
+ *  Buy Up and the Buy Down buttons buy the chosen outcome's token
  *  (buying the Down token is the down bet), exactly as the website
  *  trade panel does: side is always BUY, order_mode MARKET. */
 fun buildPlaceOrderBody(
@@ -260,13 +260,45 @@ data class PositionItem(
     val detail: String,
     val quantity: String?,
     /** v1.1.33: the token this position holds, so the voice can sell it. */
-    val tokenId: String? = null
+    val tokenId: String? = null,
+    /** The outcome name as the server sent it, for the formatted row. */
+    val outcome: String? = null,
+    /** The average price as the server sent it, for the formatted row. */
+    val averagePrice: String? = null
 )
 
 data class OrderItem(
     val label: String,
-    val detail: String
+    val detail: String,
+    val side: String? = null,
+    val tokenId: String? = null,
+    val status: String? = null,
+    val price: String? = null,
+    val size: String? = null
 )
+
+/**
+ * A short order reference for user messages, e.g. "Ref ...a91f".
+ * The full order id stays in history; messages never carry it raw.
+ */
+fun shortOrderRef(orderId: String?): String? {
+    val id = orderId?.trim().orEmpty()
+    if (id.isEmpty()) return null
+    return "Ref ..." + id.takeLast(4)
+}
+
+/** A plain title for a notification kind, never the raw server word. */
+fun notificationKindTitle(kind: String?): String {
+    val k = kind?.trim()?.lowercase().orEmpty()
+    return when {
+        k.contains("price") || k.contains("move") -> "Price move"
+        k.contains("clos") || k.contains("end") -> "Market closing"
+        k.contains("resol") || k.contains("settl") -> "Market settled"
+        k.contains("vol") -> "Volume spike"
+        k.contains("news") -> "News alert"
+        else -> "Alert"
+    }
+}
 
 fun jsonString(obj: JsonObject, vararg keys: String): String? {
     for (k in keys) {
@@ -349,7 +381,7 @@ fun positionsFromJson(root: JsonObject?): List<PositionItem> {
         val ev = jsonString(p, "event_id", "condition_id") ?: ""
         val label = if (out.isNotEmpty()) "$out · ${qty ?: ""}".trim().trimEnd('·').trim() else tok
         val detail = listOf(ev, avg?.let { "AVG $it" }).filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")
-        PositionItem(label = label.ifBlank { tok.ifBlank { "Position" } }, detail = detail, quantity = qty, tokenId = tok.ifBlank { null })
+        PositionItem(label = label.ifBlank { tok.ifBlank { "Position" } }, detail = detail, quantity = qty, tokenId = tok.ifBlank { null }, outcome = out.ifBlank { null }, averagePrice = avg)
     }
 }
 
@@ -364,7 +396,12 @@ fun ordersFromJson(root: JsonObject?): List<OrderItem> {
         val size = jsonString(o, "size", "quantity")
         OrderItem(
             label = listOf(side, tok).filter { it.isNotEmpty() }.joinToString(" · ").ifBlank { "Order" },
-            detail = listOf(status, price?.let { "at $it" }, size?.let { "size $it" }).filterNotNull().filter { it.isNotEmpty() }.joinToString(" · ")
+            detail = listOf(status, price?.let { "at $it" }, size?.let { "size $it" }).filterNotNull().filter { it.isNotEmpty() }.joinToString(" · "),
+            side = side.ifBlank { null },
+            tokenId = tok.ifBlank { null },
+            status = status.ifBlank { null },
+            price = price,
+            size = size
         )
     }
 }

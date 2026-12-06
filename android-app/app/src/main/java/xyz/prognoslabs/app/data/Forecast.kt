@@ -9,6 +9,8 @@ import xyz.prognoslabs.app.model.NewsItem
 import xyz.prognoslabs.app.model.NewsMood
 import xyz.prognoslabs.app.model.TickerAsset
 import xyz.prognoslabs.app.model.parseNum
+import java.util.Locale
+import kotlin.math.floor
 import kotlin.math.roundToLong
 
 data class Forecast(
@@ -54,33 +56,61 @@ fun buildForecastContext(
     )
 }
 
+/**
+ * Outcome price as a percent, the one unit every screen shows for
+ * an outcome price (list, trade panel, order book, voice). Clamped
+ * to 0% to 100% so bad data never renders above 100%.
+ */
 fun fmtPct(p: Double?): String {
-    if (p == null) return "-"
-    val v = p * 100
-    val s = String.format("%.1f", v)
+    if (p == null || p.isNaN()) return "-"
+    val v = (p * 100).coerceIn(0.0, 100.0)
+    val s = String.format(Locale.US, "%.1f", v)
     return s.removeSuffix(".0") + "%"
 }
 
+/** The shared outcome-price formatter: a percent, everywhere. */
+fun fmtOutcomePrice(p: Double?): String = fmtPct(p)
+
 fun fmtPrice(p: Double?): String {
     if (p == null) return "-"
-    return String.format("%.2f", p)
+    return String.format(Locale.US, "%.2f", p)
 }
+
+/**
+ * Whole shares an amount buys at an outcome price, floored so the
+ * estimate never overstates the fill. One estimator for the tap
+ * panel and the voice confirm. Null when it cannot be computed.
+ */
+fun estimatedShares(amountUsd: Double, price: Double?): Long? {
+    if (price == null || price <= 0 || !price.isFinite()) return null
+    if (!amountUsd.isFinite() || amountUsd <= 0) return null
+    return floor(amountUsd / price).toLong()
+}
+
+/** Grouped share count, e.g. "1,234". */
+fun fmtShares(shares: Long): String = String.format(Locale.US, "%,d", shares)
+
+/** "share" for one, "shares" otherwise. */
+fun sharesWord(shares: Long): String = if (shares == 1L) "share" else "shares"
 
 fun fmtVol(v: Any?): String {
     val n = parseNum(v) ?: return "-"
     if (n == 0.0) return "0"
-    return String.format("%,.0f", n)
+    return String.format(Locale.US, "%,.0f", n)
 }
 
 fun fmtTickerPrice(v: Double?): String {
-    if (v == null) return "-"
-    if (v >= 1000) return "$" + String.format("%,.0f", v)
-    return "$" + String.format("%,.2f", v)
+    // Asset prices only (BTC, ETH, ...): zero or negative is never
+    // real market data, so it reads as no price, not as $0.00.
+    // Outcome probabilities go through fmtPct, where 0% is valid.
+    if (v == null || v <= 0) return "-"
+    if (v >= 1000) return "$" + String.format(Locale.US, "%,.0f", v)
+    return "$" + String.format(Locale.US, "%,.2f", v)
 }
 
 fun fmtUsd(v: Double?): String {
     if (v == null) return "-"
-    return "$" + String.format("%,.2f", v)
+    return "$" + String.format(Locale.US, "%,.2f", v)
 }
 
 fun timeLeft(secs: Long): String {
@@ -124,11 +154,11 @@ private const val WALL_NEAR = 0.05
 
 fun fmtWallUsd(v: Double): String {
     if (v >= 10000.0) return "$" + (v / 1000.0).roundToLong() + "k"
-    return "$" + String.format("%,d", v.roundToLong())
+    return "$" + String.format(Locale.US, "%,d", v.roundToLong())
 }
 
 fun fmtMovePct(v: Double): String {
-    var s = String.format("%.1f", Math.abs(v) * 100)
+    var s = String.format(Locale.US, "%.1f", Math.abs(v) * 100)
     if (s.endsWith(".0")) s = s.dropLast(2)
     return "$s%"
 }
@@ -311,8 +341,8 @@ fun forecastFor(m: Market, nowSec: Long = System.currentTimeMillis() / 1000, ctx
         sentences.add("The headlines are talking about " + topics.joinToString(" and ") + " today.")
     }
     val wbits = mutableListOf<String>()
-    if (wallBid != null) wbits.add("the buy side is sitting at ${fmtWallUsd(wallBid.value)} in liquidity walls at ${String.format("%.2f", wallBid.price)}")
-    if (wallAsk != null) wbits.add("the sell side is sitting at ${fmtWallUsd(wallAsk.value)} in liquidity walls at ${String.format("%.2f", wallAsk.price)}")
+    if (wallBid != null) wbits.add("the buy side is sitting at ${fmtWallUsd(wallBid.value)} in liquidity walls at ${fmtPct(wallBid.price)}")
+    if (wallAsk != null) wbits.add("the sell side is sitting at ${fmtWallUsd(wallAsk.value)} in liquidity walls at ${fmtPct(wallAsk.price)}")
     if (wbits.isNotEmpty()) {
         var ws = wbits[0].replaceFirstChar { it.uppercase() }
         if (wbits.size > 1) ws += " and " + wbits[1]
@@ -345,7 +375,7 @@ fun forecastFor(m: Market, nowSec: Long = System.currentTimeMillis() / 1000, ctx
         else sentences.add(nextPart.replaceFirstChar { it.uppercase() } + ".")
     }
     val reason = sentences.joinToString(" ")
-    val basis = "Price ${fmtPrice(p)} - spread ${spread?.let { String.format("%.2f", it) } ?: "-"} - " +
+    val basis = "Price ${fmtPct(p)} - spread ${spread?.let { fmtPct(it) } ?: "-"} - " +
         (if (minsLeft == null) "time left -" else if (minsLeft > 0) "${timeLeft(m.end - nowSec)} left" else "closed") +
         " - volume in the last day ${fmtVol(vol24)}"
     return Forecast(verdict, reason, basis, fp, p)
