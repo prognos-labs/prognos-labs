@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package xyz.prognoslabs.app
 
 import android.Manifest
@@ -193,7 +194,7 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp)
-                    .semantics { selected = sel }
+                    .semantics { this.selected = sel }
                     .clickable(
                         role = Role.Button,
                         onClickLabel = t.label,
