@@ -326,10 +326,11 @@ class VoiceUiRobolectricTest {
         // The expanded row holds a second "Change password" node,
         // the button: it opens the flow.
         val changeNodes = composeRule.onAllNodesWithText("Change password")
-        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performClick()
+        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("We will send a 6-digit code", substring = true).assertExists()
         composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
 
