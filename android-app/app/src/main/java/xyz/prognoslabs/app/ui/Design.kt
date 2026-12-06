@@ -257,6 +257,7 @@ fun ChangePill(chg: Double?) {
  *  active pill (black bg + white text light, white bg + black text dark),
  *  15sp/700. v7 used separate pills in a scrolling row with no container,
  *  which is not what the preview shows. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val c = appColors()
@@ -309,7 +310,7 @@ fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
  *  pill is solid black with white text (white with black text in dark mode).
  *  v7 used one scrolling row of solid pills, which is not what the preview
  *  shows, and v7 had a sort dropdown the preview does not have at all. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun FilterPills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     val c = appColors()
