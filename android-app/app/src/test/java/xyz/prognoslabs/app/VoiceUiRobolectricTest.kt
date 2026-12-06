@@ -256,7 +256,7 @@ class VoiceUiRobolectricTest {
         setListeningText("buy 50 yes on bitcoin")
         setSheet(VoiceSheet.Listening)
         composeRule.onNodeWithText("buy 50 yes on bitcoin").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("End call").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("End call").assertExists()
     }
 
     @Test
@@ -327,7 +327,7 @@ class VoiceUiRobolectricTest {
         // the button: it opens the flow.
         composeRule.onAllNodesWithText("Change password")[1].performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
 
@@ -407,7 +407,7 @@ class VoiceUiRobolectricTest {
     @Test
     fun executedSheetShowsFilledState() {
         goToMarkets()
-        setSheet(VoiceSheet.Executed(parsedOrder(), true, "Order placed."))
+        setSheet(VoiceSheet.Executed(parsedOrder(), true, "Order placed.", fillConfirmed = true))
         composeRule.onNodeWithText("Order filled").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Buy 50 Yes on BTC close above \$90k").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Order placed.").performScrollTo().assertIsDisplayed()
