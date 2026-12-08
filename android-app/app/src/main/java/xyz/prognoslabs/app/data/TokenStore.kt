@@ -74,6 +74,13 @@ class TokenStore(
         get() = prefs.getString("auth_email", null)
         set(v) = prefs.edit().putString("auth_email", v).apply()
 
+    /** When the signed-in account was created, epoch seconds.
+     * 0 when the server has not said. Shown as "Trading since"
+     * on the profile; never a credential. */
+    var authCreatedAt: Long
+        get() = prefs.getLong("auth_created_at", 0L)
+        set(v) = prefs.edit().putLong("auth_created_at", v).apply()
+
     /** Trading session token from the link flow (24h, bound to a wallet). */
     var tradingSession: String?
         get() = prefs.getString("trading_session", null)
@@ -124,6 +131,7 @@ class TokenStore(
             .remove("auth_token_saved_at")
             .remove("auth_name")
             .remove("auth_email")
+            .remove("auth_created_at")
             .apply()
     }
 

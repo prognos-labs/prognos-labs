@@ -39,6 +39,21 @@ import java.util.concurrent.TimeUnit
  * place_order (POST {address, session, token_id, side, order_mode,
  *   order_type, total_cost}) -> the service reply passed through;
  *   order id is order_id or data.order_id. side BUY or SELL.
+ * leaderboard (GET ?address= optional, X-Prognos-Session header when
+ *   linked) -> {ok, day, updated_at, empty, winners, losers, me}.
+ *   Each row: {rank, name, pnl, pnl_pct (may be null), tied, you}.
+ *   me: {pnl, pnl_pct, rank (may be null), side, in_top} or null.
+ *   The day is the Lagos calendar day; losers list the largest
+ *   loss first; tied traders share a rank.
+ * points (GET ?address=, X-Prognos-Session header) -> {ok,
+ *   points_total, carry_usdt, to_go_usdt, traded_total,
+ *   filled_trades, points_this_week, recent}. Money figures are
+ *   decimal strings. recent rows: {market_title, side, amount,
+ *   points_delta, at}. Points land on filled trades only: 1
+ *   point for every $10 traded, part amounts carry over.
+ * profile_link (POST {address, auth_token}, X-Prognos-Session
+ *   header) -> {ok, name}. Ties the signed-in account name to
+ *   the linked wallet so the board can name the trader.
  *
  * Any 401 / 403 / unreachable reply means trading is locked: the UI
  * shows "Trading opens soon", never a raw error and never fake data.
@@ -98,6 +113,31 @@ interface TradingApi {
     suspend fun placeOrder(
         @Query("action") action: String = "place_order",
         @Body body: Map<String, Any>
+    ): Response<JsonObject>
+
+    // v1.1.51: the Daily PnL board. The address and session are
+    // optional: without them the board is public and no row is
+    // marked as the reader. Retrofit omits null query and header
+    // values, so one endpoint serves both cases.
+    @GET("api.php")
+    suspend fun leaderboard(
+        @Query("action") action: String = "leaderboard",
+        @Query("address") address: String? = null,
+        @Header("X-Prognos-Session") session: String? = null
+    ): Response<JsonObject>
+
+    @GET("api.php")
+    suspend fun points(
+        @Query("action") action: String = "points",
+        @Query("address") address: String,
+        @Header("X-Prognos-Session") session: String
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun profileLink(
+        @Query("action") action: String = "profile_link",
+        @Header("X-Prognos-Session") session: String,
+        @Body body: Map<String, String>
     ): Response<JsonObject>
 }
 
@@ -510,6 +550,323 @@ fun orderFillOutcome(result: OrderResult): OrderFillOutcome {
 }
 
 /**
+ * One row of the Daily PnL board. [pnlPct] is null when the
+ * server cannot state a percentage (for example no starting
+ * balance to measure against); the row then shows the money
+ * figure only. [tied] marks a shared rank; [you] marks the
+ * signed-in trader's own row.
+ */
+data class BoardRow(
+    val rank: Int,
+    val name: String,
+    val pnl: Double,
+    val pnlPct: Double?,
+    val tied: Boolean,
+    val you: Boolean
+)
+
+/** The reader's own standing on the board, when the server knows it. */
+data class BoardMe(
+    val pnl: Double,
+    val pnlPct: Double?,
+    val rank: Int?,
+    val side: String?,
+    val inTop: Boolean
+)
+
+/** The Daily PnL board for one Lagos day. */
+data class LeaderboardData(
+    val day: String?,
+    val updatedAtEpochSec: Long?,
+    val empty: Boolean,
+    val winners: List<BoardRow>,
+    val losers: List<BoardRow>,
+    val me: BoardMe?
+)
+
+/** One filled trade that earned points, newest first. */
+data class RecentPoint(
+    val marketTitle: String,
+    val side: String?,
+    val amount: String,
+    val pointsDelta: Int,
+    val atEpochSec: Long?
+)
+
+/** Prognos Points for one wallet. Money figures stay decimal
+ * strings, exactly as the server sent them, so no rounding
+ * creeps in between the server figure and the screen. */
+data class PointsData(
+    val pointsTotal: Int,
+    val carryUsdt: String,
+    val toGoUsdt: String,
+    val tradedTotal: String,
+    val filledTrades: Int,
+    val pointsThisWeek: Int,
+    val recent: List<RecentPoint>
+)
+
+/** What profile_link proved: the account name now tied to the
+ * wallet, and the account creation time when the server sends it. */
+data class ProfileLinkData(
+    val name: String?,
+    val createdAtEpochSec: Long?
+)
+
+private fun jsonBoolean(obj: JsonObject, vararg keys: String): Boolean? {
+    for (k in keys) {
+        val el = obj.get(k) ?: continue
+        if (el.isJsonPrimitive && el.asJsonPrimitive.isBoolean) return el.asBoolean
+    }
+    return null
+}
+
+private fun boardRowFromJson(o: JsonObject): BoardRow? {
+    val pnl = jsonNumber(o, "pnl") ?: return null
+    return BoardRow(
+        rank = jsonNumber(o, "rank")?.toInt() ?: 0,
+        name = jsonString(o, "name") ?: "",
+        pnl = pnl,
+        // A JSON null percentage reads as no percentage: the row
+        // shows the money figure only, never a made-up percent.
+        pnlPct = jsonNumber(o, "pnl_pct"),
+        tied = jsonBoolean(o, "tied") == true,
+        you = jsonBoolean(o, "you") == true
+    )
+}
+
+/**
+ * The Daily PnL board from a leaderboard reply, or null when the
+ * reply is missing or not ok. Rows with no money figure are
+ * dropped rather than shown with a guessed figure. The server
+ * orders both tables; the app keeps that order.
+ */
+fun leaderboardFromJson(root: JsonObject?): LeaderboardData? {
+    if (root == null) return null
+    if (jsonBoolean(root, "ok") == false) return null
+    val winners = jsonObjectList(root, "winners").mapNotNull { boardRowFromJson(it) }
+    val losers = jsonObjectList(root, "losers").mapNotNull { boardRowFromJson(it) }
+    val meObj = root.get("me")?.takeIf { it.isJsonObject }?.asJsonObject
+    val me = meObj?.let {
+        val pnl = jsonNumber(it, "pnl") ?: return@let null
+        BoardMe(
+            pnl = pnl,
+            pnlPct = jsonNumber(it, "pnl_pct"),
+            rank = jsonNumber(it, "rank")?.toInt(),
+            side = jsonString(it, "side"),
+            inTop = jsonBoolean(it, "in_top") == true
+        )
+    }
+    return LeaderboardData(
+        day = jsonString(root, "day"),
+        updatedAtEpochSec = jsonNumber(root, "updated_at")?.toLong(),
+        empty = jsonBoolean(root, "empty") == true || (winners.isEmpty() && losers.isEmpty()),
+        winners = winners,
+        losers = losers,
+        me = me
+    )
+}
+
+/** A money figure as a decimal string, from a string or a number. */
+private fun moneyString(obj: JsonObject, vararg keys: String): String {
+    jsonString(obj, *keys)?.let { return it }
+    val n = jsonNumber(obj, *keys) ?: return "0.00"
+    return String.format(java.util.Locale.US, "%.2f", n)
+}
+
+/** Prognos Points from a points reply, or null when missing or not ok. */
+fun pointsFromJson(root: JsonObject?): PointsData? {
+    if (root == null) return null
+    if (jsonBoolean(root, "ok") == false) return null
+    val recent = jsonObjectList(root, "recent").map { r ->
+        RecentPoint(
+            marketTitle = jsonString(r, "market_title", "title") ?: "Market",
+            side = jsonString(r, "side"),
+            amount = moneyString(r, "amount"),
+            pointsDelta = jsonNumber(r, "points_delta")?.toInt() ?: 0,
+            atEpochSec = jsonNumber(r, "at")?.toLong()
+        )
+    }
+    return PointsData(
+        pointsTotal = jsonNumber(root, "points_total")?.toInt() ?: 0,
+        carryUsdt = moneyString(root, "carry_usdt"),
+        toGoUsdt = moneyString(root, "to_go_usdt"),
+        tradedTotal = moneyString(root, "traded_total"),
+        filledTrades = jsonNumber(root, "filled_trades")?.toInt() ?: 0,
+        pointsThisWeek = jsonNumber(root, "points_this_week")?.toInt() ?: 0,
+        recent = recent
+    )
+}
+
+/** The profile_link result, or null when missing or not ok. */
+fun profileLinkFromJson(root: JsonObject?): ProfileLinkData? {
+    if (root == null) return null
+    if (jsonBoolean(root, "ok") == false) return null
+    val created = jsonNumber(root, "created_at")?.toLong()
+        ?: parseCreatedAt(jsonString(root, "created_at"))
+    return ProfileLinkData(name = jsonString(root, "name"), createdAtEpochSec = created)
+}
+
+/**
+ * The board handle for a trader name: "@" plus the name in
+ * lowercase letters and numbers only, at most 15 characters.
+ * A name with nothing usable reads "@trader".
+ */
+fun handleForName(name: String?): String {
+    val slug = (name ?: "").lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(15)
+    return "@" + slug.ifBlank { "trader" }
+}
+
+/**
+ * The board label for a server display name. The server sends
+ * account names as entered, so a spaced name shows as given
+ * and a single-token name gains the @ prefix. The website
+ * renders the same rule, so both boards read identically.
+ */
+fun boardDisplayName(name: String?): String {
+    val clean = (name ?: "").trim().replace(Regex("\\s+"), " ")
+    if (clean.isEmpty()) return "@trader"
+    if (clean.startsWith("@") || clean.contains(" ")) return clean
+    return "@" + clean
+}
+
+/** The avatar letter for a trader name: its first usable letter. */
+fun avatarInitialForName(name: String?): String {
+    val slug = (name ?: "").filter { it.isLetterOrDigit() }
+    return slug.take(1).uppercase().ifBlank { "T" }
+}
+
+/**
+ * Which pastel the avatar circle wears. Deterministic from the
+ * name, so the same trader keeps the same colour on every
+ * screen and every refresh. The palette itself lives with the
+ * design tokens; this only picks the slot.
+ */
+fun avatarPastelIndex(name: String?, paletteSize: Int): Int {
+    if (paletteSize <= 0) return 0
+    val key = handleForName(name)
+    var hash = 0
+    for (ch in key) hash = hash * 31 + ch.code
+    return ((hash % paletteSize) + paletteSize) % paletteSize
+}
+
+/** A PnL money figure with its sign: "+$84.20", "-$52.30", "$0.00". */
+fun formatPnl(pnl: Double): String {
+    val abs = String.format(java.util.Locale.US, "%,.2f", kotlin.math.abs(pnl))
+    return when {
+        pnl > 0 -> "+$" + abs
+        pnl < 0 -> "-$" + abs
+        else -> "$" + abs
+    }
+}
+
+/** A PnL percentage with its sign, or empty when the server sent none. */
+fun formatPnlPct(pnlPct: Double?): String {
+    if (pnlPct == null || !pnlPct.isFinite()) return ""
+    val sign = if (pnlPct < 0) "-" else "+"
+    return sign + String.format(java.util.Locale.US, "%.1f", kotlin.math.abs(pnlPct)) + "%"
+}
+
+/**
+ * The quiet own-standing line under the tables, shown only when
+ * the reader has a rank but is outside the top rows. Null hides
+ * the line: in the top rows the highlighted row already says it,
+ * and with no rank there is nothing true to say.
+ */
+fun ownStandingText(me: BoardMe?): String? {
+    if (me == null || me.inTop) return null
+    val rank = me.rank ?: return null
+    val pct = formatPnlPct(me.pnlPct)
+    val pctPart = if (pct.isEmpty()) "" else " ($pct)"
+    return "Your day: " + formatPnl(me.pnl) + pctPart + " · Rank " + rank
+}
+
+/** "1 pt" for one point, "2 pts" otherwise, with the plus the
+ * recent list shows: "+1 pt", "+2 pts". */
+fun pointsDeltaText(delta: Int): String =
+    (if (delta >= 0) "+" else "") + delta + if (delta == 1 || delta == -1) " pt" else " pts"
+
+/** The points total with its word: "1 point", "128 points". */
+fun pointsTotalText(total: Int): String =
+    total.toString() + if (total == 1) " point" else " points"
+
+/**
+ * A whole-dollar figure for the points card: "$4" for "4.00",
+ * "$1,284" for "1284.00", "$4.50" when cents matter. The card
+ * speaks in whole dollars wherever the server figure is whole.
+ */
+fun fmtUsdWhole(amount: String): String {
+    val v = amount.trim().toDoubleOrNull() ?: return "$0"
+    if (!v.isFinite()) return "$0"
+    return if (v == kotlin.math.floor(v)) {
+        "$" + String.format(java.util.Locale.US, "%,.0f", v)
+    } else {
+        "$" + String.format(java.util.Locale.US, "%,.2f", v)
+    }
+}
+
+/**
+ * How far the carry is towards the next point, 0 to 1, for the
+ * progress bar. The next point needs carry plus to-go; a to-go
+ * of zero means the bar is full.
+ */
+fun pointsProgressFraction(carryUsdt: String, toGoUsdt: String): Float {
+    val carry = carryUsdt.trim().toDoubleOrNull() ?: return 0f
+    val toGo = toGoUsdt.trim().toDoubleOrNull() ?: return 0f
+    if (!carry.isFinite() || !toGo.isFinite()) return 0f
+    if (toGo <= 0.0) return 1f
+    if (carry <= 0.0) return 0f
+    return (carry / (carry + toGo)).toFloat().coerceIn(0f, 1f)
+}
+
+/** The asset code a market title names, for its logo. Null when
+ * the title names no known asset; the row then shows a letter. */
+fun assetCodeForMarketTitle(title: String): String? {
+    val t = title.lowercase()
+    return when {
+        "bitcoin" in t || t.contains("btc") -> "BTC"
+        "ethereum" in t || t.contains("eth") -> "ETH"
+        "solana" in t || t.contains("sol") -> "SOL"
+        "xrp" in t || "ripple" in t -> "XRP"
+        "dogecoin" in t || "doge" in t -> "DOGE"
+        "bnb" in t -> "BNB"
+        "hype" in t || "hyperliquid" in t -> "HYPE"
+        "zcash" in t || "zec" in t -> "ZEC"
+        else -> null
+    }
+}
+
+/** The board day runs on Lagos time; every board and points
+ * time on screen is read in that zone. */
+val LAGOS_ZONE: java.time.ZoneId = java.time.ZoneId.of("Africa/Lagos")
+
+/** "Updated 12:41" for the board header, in Lagos time. */
+fun boardUpdatedText(updatedAtEpochSec: Long?): String? {
+    if (updatedAtEpochSec == null) return null
+    val time = java.time.Instant.ofEpochSecond(updatedAtEpochSec)
+        .atZone(LAGOS_ZONE).toLocalTime()
+    return "Updated " + String.format(java.util.Locale.US, "%02d:%02d", time.hour, time.minute)
+}
+
+/** "7 Dec, 11:58" for a recent points row, in Lagos time. */
+fun recentPointDateText(atEpochSec: Long?): String {
+    if (atEpochSec == null) return ""
+    val dt = java.time.Instant.ofEpochSecond(atEpochSec).atZone(LAGOS_ZONE)
+    val month = dt.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.UK)
+    return dt.dayOfMonth.toString() + " " + month + ", " +
+        String.format(java.util.Locale.US, "%02d:%02d", dt.hour, dt.minute)
+}
+
+/** "Trading since December 2026" for the profile header, or
+ * null when the account creation time is unknown. */
+fun tradingSinceText(createdAtEpochSec: Long?): String? {
+    if (createdAtEpochSec == null || createdAtEpochSec <= 0) return null
+    val dt = java.time.Instant.ofEpochSecond(createdAtEpochSec).atZone(LAGOS_ZONE)
+    val month = dt.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.UK)
+    return "Trading since " + month + " " + dt.year
+}
+
+/**
  * Trading availability, decided from what the server actually said.
  * Unreachable covers a dead server, a lock page (401/403) and any
  * 5xx: the app cannot tell those apart and must not guess.
@@ -701,6 +1058,53 @@ class TradingRepository(
                 "Trading is not available right now. Please try again later.",
                 ambiguous = true
             )
+        }
+    }
+
+    /**
+     * The Daily PnL board. With a wallet and session the server
+     * can mark the reader's row and standing; without them the
+     * board is public. Null on trouble: the caller keeps the
+     * last board it showed rather than blanking it.
+     */
+    suspend fun loadLeaderboard(address: String?, session: String?): LeaderboardData? {
+        return try {
+            val r = api.leaderboard(
+                address = address?.takeIf { it.isNotBlank() },
+                session = session?.takeIf { it.isNotBlank() }
+            )
+            if (!r.isSuccessful) null else leaderboardFromJson(r.body())
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Prognos Points for a linked wallet. Null on trouble. */
+    suspend fun loadPoints(address: String, session: String): PointsData? {
+        return try {
+            val r = api.points(address = address, session = session)
+            if (!r.isSuccessful) null else pointsFromJson(r.body())
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Ties the signed-in account to the linked wallet on the
+     * server, so the board can name the trader. The account
+     * token proves the account; the session header proves the
+     * wallet link. Null on trouble; the caller retries on a
+     * later refresh, and nothing on screen depends on it.
+     */
+    suspend fun profileLink(address: String, session: String, authToken: String): ProfileLinkData? {
+        return try {
+            val r = api.profileLink(
+                session = session,
+                body = mapOf("address" to address, "auth_token" to authToken)
+            )
+            if (!r.isSuccessful) null else profileLinkFromJson(r.body())
+        } catch (e: Exception) {
+            null
         }
     }
 }

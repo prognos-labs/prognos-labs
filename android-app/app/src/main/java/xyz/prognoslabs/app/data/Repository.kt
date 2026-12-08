@@ -245,7 +245,10 @@ data class AuthState(
     val loading: Boolean = true,
     val loggedIn: Boolean = false,
     val name: String = "",
-    val email: String = ""
+    val email: String = "",
+    /** When the account was created, epoch seconds, when the
+     * server has said. Null hides the "Trading since" line. */
+    val createdAtEpochSec: Long? = null
 )
 
 /** An OTP step the auth screen is waiting on, if any. */
@@ -349,10 +352,12 @@ class AuthStore(
             is AuthCall.Ok -> {
                 val u = me.response.user
                 tokens.saveAuth(savedToken, u?.name ?: tokens.authName, u?.email ?: tokens.authEmail)
+                rememberCreated(u)
                 _state.value = AuthState(
                     loading = false, loggedIn = true,
                     name = u?.name ?: tokens.authName ?: "",
-                    email = u?.email ?: tokens.authEmail ?: ""
+                    email = u?.email ?: tokens.authEmail ?: "",
+                    createdAtEpochSec = storedCreated()
                 )
             }
             is AuthCall.ServerError -> {
@@ -365,10 +370,12 @@ class AuthStore(
                     if (retry is AuthCall.Ok) {
                         val u = retry.response.user
                         tokens.saveAuth(newToken, u?.name ?: tokens.authName, u?.email ?: tokens.authEmail)
+                        rememberCreated(u)
                         _state.value = AuthState(
                             loading = false, loggedIn = true,
                             name = u?.name ?: tokens.authName ?: "",
-                            email = u?.email ?: tokens.authEmail ?: ""
+                            email = u?.email ?: tokens.authEmail ?: "",
+                            createdAtEpochSec = storedCreated()
                         )
                         ok = true
                     }
@@ -381,11 +388,20 @@ class AuthStore(
                 // say accounts are not ready yet when it is tried.
                 _state.value = AuthState(
                     loading = false, loggedIn = true,
-                    name = tokens.authName ?: "", email = tokens.authEmail ?: ""
+                    name = tokens.authName ?: "", email = tokens.authEmail ?: "",
+                    createdAtEpochSec = storedCreated()
                 )
             }
         }
     }
+
+    /** Stores the account creation time when the server sent one. */
+    private fun rememberCreated(user: AuthUser?) {
+        parseCreatedAt(user?.createdAt)?.let { tokens.authCreatedAt = it }
+    }
+
+    /** The stored account creation time, or null when unknown. */
+    private fun storedCreated(): Long? = tokens.authCreatedAt.takeIf { it > 0 }
 
     private fun signOutLocal() {
         tokens.clearAuth()
@@ -425,9 +441,11 @@ class AuthStore(
                 if (!token.isNullOrBlank()) {
                     val u = r.response.user
                     tokens.saveAuth(token, u?.name, u?.email ?: email.trim())
+                    rememberCreated(u)
                     _state.value = AuthState(
                         loading = false, loggedIn = true,
-                        name = u?.name ?: "", email = u?.email ?: email.trim()
+                        name = u?.name ?: "", email = u?.email ?: email.trim(),
+                        createdAtEpochSec = storedCreated()
                     )
                     null
                 } else {
@@ -462,11 +480,13 @@ class AuthStore(
                     if (token.isNullOrBlank()) return "Something went wrong. Please try again."
                     val u = r.response.user
                     tokens.saveAuth(token, u?.name, u?.email ?: pending.email)
+                    rememberCreated(u)
                     _otpPending.value = null
                     pendingPassword = null
                     _state.value = AuthState(
                         loading = false, loggedIn = true,
-                        name = u?.name ?: "", email = u?.email ?: pending.email
+                        name = u?.name ?: "", email = u?.email ?: pending.email,
+                        createdAtEpochSec = storedCreated()
                     )
                     null
                 }

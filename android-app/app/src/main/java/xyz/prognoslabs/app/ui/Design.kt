@@ -218,6 +218,72 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
     }
 }
 
+/**
+ * The pastel avatar colours for board rows (v1.1.51). Pale fills
+ * with dark letters, readable on light and dark surfaces alike.
+ * The slot comes from the trader name hash, so a trader keeps
+ * one colour everywhere.
+ */
+val TraderAvatarPastels = listOf(
+    Color(0xFFE8D9A0),
+    Color(0xFFB7D3B0),
+    Color(0xFFC5CBE8),
+    Color(0xFFEBC4B8),
+    Color(0xFFC9D8CE),
+    Color(0xFFD8C7E0),
+    Color(0xFFBCD3DE),
+    Color(0xFFE3D7C3)
+)
+
+/** A trader avatar: the name initial on its pastel circle. The
+ * reader's own row wears the lime circle instead. */
+@Composable
+fun TraderAvatar(name: String, isYou: Boolean = false, sizeDp: Int = 36) {
+    val bg = if (isYou) Lime else TraderAvatarPastels[
+        xyz.prognoslabs.app.data.avatarPastelIndex(name, TraderAvatarPastels.size)
+    ]
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .background(bg, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            xyz.prognoslabs.app.data.avatarInitialForName(name),
+            fontSize = (sizeDp * 0.42f).sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF111111)
+        )
+    }
+}
+
+/** A small letterspaced pill, for the board TIED and YOU marks. */
+@Composable
+fun BoardPill(text: String, filled: Boolean) {
+    val c = appColors()
+    Box(
+        modifier = Modifier
+            .background(
+                if (filled) Lime else Color.Transparent,
+                RoundedCornerShape(20.dp)
+            )
+            .border(
+                1.dp,
+                if (filled) Lime else c.border,
+                RoundedCornerShape(20.dp)
+            )
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = if (filled) Color(0xFF111111) else c.grey
+        )
+    }
+}
+
 /** One clean empty state. No wall of text. */
 @Composable
 fun EmptyState(text: String) {

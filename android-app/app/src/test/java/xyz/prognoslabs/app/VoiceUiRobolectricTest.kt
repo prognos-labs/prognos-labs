@@ -346,7 +346,9 @@ class VoiceUiRobolectricTest {
         composeRule.onAllNodesWithText("Voice history").fetchSemanticsNodes().let { nodes ->
             assertEquals("No voice history text may remain anywhere in settings", 0, nodes.size)
         }
-        composeRule.onNodeWithText("Change password").assertIsDisplayed()
+        // v1.1.51: the points card sits above the account rows,
+        // so the change password row starts below the fold.
+        composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Help improve voice").performScrollTo().assertIsDisplayed()
     }
 
@@ -398,7 +400,9 @@ class VoiceUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Change password").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithText("Change password")[1].performClick()
+        // v1.1.51: the points card pushes the expanded button
+        // below the fold; scroll it into view before the tap.
+        composeRule.onAllNodesWithText("Change password")[1].performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()

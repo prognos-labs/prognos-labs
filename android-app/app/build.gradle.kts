@@ -15,7 +15,13 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 60
+        versionCode = 61
+        // v1.1.51: Prognos Points and the Daily PnL board (variant
+        // A, minimal and quiet). The home screen gains a Points
+        // row and the Daily PnL winners and losers tables; the
+        // profile gains the points card, the traded stats and
+        // recent points. Points land on filled trades only, 1
+        // point for every $10 traded, part amounts carry over.
         // v1.1.49: the UI audit fix build. Money truth: no fake
         // performance figures, real holdings and history, loading
         // states instead of dashes and false empty states, state
@@ -39,7 +45,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.50"
+        versionName = "1.1.51"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.

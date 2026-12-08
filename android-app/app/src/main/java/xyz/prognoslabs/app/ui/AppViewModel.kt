@@ -48,10 +48,12 @@ import xyz.prognoslabs.app.data.FxRatesStore
 import xyz.prognoslabs.app.data.GREETING_HELLO_ANSWER
 import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
 import xyz.prognoslabs.app.data.IGBO_CANNOT_HEAR_YET
+import xyz.prognoslabs.app.data.LeaderboardData
 import xyz.prognoslabs.app.data.LinkedReturn
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.data.OrderItem
 import xyz.prognoslabs.app.data.OtpPending
+import xyz.prognoslabs.app.data.PointsData
 import xyz.prognoslabs.app.data.PositionItem
 import xyz.prognoslabs.app.data.Repository
 import xyz.prognoslabs.app.data.resolvePlatformAnswer
@@ -160,6 +162,31 @@ data class WalletLinkState(
     // screen so a mismatch with the signing wallet is visible.
     val pendingAddress: String? = null
 )
+
+/**
+ * The Daily PnL board on the home screen (v1.1.51). Loading
+ * shows skeleton rows; Error shows a plain retry. A failed
+ * silent refresh keeps the last board instead of dropping to
+ * Error, so the board never blanks under the reader.
+ */
+sealed class LeaderboardUiState {
+    object Loading : LeaderboardUiState()
+    data class Content(val data: LeaderboardData) : LeaderboardUiState()
+    object Error : LeaderboardUiState()
+}
+
+/**
+ * Prognos Points on the home row and the profile (v1.1.51).
+ * NotLinked means no wallet session yet: points need a linked
+ * wallet, and the card says so plainly instead of showing a
+ * made-up zero.
+ */
+sealed class PointsUiState {
+    object Loading : PointsUiState()
+    object NotLinked : PointsUiState()
+    data class Content(val data: PointsData) : PointsUiState()
+    object Error : PointsUiState()
+}
 
 /**
  * Voice trading (v1.1.7). What the voice sheet is showing, if
@@ -361,6 +388,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _tradingDataLoaded = MutableStateFlow(false)
     val tradingDataLoaded: StateFlow<Boolean> = _tradingDataLoaded.asStateFlow()
 
+    /** The Daily PnL board (v1.1.51). */
+    private val _leaderboard = MutableStateFlow<LeaderboardUiState>(LeaderboardUiState.Loading)
+    val leaderboard: StateFlow<LeaderboardUiState> = _leaderboard.asStateFlow()
+
+    /** Prognos Points (v1.1.51). */
+    private val _points = MutableStateFlow<PointsUiState>(PointsUiState.Loading)
+    val points: StateFlow<PointsUiState> = _points.asStateFlow()
+
+    /** The account creation time from profile_link, when the
+     * auth state does not carry one. Feeds "Trading since". */
+    private val _profileLinkCreatedAt = MutableStateFlow<Long?>(null)
+
+    /** When the signed-in account was created, epoch seconds. */
+    val tradingSinceEpochSec: StateFlow<Long?> = combine(auth, _profileLinkCreatedAt) { a, linked ->
+        a.createdAtEpochSec ?: linked
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Guards the board and points refresh: one at a time. */
+    private val boardMutex = Mutex()
+
+    /** The wallet and account pair profile_link last ran for.
+     * The link runs once per session for each pair; a new
+     * sign-in or a new wallet runs it again. */
+    private var profileLinkKey: String? = null
+    private var profileLinkInFlight = false
+
     /** Trade panel: which side is picked per market. The pick stays put. */
     private val _tradeSides = MutableStateFlow<Map<String, TradeSide>>(emptyMap())
     val tradeSides: StateFlow<Map<String, TradeSide>> = _tradeSides.asStateFlow()
@@ -549,6 +602,19 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     init {
         voiceStore.loadVoiceLanguage()?.let { setVoiceLanguage(it, persist = false) }
         viewModelScope.launch { authStore.restore() }
+        // v1.1.51: tie the account to the linked wallet once
+        // both are present, on sign-in and on app start alike.
+        // maybeProfileLink throttles itself to once per pair.
+        viewModelScope.launch {
+            auth.collect { state ->
+                if (state.loggedIn) {
+                    maybeProfileLink()
+                } else if (!state.loading) {
+                    profileLinkKey = null
+                    _profileLinkCreatedAt.value = null
+                }
+            }
+        }
         // One-off auth notices (e.g. "Registration complete") come
         // from the store; show them on the auth screens.
         viewModelScope.launch {
@@ -699,6 +765,13 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _tradingState.value = TradingState.Unreachable
             _tradingDataLoaded.value = false
             _link.value = WalletLinkState()
+            // v1.1.51: points belong to the signed-in wallet, so
+            // they clear with the session. The board reloads
+            // without a reader row.
+            _points.value = PointsUiState.NotLinked
+            profileLinkKey = null
+            _profileLinkCreatedAt.value = null
+            refreshLeaderboardAndPoints()
         }
     }
 
@@ -876,6 +949,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     // A failed news fetch leaves the last headlines in
                     // place; the forecast simply skips the news part.
                     val newsJob = async { runCatching { repo.loadNews() }.getOrNull() }
+                    // v1.1.51: the Daily PnL board and Prognos
+                    // Points ride the same 30s home cadence, in
+                    // parallel with the market loads. A failure
+                    // keeps the last board on screen.
+                    val boardJob = async { runCatching { refreshLeaderboardAndPoints() } }
                     // Prices first: the ticker answers in ~1.5s while
                     // the markets list can take ~7s server-side.
                     tickerJob.await()?.let { ticker ->
@@ -910,6 +988,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     scoredJob.await()?.let { scored ->
                         _home.value = _home.value.copy(learnedScored = scored)
                     }
+                    boardJob.await()
                     _home.value = _home.value.copy(
                         loading = false,
                         error = markets == null && _home.value.markets.isEmpty()
@@ -1047,6 +1126,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _tradingState.value = state
             if (state is TradingState.Ready) {
                 loadTradingData(state.address, tokens.tradingSession ?: "")
+                // v1.1.51: a fresh wallet link is the other half
+                // of the profile link pair.
+                maybeProfileLink()
             } else {
                 _balance.value = null
                 _vaultBalance.value = null
@@ -1086,6 +1168,113 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _positions.value = positions
             _orders.value = orders
             _tradingDataLoaded.value = true
+        }
+    }
+
+    /**
+     * Loads the Daily PnL board and Prognos Points (v1.1.51).
+     * Runs on the 30s home cadence and on screen entry. The
+     * board loads with the wallet when one is linked, so the
+     * reader's row and standing can show; points need the
+     * wallet session. A failed load keeps the last content on
+     * screen and only reads as an error when nothing has loaded
+     * yet. One refresh at a time.
+     */
+    suspend fun refreshLeaderboardAndPoints() {
+        if (!boardMutex.tryLock()) return
+        try {
+            val address = tokens.linkedWallet?.takeIf { it.isNotBlank() }
+            val session = tokens.tradingSession?.takeIf { it.isNotBlank() }
+            coroutineScope {
+                val boardJob = async {
+                    tradingRepo.loadLeaderboard(
+                        address = if (session != null) address else null,
+                        session = session
+                    )
+                }
+                val pointsJob = async {
+                    if (address != null && session != null) {
+                        tradingRepo.loadPoints(address, session)
+                    } else null
+                }
+                val board = boardJob.await()
+                if (board != null) {
+                    _leaderboard.value = LeaderboardUiState.Content(board)
+                } else if (_leaderboard.value !is LeaderboardUiState.Content) {
+                    _leaderboard.value = LeaderboardUiState.Error
+                }
+                if (address == null || session == null) {
+                    if (_points.value !is PointsUiState.Content) {
+                        _points.value = PointsUiState.NotLinked
+                    }
+                } else {
+                    val pts = pointsJob.await()
+                    if (pts != null) {
+                        _points.value = PointsUiState.Content(pts)
+                    } else if (_points.value !is PointsUiState.Content) {
+                        _points.value = PointsUiState.Error
+                    }
+                }
+            }
+        } finally {
+            boardMutex.unlock()
+        }
+    }
+
+    /** The home screen opened: the board and points refresh now,
+     * not at the next 30s tick. */
+    fun onDashboardEntered() {
+        viewModelScope.launch { refreshLeaderboardAndPoints() }
+    }
+
+    /** The profile opened: points refresh now, and the account
+     * and wallet pair is tied if it has not been yet. */
+    fun onProfileEntered() {
+        maybeProfileLink()
+        viewModelScope.launch { refreshLeaderboardAndPoints() }
+    }
+
+    /** A plain retry from the board or points error state. */
+    fun retryLeaderboardAndPoints() {
+        if (_leaderboard.value is LeaderboardUiState.Error) {
+            _leaderboard.value = LeaderboardUiState.Loading
+        }
+        if (_points.value is PointsUiState.Error) {
+            _points.value = PointsUiState.Loading
+        }
+        viewModelScope.launch { refreshLeaderboardAndPoints() }
+    }
+
+    /**
+     * Ties the signed-in account to the linked wallet on the
+     * server (profile_link), once per session for each account
+     * and wallet pair. Runs when a sign-in completes, when a
+     * wallet link completes, and on app start when both are
+     * already present. A failure is silent and retries on the
+     * next trigger: nothing on screen waits on it, and the
+     * board simply names the trader once the link lands.
+     */
+    fun maybeProfileLink() {
+        val authToken = tokens.authToken?.takeIf { it.isNotBlank() } ?: return
+        if (!auth.value.loggedIn) return
+        val address = tokens.linkedWallet?.takeIf { it.isNotBlank() } ?: return
+        val session = tokens.tradingSession?.takeIf { it.isNotBlank() } ?: return
+        val key = address.lowercase() + "|" + authToken.hashCode()
+        if (profileLinkKey == key || profileLinkInFlight) return
+        profileLinkInFlight = true
+        viewModelScope.launch {
+            try {
+                val linked = tradingRepo.profileLink(address, session, authToken)
+                if (linked != null) {
+                    profileLinkKey = key
+                    linked.createdAtEpochSec?.let { _profileLinkCreatedAt.value = it }
+                    // The board can now name the reader: reload
+                    // it so the row and standing settle.
+                    refreshLeaderboardAndPoints()
+                }
+            } finally {
+                profileLinkInFlight = false
+            }
         }
     }
 

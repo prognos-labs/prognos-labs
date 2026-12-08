@@ -36,8 +36,37 @@ data class AuthUser(
     val id: String? = null,
     val name: String? = null,
     val email: String? = null,
-    @SerializedName("email_verified") val emailVerified: Boolean? = null
+    @SerializedName("email_verified") val emailVerified: Boolean? = null,
+    // v1.1.51: when the account was created, when the server
+    // sends it. Kept as text so an epoch number and an ISO date
+    // both read; parseCreatedAt turns it into epoch seconds.
+    @SerializedName("created_at") val createdAt: String? = null
 )
+
+/**
+ * An account creation time as epoch seconds, from whatever the
+ * server sent: epoch seconds, epoch milliseconds, an ISO date
+ * or an ISO date-time. Null when nothing readable was sent.
+ */
+fun parseCreatedAt(raw: String?): Long? {
+    val s = raw?.trim().orEmpty()
+    if (s.isEmpty()) return null
+    s.toLongOrNull()?.let { n ->
+        // Milliseconds since epoch are 13 digits today; seconds 10.
+        return if (n > 100_000_000_000L) n / 1000 else n
+    }
+    return try {
+        when {
+            s.contains("T") -> java.time.Instant.parse(
+                if (s.endsWith("Z") || s.contains("+") || s.lastIndexOf('-') > 9) s else s + "Z"
+            ).epochSecond
+            else -> java.time.LocalDate.parse(s.take(10))
+                .atStartOfDay(java.time.ZoneId.of("Africa/Lagos")).toEpochSecond()
+        }
+    } catch (e: Exception) {
+        null
+    }
+}
 
 data class AuthResponse(
     val ok: Boolean? = null,

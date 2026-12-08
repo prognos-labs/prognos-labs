@@ -81,7 +81,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -94,7 +97,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.prognoslabs.app.BuildConfig
 import xyz.prognoslabs.app.data.AppConfig
+import xyz.prognoslabs.app.data.BoardRow
 import xyz.prognoslabs.app.data.DisplayCurrency
+import xyz.prognoslabs.app.data.PointsData
+import xyz.prognoslabs.app.data.RecentPoint
+import xyz.prognoslabs.app.data.assetCodeForMarketTitle
+import xyz.prognoslabs.app.data.boardUpdatedText
+import xyz.prognoslabs.app.data.fmtUsdWhole
+import xyz.prognoslabs.app.data.formatPnl
+import xyz.prognoslabs.app.data.formatPnlPct
+import xyz.prognoslabs.app.data.boardDisplayName
+import xyz.prognoslabs.app.data.handleForName
+import xyz.prognoslabs.app.data.ownStandingText
+import xyz.prognoslabs.app.data.pointsDeltaText
+import xyz.prognoslabs.app.data.pointsProgressFraction
+import xyz.prognoslabs.app.data.recentPointDateText
+import xyz.prognoslabs.app.data.tradingSinceText
 import xyz.prognoslabs.app.data.MarketFilter
 import xyz.prognoslabs.app.data.PAGE_SIZE
 import xyz.prognoslabs.app.data.TradeSide
@@ -620,6 +638,11 @@ fun DashboardScreen(
     val tickerChg = remember(home.ticker) { home.ticker.mapNotNull { a -> a.chg24?.let { a.asset to it } }.toMap() }
     val balance by vm.balance.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
+    val leaderboard by vm.leaderboard.collectAsState()
+    val points by vm.points.collectAsState()
+    // v1.1.51: the board and points refresh on entry, then ride
+    // the 30s home cadence.
+    LaunchedEffect(Unit) { vm.onDashboardEntered() }
     val positions by vm.positions.collectAsState()
     val tradingDataError by vm.tradingDataError.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
@@ -787,6 +810,20 @@ fun DashboardScreen(
                 }
                 Spacer(modifier = Modifier.height(SectionGap))
             }
+            // v1.1.51 (variant A): the Points row and the Daily
+            // PnL board sit under the balance area, before the
+            // lower sections.
+            item {
+                PointsRow(points = points, onClick = onOpenSettings)
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+            item {
+                DailyPnlSection(
+                    state = leaderboard,
+                    onRetry = { vm.retryLeaderboardAndPoints() }
+                )
+                Spacer(modifier = Modifier.height(SectionGap))
+            }
             item {
                 if (positions.size > 3) {
                     SectionHeader("Your positions", "See all", onOpenPortfolio)
@@ -871,6 +908,398 @@ fun DashboardScreen(
             VaultInfoDialog(onDismiss = { showVaultInfo = false })
         }
     }
+    }
+}
+
+/** The gain colour on this theme: lime on dark, the readable
+ * green on light. Losses keep the theme ask colour. */
+private fun pnlPositiveColor(c: AppColors): Color = if (c.isDark) Lime else c.bid
+
+/** The points accent on this theme: lime on dark, green on light. */
+private fun pointsAccent(c: AppColors): Color = if (c.isDark) Lime else c.bid
+
+/** The home Points row (v1.1.51, variant A): the label left,
+ * the lime total right, a chevron into the profile. */
+@Composable
+fun PointsRow(points: PointsUiState, onClick: () -> Unit) {
+    val c = appColors()
+    val description = when (points) {
+        is PointsUiState.Content -> "Prognos Points, " + points.data.pointsTotal + " points. Open profile."
+        is PointsUiState.NotLinked -> "Prognos Points. Link a wallet to earn points. Open profile."
+        is PointsUiState.Error -> "Prognos Points unavailable. Open profile."
+        is PointsUiState.Loading -> "Prognos Points loading. Open profile."
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = c.border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClickLabel = "Open profile") { onClick() }
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Prognos Points",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                modifier = Modifier.weight(1f)
+            )
+            when (points) {
+                is PointsUiState.Content -> {
+                    Text(
+                        points.data.pointsTotal.toString(),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PrognosMonoFamily,
+                        color = pointsAccent(c)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("pts", fontSize = 13.sp, color = c.grey)
+                }
+                is PointsUiState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(14.dp)
+                            .background(c.surface2, RoundedCornerShape(4.dp))
+                    )
+                }
+                is PointsUiState.NotLinked -> {
+                    Text("Link wallet", fontSize = 13.sp, color = c.grey)
+                }
+                is PointsUiState.Error -> {
+                    Text("Unavailable", fontSize = 13.sp, color = c.grey)
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                Icons.Filled.ChevronRight,
+                contentDescription = null,
+                tint = c.grey,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        HorizontalDivider(color = c.border)
+    }
+}
+
+/** The Daily PnL board (v1.1.51, variant A): the TODAY header
+ * with the Auto-refresh mark, the winners and losers tables, the quiet
+ * own-standing line and the Lagos time note. */
+@Composable
+fun DailyPnlSection(state: LeaderboardUiState, onRetry: () -> Unit) {
+    val c = appColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "TODAY",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                    color = c.grey
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    "Daily PnL",
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = c.ink
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(Lime, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Auto-refresh", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                }
+                val updated = (state as? LeaderboardUiState.Content)
+                    ?.let { boardUpdatedText(it.data.updatedAtEpochSec) }
+                if (updated != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(updated, fontSize = 12.sp, color = c.grey)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        when (state) {
+            is LeaderboardUiState.Loading -> BoardSkeletonRows(count = 4)
+            is LeaderboardUiState.Error -> {
+                Text(
+                    "The board could not be loaded. Check your connection and try again.",
+                    fontSize = 14.sp,
+                    color = c.grey
+                )
+                TextAction("Try again", onClick = onRetry, center = false)
+            }
+            is LeaderboardUiState.Content -> {
+                val data = state.data
+                if (data.empty) {
+                    Text(
+                        "No trades yet today. The board opens with the first settled trade.",
+                        fontSize = 14.sp,
+                        color = c.grey
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    BoardSkeletonRows(count = 3, placeholder = true)
+                } else {
+                    if (data.winners.isNotEmpty()) {
+                        BoardTable(
+                            title = "WINNERS",
+                            sideNote = "Top 5 today",
+                            rows = data.winners,
+                            winners = true
+                        )
+                    }
+                    if (data.losers.isNotEmpty()) {
+                        if (data.winners.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+                        BoardTable(
+                            title = "LOSERS",
+                            sideNote = "Largest loss first",
+                            rows = data.losers,
+                            winners = false
+                        )
+                    }
+                    ownStandingText(data.me)?.let { standing ->
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = c.border)
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(standing, fontSize = 13.sp, color = c.grey)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Daily PnL in Lagos time. Refreshes as trades settle. " +
+                "Tied traders share a rank. First to the figure is listed first.",
+            fontSize = 13.sp,
+            color = c.grey
+        )
+    }
+}
+
+/** One board table: the section head, the column head, the rows. */
+@Composable
+private fun BoardTable(title: String, sideNote: String, rows: List<BoardRow>, winners: Boolean) {
+    val c = appColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.4.sp,
+                color = c.ink
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(c.border)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(sideNote, fontSize = 12.sp, color = c.grey)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("#", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.grey, modifier = Modifier.width(28.dp))
+            Spacer(modifier = Modifier.width(46.dp))
+            Text(
+                "TRADER",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = c.grey,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "PNL",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = c.grey,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(92.dp)
+            )
+            Text(
+                "%",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = c.grey,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(62.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        for ((index, row) in rows.withIndex()) {
+            if (index > 0) HorizontalDivider(color = c.border)
+            BoardRowView(row = row, winners = winners)
+        }
+    }
+}
+
+/** One board row. The reader's row sits on a lime tint with a
+ * lime edge and the YOU pill; a shared rank carries TIED. */
+@Composable
+private fun BoardRowView(row: BoardRow, winners: Boolean) {
+    val c = appColors()
+    val figureColor = if (winners) pnlPositiveColor(c) else c.ask
+    val pct = formatPnlPct(row.pnlPct)
+    val handle = boardDisplayName(row.name)
+    val rowDescription = buildString {
+        append("Rank ")
+        append(row.rank)
+        append(", ")
+        append(handle)
+        if (row.tied) append(", tied")
+        if (row.you) append(", you")
+        append(", ")
+        append(formatPnl(row.pnl))
+        if (pct.isNotEmpty()) {
+            append(", ")
+            append(pct)
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .then(
+                if (row.you) {
+                    Modifier.background(
+                        if (c.isDark) Color(0xFF232B12) else Color(0xFFF1F6DE),
+                        RoundedCornerShape(10.dp)
+                    )
+                } else Modifier
+            )
+            .semantics { contentDescription = rowDescription }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (row.you) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(36.dp)
+                    .background(if (c.isDark) Lime else Color(0xFF7CB518), RoundedCornerShape(2.dp))
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+        }
+        Text(
+            row.rank.toString(),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PrognosMonoFamily,
+            color = c.ink,
+            modifier = Modifier.width(if (row.you) 20.dp else 28.dp)
+        )
+        TraderAvatar(name = row.name, isYou = row.you)
+        Spacer(modifier = Modifier.width(10.dp))
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                handle,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (row.tied) {
+                Spacer(modifier = Modifier.width(8.dp))
+                BoardPill("TIED", filled = false)
+            }
+            if (row.you) {
+                Spacer(modifier = Modifier.width(8.dp))
+                BoardPill("YOU", filled = true)
+            }
+        }
+        Text(
+            formatPnl(row.pnl),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PrognosMonoFamily,
+            color = figureColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(92.dp)
+        )
+        Text(
+            pct,
+            fontSize = 13.sp,
+            fontFamily = PrognosMonoFamily,
+            color = figureColor,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(62.dp)
+        )
+    }
+}
+
+/** Quiet placeholder rows for the loading and empty board. */
+@Composable
+private fun BoardSkeletonRows(count: Int, placeholder: Boolean = false) {
+    val c = appColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        for (i in 1..count) {
+            if (i > 1) HorizontalDivider(color = c.border)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (placeholder) i.toString() else "",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PrognosMonoFamily,
+                    color = c.grey2,
+                    modifier = Modifier.width(28.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(c.surface2, CircleShape)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Box(
+                    modifier = Modifier
+                        .width(90.dp)
+                        .height(12.dp)
+                        .background(c.surface2, RoundedCornerShape(6.dp))
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .width(56.dp)
+                        .height(12.dp)
+                        .background(c.surface2, RoundedCornerShape(6.dp))
+                )
+            }
+        }
     }
 }
 
@@ -1496,6 +1925,358 @@ fun SettingsDropDownRow(
     }
 }
 
+/**
+ * The profile points area (v1.1.51, variant A): the Prognos
+ * Points card with the carry progress, the traded stats row,
+ * recent points from filled trades, and the filled-only note.
+ */
+@Composable
+fun ProfilePointsSection(state: PointsUiState, onRetry: () -> Unit) {
+    val c = appColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = c.surface),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(Lime, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        "PROGNOS POINTS",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = c.grey
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                when (state) {
+                    is PointsUiState.Loading -> {
+                        Box(
+                            modifier = Modifier
+                                .width(120.dp)
+                                .height(44.dp)
+                                .background(c.surface2, RoundedCornerShape(8.dp))
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(14.dp)
+                                .background(c.surface2, RoundedCornerShape(6.dp))
+                        )
+                    }
+                    is PointsUiState.NotLinked -> {
+                        Text(
+                            "Link a wallet to start earning points.",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = c.ink
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            "1 point for every $10 traded. Points land when a trade fills.",
+                            fontSize = 14.sp,
+                            color = c.grey
+                        )
+                    }
+                    is PointsUiState.Error -> {
+                        Text(
+                            "Your points could not be loaded. Check your connection and try again.",
+                            fontSize = 14.sp,
+                            color = c.grey
+                        )
+                        TextAction("Try again", onClick = onRetry, center = false)
+                    }
+                    is PointsUiState.Content -> PointsCardBody(data = state.data)
+                }
+            }
+        }
+        if (state is PointsUiState.Content) {
+            val data = state.data
+            Spacer(modifier = Modifier.height(20.dp))
+            PointsStatsRow(data = data)
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "RECENT POINTS",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.4.sp,
+                    color = c.ink
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(1.dp)
+                        .background(c.border)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text("Filled trades only", fontSize = 12.sp, color = c.grey)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            if (data.recent.isEmpty()) {
+                Text(
+                    "No points yet. Your first filled trade earns points here.",
+                    fontSize = 14.sp,
+                    color = c.grey,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+            } else {
+                for ((index, recent) in data.recent.withIndex()) {
+                    if (index > 0) HorizontalDivider(color = c.border)
+                    RecentPointRow(recent = recent)
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Points are earned on filled trades only. An order that does not fill earns nothing.",
+            fontSize = 13.sp,
+            color = c.grey
+        )
+    }
+}
+
+/** The points card body: the big total, the earn line, the
+ * carry progress and the carry-over note. */
+@Composable
+private fun PointsCardBody(data: PointsData) {
+    val c = appColors()
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(
+            data.pointsTotal.toString(),
+            fontSize = 56.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = c.ink
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            if (data.pointsTotal == 1) "point" else "points",
+            fontSize = 16.sp,
+            color = c.grey,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
+                append("1 point for every $10 traded.")
+            }
+            append(" Points land when a trade fills.")
+        },
+        fontSize = 15.sp,
+        color = c.grey
+    )
+    Spacer(modifier = Modifier.height(18.dp))
+    val fraction = pointsProgressFraction(data.carryUsdt, data.toGoUsdt)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .background(if (c.isDark) c.surface2 else c.border, RoundedCornerShape(3.dp))
+            .semantics {
+                contentDescription = fmtUsdWhole(data.carryUsdt) +
+                    " traded towards your next point, " + fmtUsdWhole(data.toGoUsdt) + " to go"
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .height(6.dp)
+                .background(pointsAccent(c), RoundedCornerShape(3.dp))
+        )
+    }
+    Spacer(modifier = Modifier.height(8.dp))
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
+                    append(fmtUsdWhole(data.carryUsdt))
+                }
+                append(" traded towards your next point")
+            },
+            fontSize = 13.sp,
+            color = c.grey,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            fmtUsdWhole(data.toGoUsdt) + " to go",
+            fontSize = 13.sp,
+            color = c.grey
+        )
+    }
+    Spacer(modifier = Modifier.height(14.dp))
+    val carryValue = data.carryUsdt.trim().toDoubleOrNull() ?: 0.0
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (c.isDark) Color(0xFF232B12) else Color(0xFFF1F6DE),
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                1.dp,
+                if (c.isDark) Color(0xFF3A4A1C) else Color(0xFFD9E8B4),
+                RoundedCornerShape(12.dp)
+            )
+            .padding(14.dp)
+    ) {
+        Row {
+            Box(
+                modifier = Modifier
+                    .padding(top = 5.dp)
+                    .size(8.dp)
+                    .background(Lime, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
+                        append("Part amounts carry over.")
+                    }
+                    if (carryValue > 0) {
+                        append(" " + fmtUsdWhole(data.carryUsdt) + " of your next $10 is already traded.")
+                    } else {
+                        append(" Every part amount counts towards your next point.")
+                    }
+                },
+                fontSize = 14.sp,
+                color = c.grey
+            )
+        }
+    }
+}
+
+/** The three traded stats under the points card. */
+@Composable
+private fun PointsStatsRow(data: PointsData) {
+    val c = appColors()
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = c.border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PointsStat(
+                value = fmtUsdWhole(data.tradedTotal),
+                label = "TRADED IN TOTAL",
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(36.dp)
+                    .background(c.border)
+            )
+            PointsStat(
+                value = data.filledTrades.toString(),
+                label = "FILLED TRADES",
+                modifier = Modifier.weight(1f)
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(36.dp)
+                    .background(c.border)
+            )
+            PointsStat(
+                value = data.pointsThisWeek.toString(),
+                label = "POINTS THIS WEEK",
+                modifier = Modifier.weight(1f)
+            )
+        }
+        HorizontalDivider(color = c.border)
+    }
+}
+
+@Composable
+private fun PointsStat(value: String, label: String, modifier: Modifier = Modifier) {
+    val c = appColors()
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = c.grey,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+/** One recent points row: the market, the date, the traded
+ * amount and the points it earned. */
+@Composable
+private fun RecentPointRow(recent: RecentPoint) {
+    val c = appColors()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val code = assetCodeForMarketTitle(recent.marketTitle)
+        if (code != null) {
+            AssetLogo(code, 36)
+        } else {
+            TraderAvatar(name = recent.marketTitle)
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                recent.marketTitle,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            val date = recentPointDateText(recent.atEpochSec)
+            if (date.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(date, fontSize = 13.sp, color = c.grey)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                fmtUsdWhole(recent.amount) + " traded",
+                fontSize = 13.sp,
+                color = c.grey
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                pointsDeltaText(recent.pointsDelta),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PrognosMonoFamily,
+                color = pointsAccent(c)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
@@ -1513,6 +2294,10 @@ fun SettingsScreen(
     val feedbackOptIn by vm.voiceFeedbackOptIn.collectAsState()
     val voiceLanguage by vm.voiceLanguage.collectAsState()
     val crashReport by vm.lastCrashReport.collectAsState()
+    val points by vm.points.collectAsState()
+    val tradingSince by vm.tradingSinceEpochSec.collectAsState()
+    // v1.1.51: points refresh on entry, then ride the home cadence.
+    LaunchedEffect(Unit) { vm.onProfileEntered() }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
     val tradeSizeBringIntoView = remember { BringIntoViewRequester() }
@@ -1568,11 +2353,27 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (auth.name.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(handleForName(auth.name), fontSize = 14.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    tradingSinceText(tradingSince)?.let { since ->
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(since, fontSize = 13.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(auth.email, fontSize = 14.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        // v1.1.51 (variant A): the points card, the traded stats
+        // and recent points sit at the top, under the profile
+        // header. Every existing settings row below stays as it was.
+        ProfilePointsSection(
+            state = points,
+            onRetry = { vm.retryLeaderboardAndPoints() }
+        )
         Spacer(modifier = Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
