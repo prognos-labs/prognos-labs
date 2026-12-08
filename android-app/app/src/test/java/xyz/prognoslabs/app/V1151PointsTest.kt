@@ -192,6 +192,8 @@ class V1151PointsTest {
         assertEquals("Daniel O", boardDisplayName("Daniel O"))
         assertEquals("Trader AB12", boardDisplayName("Trader AB12"))
         assertEquals("@northline", boardDisplayName("northline"))
+        // Case is kept as entered, exactly as the website renders it.
+        assertEquals("@Northline", boardDisplayName("Northline"))
         assertEquals("@samuel_o", boardDisplayName("@samuel_o"))
         assertEquals("@trader", boardDisplayName(""))
         assertEquals("@trader", boardDisplayName(null))
@@ -291,6 +293,7 @@ class V1151PointsTest {
         val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
         assertTrue(screens.contains("\"Prognos Points\""))
         assertTrue(screens.contains("\"Daily PnL\""))
+        assertTrue(screens.contains("\"Auto-refresh\""))
         assertTrue(screens.contains("\"WINNERS\""))
         assertTrue(screens.contains("\"LOSERS\""))
         assertTrue(screens.contains("Top 5 today"))

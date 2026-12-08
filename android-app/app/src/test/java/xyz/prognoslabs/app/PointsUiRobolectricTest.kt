@@ -187,10 +187,15 @@ class PointsUiRobolectricTest {
         composeRule.onNodeWithText("Prognos Points").assertIsDisplayed()
         composeRule.onNodeWithText("128").assertIsDisplayed()
         composeRule.onNodeWithText("Daily PnL").assertIsDisplayed()
+        composeRule.onNodeWithText("Auto-refresh").assertIsDisplayed()
         composeRule.onNodeWithText("Updated 12:41").assertIsDisplayed()
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
-        composeRule.onNodeWithText("@northline").assertIsDisplayed()
+        // Board names render as entered: a single token gains
+        // the @ prefix with its case kept, a spaced name shows
+        // as given. This matches the website board rule.
+        composeRule.onNodeWithText("@Northline").assertIsDisplayed()
+        composeRule.onNodeWithText("Kemi Trades").assertIsDisplayed()
         composeRule.onNodeWithText("+$84.20").assertIsDisplayed()
         composeRule.onNodeWithText("+18.4%").assertIsDisplayed()
         // Both tied rows carry the pill.
