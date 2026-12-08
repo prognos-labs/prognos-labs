@@ -46,8 +46,8 @@ class V1122Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     // ---- Error 1: "can you take a trade for me" must not refuse ----
@@ -113,7 +113,9 @@ class V1122Test {
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
         // A conversational answer is put on the sheet as text.
-        assertTrue(vm.contains("_voiceSheet.value = VoiceSheet.Conversation(answer)"))
+        // v1.1.52: balance and price answers also carry their
+        // big-number card above the text.
+        assertTrue(vm.contains("_voiceSheet.value = VoiceSheet.Conversation(answer, answerCardFor(parsed.question))"))
         // The mic reopens right after the text appears.
         assertTrue(vm.contains("restartListening()"))
         // Nothing is spoken anywhere in the view model.
@@ -138,8 +140,13 @@ class V1122Test {
     // ---- Speed: the cloud capture ends sooner ----
 
     @Test
-    fun captureEndsAfter1200msOfSilence() {
-        assertTrue(VoiceEngine.shouldStopCapture(true, 1200L))
-        assertFalse(VoiceEngine.shouldStopCapture(true, 1199L))
+    fun captureEndsAfterAdaptiveSilence() {
+        // v1.1.52: the default threshold is the long-turn
+        // 1000 ms; short turns stop at 450 ms and short answers
+        // at 400 ms through the gate's adaptive value.
+        assertTrue(VoiceEngine.shouldStopCapture(true, 1000L))
+        assertFalse(VoiceEngine.shouldStopCapture(true, 999L))
+        assertTrue(VoiceEngine.shouldStopCapture(true, 450L, 450L))
+        assertTrue(VoiceEngine.shouldStopCapture(true, 400L, 400L))
     }
 }

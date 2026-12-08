@@ -2,7 +2,6 @@ package xyz.prognoslabs.app.data
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -12,7 +11,6 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Query
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /**
  * Trading client. Every call goes through api.php on prognoslabs.xyz;
@@ -144,12 +142,10 @@ interface TradingApi {
 fun createTradingApi(baseUrl: String = AppConfig.TRADING_BASE_URL): TradingApi {
     // v1.1.2: 8s connect / 10s read (was 20s / 30s). Same reason as
     // the market client: fail fast, let the cache cover the gap.
-    val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .certificatePinner(CertificatePins.pinner())
-        .build()
+    // v1.1.52: the client comes from the shared pool in
+    // HttpClients, with those timeouts and the certificate pins
+    // carried over unchanged.
+    val client = HttpClients.apiClient()
     val root = baseUrl.substringBeforeLast("/") + "/"
     return Retrofit.Builder()
         .baseUrl(root)

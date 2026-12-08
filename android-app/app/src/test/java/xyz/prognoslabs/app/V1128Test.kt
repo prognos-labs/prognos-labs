@@ -75,18 +75,29 @@ class V1128Test {
     @Test
     fun versionIs1128() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
-    // ---- The silence that ends a turn: 1200 ms, not 750/800 ----
+    // ---- The silence that ends a turn ----
 
     @Test
-    fun silenceToStopIs1200() {
+    fun silenceToStopIsAdaptive() {
+        // v1.1.52: one fixed 1200 ms wait became adaptive in
+        // VoiceGate, shared by both paths so they cannot drift:
+        // 400 ms short answers, 450 ms short turns, 700 ms mid
+        // turns, 1000 ms long turns. The two-sentence pause this
+        // test originally protected (v1.1.28) survives on mid
+        // and long turns; VoiceGateTest pins the paused cases.
+        val gate = readSource("app/src/main/java/xyz/prognoslabs/app/voice/VoiceGate.kt")
+        assertTrue(gate.contains("const val SHORT_ANSWER_SILENCE_MS = 400L"))
+        assertTrue(gate.contains("const val SHORT_TURN_SILENCE_MS = 450L"))
+        assertTrue(gate.contains("const val MID_TURN_SILENCE_MS = 700L"))
+        assertTrue(gate.contains("const val LONG_TURN_SILENCE_MS = 1000L"))
         val engine = readSource("app/src/main/java/xyz/prognoslabs/app/ui/VoiceEngine.kt")
-        assertTrue(engine.contains("CAPTURE_SILENCE_TO_STOP_MS = 1200L"))
+        assertTrue(engine.contains("gate.silenceThresholdMs(shortAnswer)"))
         val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt")
-        assertTrue(recognizer.contains("SILENCE_TO_FINAL_MS = 1200L"))
+        assertTrue(recognizer.contains("gate.shouldFinalize(now, elapsedMs, shortAnswer)"))
     }
 
     // ---- Fix 1: the Portuguese mishearing, scored per language ----

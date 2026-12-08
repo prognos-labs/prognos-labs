@@ -124,11 +124,12 @@ fun platformAnswer(lowerText: String, language: VoiceLanguage = VoiceLanguage.EN
             "Trading is open now."
 
         // Topic 9: What the voice cannot do
-        t.contains("what should i buy") || t.contains("give me a pick") || t.contains("financial advice") ||
+        t.contains("what should i buy") || t.contains("should i buy") || t.contains("should i sell") ||
+            t.contains("should i trade") || t.contains("give me a pick") || t.contains("financial advice") ||
             t.contains("without asking") || t.contains("cannot do") || t.contains("can't do") || t.contains("limits") ->
             "I never trade without a read back and a yes from you. I never create or settle a market, and I cannot give financial advice or tell you what to buy. " +
                 "I never name the liquidity backer or state a fee percentage, only that there is a small fee on every trade. " +
-                "If you want, I can explain how a market works instead."
+                "If you want, I can show you the price and the forecast for a market instead."
 
         isPrognos(t) && (t.contains("what is") || t.contains("what are") ||
             t.contains("what's") || t.contains("whats") || t.contains("what does") ||
@@ -163,6 +164,13 @@ fun platformAnswer(lowerText: String, language: VoiceLanguage = VoiceLanguage.EN
         t.contains("wallet") && (t.contains("link") || t.contains("connect") || t.contains("how") || t.trim() == "wallet") ->
             "Prognos Labs is non-custodial. You link your own wallet and keep your own keys. " +
                 "We never see your private key and we never hold your funds."
+        // "How do I withdraw?" Voice intent fix: withdraw guidance
+        // matching the app withdraw flow. A withdraw command opens
+        // the withdraw flow instead (see the parser).
+        t.contains("withdraw") ->
+            "To withdraw, open your wallet and tap Withdraw. Withdrawals pay USDT to your own wallet. " +
+                "Network fees apply: up to 0.2 USDT on BSC, up to 2 USDT on Ethereum, up to 0.5 USDT on Arbitrum. " +
+                "You receive at least the amount minus the fee."
         // "How do I deposit?"
         t.contains("deposit") ->
             "Deposits are USDT on BSC, onchain, through your own wallet. You sign the deposit " +
@@ -264,7 +272,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "El trading está abierto. Dime el mercado, tu lado, el precio y la cantidad, y te leeré la orden antes de que pase nada."
             has("trading cerrado") ->
                 "El trading está abierto ahora."
-            has("qué debería comprar", "que deberia comprar", "consejo", "sin preguntar", "qué no puedes hacer", "que no puedes hacer") ->
+            has("qué debería comprar", "que deberia comprar", "debería comprar", "deberia comprar", "debería vender", "deberia vender", "debería operar", "deberia operar", "consejo", "sin preguntar", "qué no puedes hacer", "que no puedes hacer") ->
                 "Nunca opero sin leer la orden y recibir tu sí. Nunca creo ni resuelvo un mercado, y no doy consejos financieros ni digo qué comprar. Nunca nombro al proveedor de liquidez ni doy un porcentaje de comisión, solo que hay una pequeña comisión en cada operación. Si quieres, te explico cómo funciona el mercado."
             isPrognos(t) && has("qué es", "que es", "qué son", "cuéntame", "cuentame", "dime", "sobre") ->
                 "Prognos Labs es un mercado de predicción con pronósticos de IA. Cada mercado lleva un pronóstico corto en lenguaje sencillo, y cuando el mercado se resuelve el pronóstico se puntúa contra el resultado real, así el siguiente es mejor. Las personas deciden cada mercado. Nuestra IA nunca crea ni resuelve uno. Los usuarios guardan sus propias billeteras y claves, nunca guardamos sus fondos."
@@ -272,6 +280,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Cada mercado lleva un pronóstico corto que explica lo que está pasando y lo que puede venir después. Cuando el mercado se resuelve con el resultado real, el pronóstico se puntúa contra ese resultado, así el siguiente es mejor. Las personas deciden cada mercado. Nuestra IA nunca crea ni resuelve uno."
             has("billetera", "cartera") && has("vincular", "conectar", "cómo", "como") ->
                 "Prognos Labs no guarda fondos. Vinculas tu propia billetera y guardas tus propias claves. Nunca vemos tu clave privada y nunca guardamos tus fondos."
+            has("retirar", "retiro", "sacar dinero") ->
+                "Para retirar, abre tu billetera y toca Retirar. Los retiros pagan USDT a tu propia billetera. Se aplican comisiones de red: hasta 0.2 USDT en BSC, hasta 2 USDT en Ethereum, hasta 0.5 USDT en Arbitrum. Recibes al menos la cantidad menos la comisión."
             has("depósito", "deposito", "depositar") ->
                 "Los depósitos son USDT en BSC, en cadena, a través de tu propia billetera. Firmas el depósito desde tu billetera, y los fondos siguen siendo tuyos."
             has("lanzamiento", "cuándo abre", "cuando abre", "apertura") ->
@@ -301,7 +311,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Le trading est ouvert. Dis-moi le marché, ton côté, le prix et le montant, et je te relirai l'ordre avant qu'il ne se passe quoi que ce soit."
             has("trading fermé", "trading ferme") ->
                 "Le trading est ouvert maintenant."
-            has("quoi acheter", "conseil", "sans demander", "ce que tu ne peux pas faire") ->
+            has("quoi acheter", "dois-je acheter", "dois je acheter", "dois-je vendre", "dois je vendre", "conseil", "sans demander", "ce que tu ne peux pas faire") ->
                 "Je ne trade jamais sans relecture et sans ton oui. Je ne crée ni ne règle aucun marché, et je ne donne pas de conseil financier ni de choix d'achat. Je ne nomme jamais le fournisseur de liquidité ni de pourcentage de frais, seulement qu'il y a une petite commission sur chaque opération. Si tu veux, je peux t'expliquer comment fonctionne le marché."
             isPrognos(t) && has("c'est quoi", "qu'est-ce que", "qu est-ce que", "dis-moi", "dis moi", "à propos", "a propos") ->
                 "Prognos Labs est un marché de prédiction avec des prévisions IA. Chaque marché porte une prévision courte en langage simple, et quand le marché se résout la prévision est notée contre le vrai résultat, pour que la suivante soit meilleure. Ce sont les gens qui décident de chaque marché. Notre IA n'en crée ni n'en résout jamais. Les utilisateurs gardent leurs propres portefeuilles et clés, nous ne gardons jamais leurs fonds."
@@ -309,6 +319,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Chaque marché porte une prévision courte qui explique ce qui se passe et ce qui peut venir ensuite. Quand le marché se résout sur le vrai résultat, la prévision est notée contre ce résultat, pour que la suivante soit meilleure. Ce sont les gens qui décident de chaque marché. Notre IA n'en crée ni n'en résout jamais."
             has("portefeuille") && has("lier", "connecter", "comment") ->
                 "Prognos Labs ne garde pas les fonds. Vous liez votre propre portefeuille et gardez vos propres clés. Nous ne voyons jamais votre clé privée et nous ne gardons jamais vos fonds."
+            has("retirer", "retrait") ->
+                "Pour retirer, ouvre ton portefeuille et touche Retirer. Les retraits paient des USDT vers ton propre portefeuille. Des frais de réseau s'appliquent : jusqu'à 0.2 USDT sur BSC, jusqu'à 2 USDT sur Ethereum, jusqu'à 0.5 USDT sur Arbitrum. Tu reçois au moins le montant moins les frais."
             has("dépôt", "depot", "déposer", "deposer") ->
                 "Les dépôts sont en USDT sur BSC, en chaîne, via votre propre portefeuille. Vous signez le dépôt depuis votre portefeuille, et les fonds restent à vous."
             has("lancement", "quand ouvre", "ouverture") ->
@@ -338,7 +350,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "O trading está aberto. Diga o mercado, o lado, o preço e o valor, e eu leio a ordem de volta antes de qualquer coisa acontecer."
             has("trading fechado") ->
                 "O trading está aberto agora."
-            has("o que devo comprar", "conselho", "sem perguntar", "o que você não pode fazer", "o que voce nao pode fazer") ->
+            has("o que devo comprar", "devo comprar", "devo vender", "devo operar", "conselho", "sem perguntar", "o que você não pode fazer", "o que voce nao pode fazer") ->
                 "Nunca opero sem ler a ordem de volta e receber seu sim. Nunca crio nem resolvo um mercado, e não dou conselho financeiro nem digo o que comprar. Nunca nomeio o provedor de liquidez nem digo uma taxa em porcentagem, apenas que há uma pequena taxa em cada operação. Se quiser, posso explicar como o mercado funciona."
             isPrognos(t) && has("o que é", "o que e", "me diz", "me fala", "sobre") ->
                 "A Prognos Labs é um mercado de previsões com previsões de IA. Cada mercado tem uma previsão curta em linguagem simples, e quando o mercado se resolve a previsão é pontuada contra o resultado real, para a próxima ser melhor. As pessoas decidem cada mercado. Nossa IA nunca cria nem resolve um. Os usuários guardam suas próprias carteiras e chaves, nunca guardamos seus fundos."
@@ -346,6 +358,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Cada mercado tem uma previsão curta que explica o que está acontecendo e o que pode vir depois. Quando o mercado se resolve no resultado real, a previsão é pontuada contra esse resultado, para a próxima ser melhor. As pessoas decidem cada mercado. Nossa IA nunca cria nem resolve um."
             has("carteira") && has("vincular", "conectar", "como") ->
                 "A Prognos Labs não guarda fundos. Você vincula sua própria carteira e guarda suas próprias chaves. Nunca vemos sua chave privada e nunca guardamos seus fundos."
+            has("sacar", "saque", "retirar") ->
+                "Para sacar, abra sua carteira e toque em Sacar. Os saques pagam USDT para sua própria carteira. Taxas de rede se aplicam: até 0.2 USDT na BSC, até 2 USDT na Ethereum, até 0.5 USDT na Arbitrum. Você recebe pelo menos o valor menos a taxa."
             has("depósito", "deposito", "depositar") ->
                 "Os depósitos são em USDT na BSC, on-chain, pela sua própria carteira. Você assina o depósito na sua carteira, e os fundos continuam sendo seus."
             has("lançamento", "lancamento", "quando abre", "abertura") ->
@@ -375,7 +389,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Das Trading ist offen. Sag mir den Markt, deine Seite, den Preis und den Betrag, und ich lese den Auftrag vor, bevor etwas passiert."
             has("trading geschlossen") ->
                 "Das Trading ist jetzt offen."
-            has("was soll ich kaufen", "beratung", "ohne zu fragen", "was kannst du nicht") ->
+            has("was soll ich kaufen", "soll ich kaufen", "soll ich verkaufen", "soll ich handeln", "beratung", "ohne zu fragen", "was kannst du nicht") ->
                 "Ich handle nie ohne Vorlesen und dein Ja. Ich erstelle oder entscheide keinen Markt und gebe keine Finanzberatung oder Kaufempfehlung. Ich nenne nie den Liquiditätsgeber und keinen Gebührensatz, sondern nur, dass jeder Trade eine kleine Gebühr hat. Wenn du willst, erkläre ich dir, wie der Markt funktioniert."
             t.contains("prognos") && has("was ist", "was sind", "sag mir", "über", "uber") ->
                 "Prognos Labs ist ein Prognosemarkt mit eingebauter KI-Prognose. Jeder Markt hat eine kurze Prognose in einfacher Sprache, und wenn der Markt sich auflöst, wird die Prognose am echten Ergebnis gemessen, damit die nächste schärfer wird. Menschen entscheiden über jeden Markt. Unsere KI erstellt oder löst keinen. Nutzer behalten ihre eigenen Wallets und Schlüssel, wir halten nie ihre Gelder."
@@ -383,6 +397,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Jeder Markt hat eine kurze Prognose, die erklärt was passiert und was als Nächstes kommen kann. Wenn der Markt sich auf das echte Ergebnis auflöst, wird die Prognose an diesem Ergebnis gemessen, damit die nächste schärfer wird. Menschen entscheiden über jeden Markt. Unsere KI erstellt oder löst keinen."
             has("wallet") && (has("verknüpfen", "verknupfen", "verbinden", "wie") || t.trim() == "wallet") ->
                 "Prognos Labs hält keine Gelder. Du verknüpfst deine eigene Wallet und behältst deine eigenen Schlüssel. Wir sehen deinen privaten Schlüssel nie und halten deine Gelder nie."
+            has("abheben", "auszahlung", "auszahlen") ->
+                "Zum Abheben öffne deine Wallet und tippe auf Abheben. Auszahlungen zahlen USDT an deine eigene Wallet. Netzwerkgebühren fallen an: bis zu 0.2 USDT auf BSC, bis zu 2 USDT auf Ethereum, bis zu 0.5 USDT auf Arbitrum. Du erhältst mindestens den Betrag minus Gebühr."
             has("einzahlung", "einzahlen") ->
                 "Einzahlungen sind USDT auf BSC, onchain, über deine eigene Wallet. Du signierst die Einzahlung aus deiner Wallet, und die Gelder bleiben deine."
             has("start", "eröffnung", "eroffnung", "wann öffnet", "wann offnet") ->
@@ -412,7 +428,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Trading açık. Bana piyasayı, tarafını, fiyatı ve miktarı söyle, herhangi bir şey olmadan önce emri sana geri okurum."
             has("trading kapalı", "trading kapali") ->
                 "Trading şu an açık."
-            has("ne almalıyım", "ne almaliyim", "tavsiye", "sormadan", "neleri yapamazsın") ->
+            has("ne almalıyım", "ne almaliyim", "almalı mıyım", "almali miyim", "satmalı mıyım", "satmali miyim", "tavsiye", "sormadan", "neleri yapamazsın") ->
                 "Geri okumadan ve senin evet onayın olmadan asla işlem yapmam. Hiçbir piyasayı oluşturmam ya da sonuçlandırmam, finansal tavsiye vermem ve ne alacağını söylemem. Likidite sağlayıcısının adını vermem ve ücret yüzdesi söylemem, sadece her işlemde küçük bir ücret olduğunu söylerim. İstersen piyasanın nasıl çalıştığını anlatabilirim."
             isPrognos(t) && has("nedir", "bana söyle", "bana soyle", "hakkında", "hakkinda") ->
                 "Prognos Labs, yapay zeka tahminli bir tahmin piyasasıdır. Her piyasada sade dille kısa bir tahmin olur, ve piyasa sonuçlanınca tahmin gerçek sonuca göre puanlanır, böylece bir sonraki daha keskin olur. Her piyasaya insanlar karar verir. Yapay zekamız hiçbirini oluşturmaz ya da sonuçlandırmaz. Kullanıcılar kendi cüzdanlarını ve anahtarlarını saklar, fonlarını asla tutmayız."
@@ -420,6 +436,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "Her piyasada ne olduğunu ve sonra ne gelebileceğini açıklayan kısa bir tahmin olur. Piyasa gerçek sonuçla sonuçlanınca, tahmin bu sonuca göre puanlanır, böylece bir sonraki daha keskin olur. Her piyasaya insanlar karar verir. Yapay zekamız hiçbirini oluşturmaz ya da sonuçlandırmaz."
             has("cüzdan", "cuzdan") && has("bağla", "bagla", "nasıl", "nasil") ->
                 "Prognos Labs fon tutmaz. Kendi cüzdanını bağlarsın ve kendi anahtarlarını saklarsın. Özel anahtarını asla görmeyiz ve fonlarını asla tutmayız."
+            has("para çek", "para cek", "çekme", "cekme") ->
+                "Para çekmek için cüzdanını aç ve Para Çek'e dokun. Çekimler USDT'yi kendi cüzdanına öder. Ağ ücretleri geçerlidir: BSC'de 0.2 USDT'ye kadar, Ethereum'da 2 USDT'ye kadar, Arbitrum'da 0.5 USDT'ye kadar. En az tutar eksi ücret kadar alırsın."
             has("yatırma", "yatirma", "para yatırma", "para yatirma") ->
                 "Yatırmalar BSC üzerinde USDT ile, zincir üstünde, kendi cüzdanından yapılır. Yatırmayı cüzdanından imzalarsın, ve fonlar senin kalır."
             has("lansman", "açılış", "acilis", "ne zaman açılıyor", "ne zaman aciliyor") ->
@@ -449,7 +467,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "التداول مفتوح. أخبرني بالسوق والاتجاه والسعر والمبلغ وسأقرأ لك الأمر قبل حدوث أي شيء."
             has("التداول مغلق") ->
                 "التداول مفتوح الآن."
-            has("ماذا أشتري", "نصيحة", "دون سؤالي", "لا تستطيع فعله") ->
+            has("ماذا أشتري", "هل أشتري", "هل اشتري", "هل أبيع", "هل ابيع", "نصيحة", "دون سؤالي", "لا تستطيع فعله") ->
                 "لا أتداول أبدا دون قراءة الأمر وموافقتك بنعم. لا أنشئ ولا أسوي أي سوق ولا أقدم نصيحة مالية أو توصية شراء. لا أذكر اسم مزود السيولة ولا نسبة الرسوم بل فقط أن هناك رسما صغيرا على كل صفقة. إذا أردت يمكنني شرح كيف يعمل السوق."
             isPrognos(t) && has("ما هو", "ما هي", "ما هذا", "أخبرني", "اخبرني", "عن") ->
                 "Prognos Labs سوق توقعات مع تنبؤات ذكاء اصطناعي مدمجة. كل سوق يحمل تنبؤا قصيرا بلغة بسيطة، وعندما ينتهي السوق يقيم التنبؤ مقابل النتيجة الحقيقية، فيكون التالي أدق. الناس يقررون كل سوق. ذكاؤنا الاصطناعي لا ينشئ أي سوق ولا يحسمه. المستخدمون يحتفظون بمحافظهم ومفاتيحهم، ولا نحتفظ بأموالهم أبدا."
@@ -457,6 +475,8 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
                 "كل سوق يحمل تنبؤا قصيرا يشرح ما يحدث وما قد يأتي بعد ذلك. عندما ينتهي السوق على النتيجة الحقيقية، يقيم التنبؤ مقابل تلك النتيجة، فيكون التالي أدق. الناس يقررون كل سوق. ذكاؤنا الاصطناعي لا ينشئ أي سوق ولا يحسمه."
             has("محفظة") && has("ربط", "كيف") ->
                 "Prognos Labs لا تحتفظ بالأموال. تربط محفظتك الخاصة وتحتفظ بمفاتيحك الخاصة. لا نرى مفتاحك الخاص أبدا ولا نحتفظ بأموالك أبدا."
+            has("سحب", "اسحب", "سحب الأموال") ->
+                "للسحب، افتح محفظتك واضغط سحب. تدفع عمليات السحب USDT إلى محفظتك الخاصة. تطبق رسوم الشبكة: حتى 0.2 USDT على BSC، وحتى 2 USDT على Ethereum، وحتى 0.5 USDT على Arbitrum. تستلم على الأقل المبلغ ناقص الرسوم."
             has("إيداع", "ايداع", "إدىون") ->
                 "الإيداعات بعملة USDT على شبكة BSC، على السلسلة، من خلال محفظتك الخاصة. توقع الإيداع من محفظتك، وتبقى الأموال لك."
             has("الإطلاق", "الاطلاق", "الافتتاح", "متى يفتح") ->
@@ -486,7 +506,7 @@ VoiceLanguage.IGBO -> when {
         "Ahịa emeghela. Gwa m ahịa, akụkụ gị, ọnụ ahịa na ego, aga m agụghachiri gị iwu ahụ tupu ihe ọ bụla emee."
     has("trading is closed") ->
         "Ahịa emeghela ugbu a."
-    has("gịnị ka m ga-azụ", "ndụmọdụ", "what should i buy", "without asking", "cannot do") ->
+    has("gịnị ka m ga-azụ", "m ga-azụ", "m ga-ere", "ndụmọdụ", "what should i buy", "should i buy", "should i sell", "without asking", "cannot do") ->
         "Anaghị m eme ahịa na-enweghị ịgụghachi na ee si n'ọnụ gị. Anaghị m emepụta ma ọ bụ kpebie ahịa, anaghịkwa m enye ndụmọdụ ego ma ọ bụ gwa gị ihe ị ga-azụ. Anaghị m akpọ aha onye na-enye liquidity ma ọ bụ kwuo pasent ụgwọ, naanị na e nwere obere ụgwọ n'ahịa ọ bụla. Ọ bụrụ na ị chọrọ, enwere m ike ịkọwa otu ahịa si arụ ọrụ."
     isPrognos(t) && has("gịnị bụ", "gini bu", "kedu ihe bụ", "kedu ihe bu", "gwa m", "maka", "what is") ->
         "Prognos Labs bụ ahịa amụma nwere amụma AI. Ahịa ọ bụla nwere amụma dị mkpirikpi n'asụsụ dị mfe, ma mgbe ahịa mechiri a na-atụle amụma ahụ na nsonaazụ eziokwu ka nke ọzọ wee ka mma. Ndị mmadụ na-ekpebi ahịa ọ bụla; AI anyị anaghị emepụta ma ọ bụ kpebie ahịa. Ndị ọrụ na-ejide akpa ego na mkpịsị ugodi ha, anyị anaghị ejide ego ha."
@@ -494,6 +514,8 @@ VoiceLanguage.IGBO -> when {
         "Ahịa ọ bụla nwere amụma dị mkpirikpi na-akọwa ihe na-eme na ihe nwere ike ịbịa. Mgbe ahịa mechiri na nsonaazụ eziokwu, a na-atụle amụma ahụ ka nke ọzọ wee ka mma. Ndị mmadụ na-ekpebi ahịa ọ bụla; AI anyị anaghị emepụta ma ọ bụ kpebie ahịa."
     has("wallet", "akpa ego") && has("jikọọ", "jikoo", "connect", "link", "kedu", "how") ->
         "Prognos Labs anaghị ejide ego. Ị na-ejikọ akpa ego gị ma debe mkpịsị ugodi gị. Anyị anaghị ahụ mkpịsị ugodi nzuzo gị ma anyị anaghị ejide ego gị."
+    has("wepụ ego", "wepu ego", "withdraw") ->
+        "Iji wepụ ego, mepee obere akpa gị ma pịa Withdraw. Nwepụ ego na-akwụ USDT na obere akpa gị. Ụgwọ netwọk dị: ruo 0.2 USDT na BSC, ruo 2 USDT na Ethereum, ruo 0.5 USDT na Arbitrum. Ị ga-enweta opekata mpe ego ahụ wepụrụ ụgwọ ahụ."
     has("tinye ego", "nkwụnye", "nkwunye", "deposit") ->
         "Nkwụnye ego bụ USDT na BSC, n'elu blockchain, site na akpa ego gị. Ị na-abịanye aka na nkwụnye ego site na akpa ego gị, ego ahụ bụkwa nke gị."
     has("mmeghe", "mbido", "launch", "mgbe", "submission") ->
@@ -524,7 +546,7 @@ VoiceLanguage.YORUBA -> when {
         "Iṣowo ti ṣi. Sọ ọja naa, ẹgbẹ rẹ, idiyele ati iye owo fun mi, ma ka aṣẹ naa pada ki ohunkohun to ṣẹlẹ."
     has("trading is closed") ->
         "Iṣowo ti ṣi bayii."
-    has("kini ki n ra", "imọran", "what should i buy", "without asking", "cannot do") ->
+    has("kini ki n ra", "ki n ra", "ki n ta", "imọran", "what should i buy", "should i buy", "should i sell", "without asking", "cannot do") ->
         "Mi o kii ṣe iṣowo laisi kika rẹ pada ati bẹẹni rẹ. Mi o kii ṣẹda tabi pinnu ọja, mi o si kii funni ni imọran owo tabi sọ ohun ti o yẹ ki o ra. Mi o kii darukọ oluranlọwọ owo tabi sọ ipin owo iṣẹ, nikan ni pe owo iṣẹ kekere wa lori gbogbo iṣowo. Ti o ba fẹ, mo le ṣalaye bi ọja ṣe n ṣiṣẹ."
     isPrognos(t) && has("kini", "kí ni", "sọ fun mi", "so fun mi", "nipa", "what is") ->
         "Prognos Labs jẹ ọja asọtẹlẹ ti o ni asọtẹlẹ AI. Gbogbo ọja ni asọtẹlẹ kukuru ni ede ti o rọrun, nigbati ọja ba pari a o ṣe ayẹwo asọtẹlẹ naa pẹlu abajade gidi ki eyi ti o tẹle le dara sii. Awọn eniyan lo n pinnu gbogbo ọja; AI wa kii ṣẹda tabi pinnu ọja kankan. Awọn olumulo lo n tọju apamọwọ ati bọtini wọn, a kii di owo wọn mu."
@@ -532,6 +554,8 @@ VoiceLanguage.YORUBA -> when {
         "Gbogbo ọja ni asọtẹlẹ kukuru ti o ṣalaye ohun ti n ṣẹlẹ ati ohun ti o le tẹle. Nigbati ọja ba pari pẹlu abajade gidi, a o ṣe ayẹwo asọtẹlẹ naa ki eyi ti o tẹle le dara sii. Awọn eniyan lo n pinnu gbogbo ọja; AI wa kii ṣẹda tabi pinnu ọja kankan."
     has("wallet", "apamọwọ", "apamowo") && has("so pọ", "so po", "connect", "link", "bawo", "how") ->
         "Prognos Labs kii di owo mu. O n so apamọwọ tirẹ pọ ki o si tọju bọtini tirẹ. A kii ri bọtini ikọkọ rẹ, a kii si di owo rẹ mu."
+    has("yọ owo", "yo owo", "withdraw") ->
+        "Lati yọ owo, ṣi apamọwọ rẹ ki o tẹ Withdraw. Yiyọ owo n san USDT si apamọwọ tirẹ. Owo nẹtiwọọki wa: to 0.2 USDT lori BSC, to 2 USDT lori Ethereum, to 0.5 USDT lori Arbitrum. Iwọ yoo gba o kere ju iye naa yọ owo iṣẹ kuro."
     has("fi owo sii", "idogo", "deposit") ->
         "Fifi owo sii jẹ USDT lori BSC, onchain, nipasẹ apamọwọ tirẹ. O n fọwọsi idogo naa lati inu apamọwọ rẹ, owo naa si jẹ tirẹ."
     has("ifilọlẹ", "ifilole", "ṣii", "sii", "launch", "nigbawo", "submission") ->
@@ -562,7 +586,7 @@ VoiceLanguage.HAUSA -> when {
         "Ciniki a bude yake. Fada min kasuwa, bangarenka, farashi da adadi, zan karanta maka odar kafin wani abu ya faru."
     has("trading is closed") ->
         "Ciniki a bude yake yanzu."
-    has("me zan saya", "shawara", "what should i buy", "without asking", "cannot do") ->
+    has("me zan saya", "zan saya", "zan sayar", "shawara", "what should i buy", "should i buy", "should i sell", "without asking", "cannot do") ->
         "Ba na ciniki ba tare da karantawa da amincewarka ta eh ba. Ba na kirkiro ko rufe kasuwa, kuma ba na ba da shawarar kudi ko gaya maka abin da za ka saya. Ba na fadin sunan mai samar da kudi ko kashi na kudin aiki, sai dai karamin kudin aiki akan kowane ciniki. Idan kana so, zan iya bayyana yadda kasuwa take aiki."
     isPrognos(t) && has("menene", "mecece", "fada min", "game da", "what is") ->
         "Prognos Labs kasuwar hasashe ce mai hasashen AI. Kowace kasuwa tana da gajeren hasashe cikin harshe mai sauki, kuma idan kasuwa ta rufe ana auna hasashen da sakamakon gaske domin na gaba ya fi kyau. Mutane ne ke yanke hukunci a kowace kasuwa; AI dinmu ba ya kirkiro ko rufe kasuwa. Masu amfani suna rike da walat da makullansu, ba ma rike kudadensu."
@@ -570,6 +594,8 @@ VoiceLanguage.HAUSA -> when {
         "Kowace kasuwa tana da gajeren hasashe da ke bayanin abin da ke faruwa da abin da ka iya zuwa. Idan kasuwa ta rufe da sakamakon gaske, ana auna hasashen domin na gaba ya fi inganci. Mutane ne ke yanke hukunci a kowace kasuwa; AI dinmu ba ya kirkiro ko rufe kasuwa."
     has("wallet", "walat") && has("hada", "haɗa", "connect", "link", "yaya", "how") ->
         "Prognos Labs ba ta rike kudade. Kana hada walat dinka kuma kana rike makullanka. Ba ma ganin sirrin makullinka kuma ba ma rike kudinka."
+    has("cire kudi", "withdraw") ->
+        "Don cire kudi, bude walat dinka ka danna Withdraw. Cire kudi yana biyan USDT zuwa walat dinka. Kudaden hanyar sadarwa suna aiki: har zuwa 0.2 USDT a BSC, har zuwa 2 USDT a Ethereum, har zuwa 0.5 USDT a Arbitrum. Za ka karbi a kalla adadin ban da kudin."
     has("ajiya", "saka kudi", "deposit") ->
         "Ajiyar kudi tana amfani da USDT akan BSC, kai tsaye ta walat dinka. Kana sanya hannu daga walat dinka, kuma kudin naka ne."
     has("kaddamarwa", "bude", "buɗe", "launch", "yaushe", "submission") ->
@@ -600,7 +626,7 @@ VoiceLanguage.FILIPINO -> when {
         "Bukas ang trading. Sabihin mo sa akin ang merkado, panig, presyo at halaga, at babasahin ko ang order bago may mangyari."
     has("sarado ang trading", "trading is closed") ->
         "Bukas na ang trading ngayon."
-    has("ano ang bibilhin", "payo", "nang hindi nagtatanong", "ano ang hindi mo magagawa", "what should i buy", "without asking") ->
+    has("ano ang bibilhin", "bibili ba ako", "magbebenta ba ako", "payo", "nang hindi nagtatanong", "ano ang hindi mo magagawa", "what should i buy", "should i buy", "should i sell", "without asking") ->
         "Hindi ako kailanman nagte-trade nang walang read-back at oo mula sa iyo. Hindi ako kailanman gumagawa o nagdedesisyon ng merkado, at hindi ako nagbibigay ng payo sa pananalapi o rekomendasyon kung ano ang bibilhin. Hindi ko kailanman binabanggit ang nagbibigay ng liquidity o porsyento ng bayad, tanging may maliit na bayad sa bawat trade. Kung gusto mo, maipapaliwanag ko kung paano gumagana ang merkado."
     isPrognos(t) && has("ano ito", "ano ang", "sabihin mo sa akin", "sabihin mo", "tungkol sa", "what is") ->
         "Ang Prognos Labs ay isang prediction market platform na may built-in na AI forecast. Bawat merkado ay may maikling hula sa simpleng salita, at kapag nagsara ang merkado, sinusukat ang hula laban sa totoong resulta para mas maging matalas ang susunod. Tao ang nagdedesisyon sa bawat merkado; ang AI namin ay hindi kailanman gumagawa o nagdedesisyon ng merkado. Ang mga user ang may hawak ng wallet at mga key nila, at hindi kami kailanman humahawak ng pera."
@@ -608,6 +634,8 @@ VoiceLanguage.FILIPINO -> when {
         "Bawat merkado ay may maikling hula na nagpapaliwanag kung ano ang nangyayari at ano ang maaaring mangyari. Kapag nagsara ang merkado sa totoong resulta, binibigyan ng marka ang hula laban sa resulta para mas maging tumpak ang susunod na hula. Tao ang nagdedesisyon sa bawat merkado; ang AI namin ay hindi kailanman gumagawa o nagdedesisyon ng merkado."
     has("wallet", "pitaka") && has("i-link", "pag-link", "paano", "ikonekta", "link", "connect", "how") ->
         "Hindi custodial ang Prognos Labs. I-link mo ang wallet mo at ikaw ang may hawak ng mga key mo. Hindi namin kailanman nakikita ang private key mo at hindi namin hinahawakan ang pera mo."
+    has("withdraw", "mag-withdraw", "magwithdraw") ->
+        "Para mag-withdraw, buksan ang wallet mo at i-tap ang Withdraw. Ang mga withdrawal ay nagbabayad ng USDT sa sarili mong wallet. May network fees: hanggang 0.2 USDT sa BSC, hanggang 2 USDT sa Ethereum, hanggang 0.5 USDT sa Arbitrum. Matatanggap mo ang hindi bababa sa halaga minus ang fee."
     has("deposito", "magdeposito", "deposit") ->
         "Ang mga deposito ay sa USDT sa BSC network, on-chain, sa pamamagitan ng wallet mo. Pumipirma ka sa deposito mula sa wallet mo at sa iyo ang pera."
     has("launch", "kailan magbubukas", "pagpaparehistro", "paglulunsad", "submission") ->
@@ -637,7 +665,7 @@ VoiceLanguage.CHINESE -> when {
         "交易已开放。告诉我市场、方向、价格和金额，我会在任何操作前把订单读给你确认。"
     has("交易未开放") ->
         "交易现在已开放。"
-    has("买什么", "投资建议", "不问我就交易", "不能做什么") ->
+    has("买什么", "应该买", "应该卖", "该买", "该卖", "投资建议", "不问我就交易", "不能做什么") ->
         "没有读回确认和你的同意我绝不交易。我从不创建或结算市场，也不提供财务建议或推荐买什么。我从不透露流动性支持方，也不说具体费率，只说明每笔交易有少量手续费。如果你想了解，我可以解释市场如何运作。"
     isPrognos(t) && has("是什么", "介绍", "告诉我", "关于") ->
         "Prognos Labs 是一个内置 AI 预测的预测市场平台。每个市场都附有简短直白的预测，市场结算后会对照真实结果评分，让下一次预测更精准。每个市场都由人决定，我们的 AI 从不创建或结算市场。用户自己保管钱包和私钥，我们从不托管资金。"
@@ -645,6 +673,8 @@ VoiceLanguage.CHINESE -> when {
         "每个市场都带有简短预测，说明当前动态和可能走向。市场按真实结果结算后，系统会为预测评分以提升后续准确度。每个市场都由人决定，我们的 AI 从不创建或结算市场。"
     has("钱包", "wallet") && has("连接", "绑定", "怎么", "如何") ->
         "Prognos Labs 是非托管平台。你连接自己的钱包并保管自己的私钥，我们从不查看你的私钥，也不托管你的资金。"
+    has("提现", "出金", "withdraw") ->
+        "提现时，打开你的钱包并点击提现。提现会将 USDT 支付到你自己的钱包。网络费用：BSC 最高 0.2 USDT，Ethereum 最高 2 USDT，Arbitrum 最高 0.5 USDT。你至少收到金额减去费用的数额。"
     has("充值", "充实", "存款", "入金", "deposit") ->
         "充值通过你自己的钱包在 BSC 链上使用 USDT 完成。你在自己的钱包中签名，资金始终归你所有。"
     has("上线", "发布", "开放", "提交", "launch") ->

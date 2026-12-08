@@ -31,6 +31,35 @@ package xyz.prognoslabs.app.voice
  */
 class VoiceGate {
 
+    companion object {
+        /**
+         * v1.1.52: the silence that ends a turn is adaptive, not one
+         * fixed wait. A short answer ("yes", "no") closes at 400 ms.
+         * A short command (speech span under 2.5 s) closes at 450 ms.
+         * A mid-length turn (span under 5 s) keeps 700 ms, so a
+         * 600 ms pause mid-sentence never cuts it. A long turn keeps
+         * 1000 ms, so two-sentence questions survive their pause.
+         * The span is first speech frame to last speech frame; a
+         * pause inside the turn grows the span only when speech
+         * resumes, so the threshold a pause is judged against is
+         * the span heard so far.
+         */
+        const val SHORT_ANSWER_SILENCE_MS = 400L
+        const val SHORT_TURN_SILENCE_MS = 450L
+        const val MID_TURN_SILENCE_MS = 700L
+        const val LONG_TURN_SILENCE_MS = 1000L
+        const val SHORT_TURN_MAX_SPAN_MS = 2500L
+        const val MID_TURN_MAX_SPAN_MS = 5000L
+
+        /** The silence that ends a turn with this speech span. Pure. */
+        fun silenceThresholdMs(shortAnswer: Boolean, speechSpanMs: Long): Long = when {
+            shortAnswer -> SHORT_ANSWER_SILENCE_MS
+            speechSpanMs < SHORT_TURN_MAX_SPAN_MS -> SHORT_TURN_SILENCE_MS
+            speechSpanMs < MID_TURN_MAX_SPAN_MS -> MID_TURN_SILENCE_MS
+            else -> LONG_TURN_SILENCE_MS
+        }
+    }
+
     var noiseFloorRms: Double =
         OnDeviceRecognizer.SILENCE_RMS / OnDeviceRecognizer.NOISE_FLOOR_MULTIPLIER
         private set
@@ -38,10 +67,24 @@ class VoiceGate {
     var speechHeard: Boolean = false
         private set
 
+    /** When speech first started this listen (the first active
+     * frame of the onset streak), 0 until speech is confirmed. */
+    var firstSpeechMs: Long = 0L
+        private set
+
+    /** When the last active speech frame arrived, 0 until speech
+     * is confirmed. The silence clock runs from here. */
+    var lastSpeechMs: Long = 0L
+        private set
+
+    /** First speech frame to last speech frame. 0 before speech. */
+    val speechSpanMs: Long
+        get() = if (speechHeard) lastSpeechMs - firstSpeechMs else 0L
+
     private var noiseFloorSum = 0.0
     private var noiseFloorFrames = 0
     private var onsetStreak = 0
-    private var lastSpeechMs = 0L
+    private var pendingFirstSpeechMs = 0L
 
     // The current run of steady mid-band frames: frames that may be
     // room noise, waiting to prove they are steady before they are
@@ -72,8 +115,10 @@ class VoiceGate {
         }
 
         if (!OnDeviceRecognizer.isSilentAdaptive(rms, noiseFloorRms)) {
+            if (onsetStreak == 0) pendingFirstSpeechMs = nowMs
             onsetStreak++
             if (onsetStreak >= OnDeviceRecognizer.ONSET_FRAMES_REQUIRED) {
+                if (!speechHeard) firstSpeechMs = pendingFirstSpeechMs
                 speechHeard = true
                 lastSpeechMs = nowMs
             }
@@ -125,14 +170,22 @@ class VoiceGate {
 
     fun silenceMs(nowMs: Long): Long = if (speechHeard) nowMs - lastSpeechMs else 0L
 
-    /**
-     * v1.1.35: the silence that ends an utterance, set by the
-     * caller per listen. Full questions keep 1200 ms; a short
-     * answer ("yes", a time, the challenge phrase) closes at
-     * 700 ms, so the answer does not sit in dead air.
-     */
-    var silenceToFinalMs: Long = OnDeviceRecognizer.SILENCE_TO_FINAL_MS
+    /** The adaptive silence threshold for the speech heard so far. */
+    fun silenceThresholdMs(shortAnswer: Boolean): Long =
+        silenceThresholdMs(shortAnswer, speechSpanMs)
 
-    fun shouldFinalize(nowMs: Long, elapsedMs: Long): Boolean =
-        OnDeviceRecognizer.shouldFinalize(speechHeard, silenceMs(nowMs), elapsedMs, silenceToFinalMs)
+    /**
+     * v1.1.52: the turn ends when the silence reaches the adaptive
+     * threshold for the speech span heard so far (see the companion
+     * constants). Short answers pass [shortAnswer] and close at
+     * 400 ms. The segment length cap still ends a turn that never
+     * pauses.
+     */
+    fun shouldFinalize(nowMs: Long, elapsedMs: Long, shortAnswer: Boolean = false): Boolean =
+        OnDeviceRecognizer.shouldFinalize(
+            speechHeard,
+            silenceMs(nowMs),
+            elapsedMs,
+            silenceThresholdMs(shortAnswer)
+        )
 }

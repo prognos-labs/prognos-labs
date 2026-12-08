@@ -134,6 +134,7 @@ fun VoiceSheetHost(vm: AppViewModel) {
     val listeningText by vm.voiceListeningText.collectAsState()
     val confirmListening by vm.confirmListening.collectAsState()
     val audioLevel by vm.voiceAudioLevel.collectAsState()
+    val voiceLanguage by vm.voiceLanguage.collectAsState()
     val current = sheet ?: return
     val c = appColors()
     // Back never dismisses mid-execution: the order finishes
@@ -169,12 +170,22 @@ fun VoiceSheetHost(vm: AppViewModel) {
                     when (current) {
                         is VoiceSheet.Listening -> VoiceListeningContent(
                             text = listeningText,
-                            audioLevel = audioLevel
+                            audioLevel = audioLevel,
+                            onMicTap = { vm.sendVoiceNow() }
+                        )
+                        is VoiceSheet.Processing -> VoiceProcessingContent(
+                            stillWorking = current.stillWorking,
+                            previousText = current.previousText,
+                            listeningText = listeningText,
+                            processingLine = vocabFor(voiceLanguage).processingLine,
+                            stillWorkingLine = vocabFor(voiceLanguage).stillWorkingLine
                         )
                         is VoiceSheet.Conversation -> VoiceConversationContent(
                             text = current.text,
                             listeningText = listeningText,
-                            audioLevel = audioLevel
+                            audioLevel = audioLevel,
+                            card = current.card,
+                            onMicTap = { vm.sendVoiceNow() }
                         )
                         is VoiceSheet.Confirm -> VoiceConfirmContent(
                             order = current.order,
@@ -183,7 +194,8 @@ fun VoiceSheetHost(vm: AppViewModel) {
                             listeningText = listeningText,
                             note = current.note,
                             contextLines = current.contextLines,
-                            audioLevel = audioLevel
+                            audioLevel = audioLevel,
+                            onMicTap = { vm.sendVoiceNow() }
                         )
                         is VoiceSheet.Executing -> VoiceExecutingContent(
                             order = current.order
@@ -245,9 +257,11 @@ private fun VoiceCallHangUp(onHangUp: () -> Unit) {
 }
 
 /** The big mic: the centre of the call screen. It pulses while
- * the call is live. */
+ * the call is live. v1.1.52: while a listen is live, tapping it
+ * sends the words now (tap-to-send); it never confirms anything
+ * by itself. */
 @Composable
-private fun VoiceCallMicBlock(audioLevel: Float = 0f) {
+private fun VoiceCallMicBlock(audioLevel: Float = 0f, onMicTap: (() -> Unit)? = null) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val transition = rememberInfiniteTransition(label = "voiceMic")
@@ -263,7 +277,14 @@ private fun VoiceCallMicBlock(audioLevel: Float = 0f) {
             modifier = Modifier
                 .size(120.dp)
                 .graphicsLayer(scaleX = pulse, scaleY = pulse)
-                .background(Lime, CircleShape),
+                .background(Lime, CircleShape)
+                .then(
+                    if (onMicTap != null) {
+                        Modifier.clickable(role = Role.Button, onClickLabel = "Send now") { onMicTap() }
+                    } else {
+                        Modifier
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -389,12 +410,116 @@ private fun AppBubble(text: String) {
 }
 
 @Composable
-private fun VoiceListeningContent(text: String, audioLevel: Float = 0f) {
+private fun VoiceListeningContent(text: String, audioLevel: Float = 0f, onMicTap: (() -> Unit)? = null) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        VoiceCallMicBlock(audioLevel)
+        VoiceCallMicBlock(audioLevel, onMicTap)
         if (text.isNotBlank()) {
             Spacer(modifier = Modifier.height(20.dp))
             UserBubble(text)
+        }
+    }
+}
+
+/**
+ * v1.1.52: capture ended and transcription is running. The mic
+ * settles (no pulse, flat waveform), a spinner turns, and one
+ * short line says the app is working, in the voice language.
+ * The heard words show when there are any; a held conversational
+ * answer stays above while its follow-up transcribes. At five
+ * seconds the line changes to the still-working note.
+ */
+@Composable
+private fun VoiceProcessingContent(
+    stillWorking: Boolean,
+    previousText: String?,
+    listeningText: String,
+    processingLine: String,
+    stillWorkingLine: String
+) {
+    val c = appColors()
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(120.dp)
+                .background(Lime, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Filled.Mic,
+                contentDescription = null,
+                tint = Color(0xFF111111),
+                modifier = Modifier.size(48.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        VoiceWaveform(0f)
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(color = c.ink, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                if (stillWorking) stillWorkingLine else processingLine,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = c.ink
+            )
+        }
+        if (previousText != null) {
+            Spacer(modifier = Modifier.height(20.dp))
+            AppBubble(previousText)
+        }
+        if (listeningText.isNotBlank()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            UserBubble(listeningText)
+        }
+    }
+}
+
+/**
+ * v1.1.52: the big number above a balance or price answer: the
+ * amount or the price at a glance, the full sentence below it
+ * in the app bubble.
+ */
+@Composable
+private fun VoiceAnswerCard(card: AnswerCard) {
+    val c = appColors()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = c.surface),
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            when (card) {
+                is AnswerCard.Balance -> Text(
+                    card.amountText,
+                    fontSize = 34.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = c.ink,
+                    textAlign = TextAlign.Center
+                )
+                is AnswerCard.Price -> {
+                    Text(
+                        card.label,
+                        fontSize = 13.sp,
+                        fontFamily = PrognosMonoFamily,
+                        color = c.grey,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        card.priceText,
+                        fontSize = 34.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = c.ink,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }
@@ -409,11 +534,17 @@ private fun VoiceListeningContent(text: String, audioLevel: Float = 0f) {
 private fun VoiceConversationContent(
     text: String,
     listeningText: String,
-    audioLevel: Float = 0f
+    audioLevel: Float = 0f,
+    card: AnswerCard? = null,
+    onMicTap: (() -> Unit)? = null
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        VoiceCallMicBlock(audioLevel)
+        VoiceCallMicBlock(audioLevel, onMicTap)
         Spacer(modifier = Modifier.height(20.dp))
+        if (card != null) {
+            VoiceAnswerCard(card)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         AppBubble(text)
         if (listeningText.isNotBlank()) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -438,12 +569,17 @@ private fun VoiceConfirmContent(
     listeningText: String,
     note: String? = null,
     contextLines: List<String> = emptyList(),
-    audioLevel: Float = 0f
+    audioLevel: Float = 0f,
+    onMicTap: (() -> Unit)? = null
 ) {
     val c = appColors()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (confirmListening) {
-            VoiceCallMicBlock(audioLevel)
+            // v1.1.52: the mic tap sends the spoken yes or no
+            // now. It confirms nothing by itself: the answer is
+            // still spoken, and the biometric gate still follows
+            // a yes (v1.1.16 voice-only confirm stands).
+            VoiceCallMicBlock(audioLevel, onMicTap)
             Spacer(modifier = Modifier.height(20.dp))
         }
         if (listeningText.isNotBlank()) {

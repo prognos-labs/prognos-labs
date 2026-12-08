@@ -1,7 +1,6 @@
 package xyz.prognoslabs.app.data
 
 import com.google.gson.GsonBuilder
-import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
@@ -16,7 +15,6 @@ import xyz.prognoslabs.app.model.MarketsResponse
 import xyz.prognoslabs.app.model.NewsResponse
 import xyz.prognoslabs.app.model.TickerResponse
 import xyz.prognoslabs.app.model.WatchdogResponse
-import java.util.concurrent.TimeUnit
 
 interface PrognosApi {
     @GET("api.php?action=ticker")
@@ -56,12 +54,10 @@ fun createApi(): PrognosApi {
     // call freeze a screen for half a minute. The server answers in
     // ~1s when healthy and ~7s for the markets list; 8s connect /
     // 10s read fails fast instead, and the cache covers the gap.
-    val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(10, TimeUnit.SECONDS)
-        .certificatePinner(CertificatePins.pinner())
-        .build()
+    // v1.1.52: the client comes from the shared pool in
+    // HttpClients, with those timeouts and the certificate pins
+    // carried over unchanged.
+    val client = HttpClients.apiClient()
     return Retrofit.Builder()
         .baseUrl(AppConfig.TRADING_BASE_URL.substringBeforeLast("/") + "/")
         .client(client)

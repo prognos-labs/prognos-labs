@@ -632,6 +632,32 @@ class ThemeStore(private val context: Context) {
     }
 }
 
+/**
+ * v1.1.52: where the voice mic lives. Exactly one mic shows at a
+ * time: the centred raised button in the tab bar, or the header
+ * button. Tab bar is the default (Daniel, 2026-12-08).
+ */
+enum class MicPosition(val code: String, val label: String) {
+    TAB_BAR("tab_bar", "Tab bar"),
+    HEADER("header", "Header");
+
+    companion object {
+        fun fromCode(code: String?): MicPosition =
+            entries.firstOrNull { it.code == code } ?: TAB_BAR
+    }
+}
+
+class MicPositionStore(private val context: Context) {
+    private val positionKey = stringPreferencesKey("mic_position")
+    val position: Flow<MicPosition> = context.dataStore.data.map {
+        MicPosition.fromCode(it[positionKey])
+    }
+
+    suspend fun setPosition(position: MicPosition) {
+        context.dataStore.edit { it[positionKey] = position.code }
+    }
+}
+
 /** Display currency for balances. USD is the default; a choice only
  *  changes how a figure is shown, never its value. */
 class CurrencyStore(private val context: Context) {

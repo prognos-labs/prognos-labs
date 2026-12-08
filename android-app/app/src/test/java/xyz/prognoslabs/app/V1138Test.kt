@@ -71,8 +71,8 @@ class V1138Test {
     @Test
     fun versionIs1138() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     private fun buyDownPending() = PendingDisambiguation(
@@ -125,7 +125,10 @@ class V1138Test {
 
     @Test
     fun sellStillReadsBackSell() {
-        val parsed = parseVoiceUtterance("Sell Bitcoin 50", oneWindow)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val parsed = parseVoiceUtterance("Sell Bitcoin 50 No", oneWindow)
         assertTrue("Expected an Order, got $parsed", parsed is VoiceParseResult.Order)
         val order = (parsed as VoiceParseResult.Order).order
         assertEquals(TradeSide.DOWN, order.side)
@@ -135,7 +138,10 @@ class V1138Test {
 
     @Test
     fun oneTurnTimeIsNeverTheAmount() {
-        val parsed = parseVoiceUtterance("Buy Bitcoin 6.30", twoWindows)
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said, so the missing amount is
+        // the question that remains.
+        val parsed = parseVoiceUtterance("Buy Bitcoin up 6.30", twoWindows)
         assertTrue("Expected AskAgain, got $parsed", parsed is VoiceParseResult.AskAgain)
         val again = parsed as VoiceParseResult.AskAgain
         assertEquals(vocabFor(VoiceLanguage.ENGLISH).askAmount, again.message)

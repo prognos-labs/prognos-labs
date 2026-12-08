@@ -156,7 +156,11 @@ class V117Test {
     @Test
     fun ordersGoStraightToConfirm() {
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        val body = privateFunBody(vm, "private fun processVoiceFinal(")
+        // v1.1.52: processVoiceFinal parses first (with the one
+        // weak-parse retry) and handleParsedVoiceResult acts on
+        // the parse; an order still goes straight to the
+        // confirm sheet from there.
+        val body = privateFunBody(vm, "private fun handleParsedVoiceResult(")
         assertTrue("A recognized order must go straight to the confirm sheet", body.contains("showConfirmForOrder(parsed.order)"))
         assertFalse("Orders must not start the voice check any more", body.contains("startVoiceCheck("))
         // v1.1.48: the retired check machinery is removed outright.

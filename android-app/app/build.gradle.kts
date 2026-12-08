@@ -15,7 +15,18 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 61
+        versionCode = 62
+        // v1.1.52: voice speed. Adaptive endpointing on the
+        // speech span (400 ms short answers, 450/700/1000 ms by
+        // turn length), speculative transcription on long turns,
+        // parse-first retry (the second cloud call runs only
+        // when the first parse is weak), a Processing sheet the
+        // moment speech ends with a 5 s still-working note and a
+        // 14 s ask-again watchdog, tap-to-send, prefetch and
+        // connection warm-up at mic tap, freshness labels past
+        // 15 s, big-number balance and price cards, faster fill
+        // polling, and coarse per-turn timing buckets. The
+        // spoken yes and the biometric gate are unchanged.
         // v1.1.51: Prognos Points and the Daily PnL board (variant
         // A, minimal and quiet). The home screen gains a Points
         // row and the Daily PnL winners and losers tables; the
@@ -45,7 +56,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.51"
+        versionName = "1.1.52"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.

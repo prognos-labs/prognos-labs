@@ -36,8 +36,8 @@ class V1114Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(61, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.51", BuildConfig.VERSION_NAME)
+        assertEquals(62, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.52", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: settings are compact drop-down rows ----
@@ -64,16 +64,21 @@ class V1114Test {
 
     @Test
     fun captureStopsAfterSilenceFollowingSpeech() {
-        // v1.1.22: speech, then quiet for 1200 ms (v1.1.28: was
-        // 800 ms, and a pause between two sentences cut the turn
-        // in half): the capture ends on its own, so enrollment
-        // never waits on a Stop tap, and the cloud path answers
-        // sooner.
-        assertTrue(VoiceEngine.shouldStopCapture(true, 1200L))
+        // v1.1.22: speech, then quiet: the capture ends on its
+        // own, so enrollment never waits on a Stop tap, and the
+        // cloud path answers sooner. v1.1.52: the default
+        // threshold is the long-turn 1000 ms; the capture loop
+        // passes the gate's adaptive value per turn (400 ms
+        // short answers, 450 ms short turns, 700 ms mid turns).
+        assertTrue(VoiceEngine.shouldStopCapture(true, 1000L))
         assertTrue(VoiceEngine.shouldStopCapture(true, 5_000L))
         // A short pause does not end it: the user may still be talking.
-        assertFalse(VoiceEngine.shouldStopCapture(true, 1199L))
+        assertFalse(VoiceEngine.shouldStopCapture(true, 999L))
         assertFalse(VoiceEngine.shouldStopCapture(true, 400L))
+        // The adaptive thresholds stop sooner on short turns.
+        assertTrue(VoiceEngine.shouldStopCapture(true, 450L, 450L))
+        assertTrue(VoiceEngine.shouldStopCapture(true, 400L, 400L))
+        assertFalse(VoiceEngine.shouldStopCapture(true, 600L, 700L))
         // Silence before any speech never ends it: the user may not
         // have started yet.
         assertFalse(VoiceEngine.shouldStopCapture(false, 10_000L))

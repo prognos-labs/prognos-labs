@@ -161,8 +161,8 @@ class VoiceUiRobolectricTest {
     @Test
     fun micButtonShowsOnMarkets() {
         goToMarkets()
-        // v1.1.50: tab screens carry two voice entry points, the
-        // header mic and the raised centre mic in the tab bar.
+        // v1.1.52: exactly one mic at a time; the default Tab
+        // bar placement shows the raised centre mic here.
         composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().assertIsDisplayed()
     }
 
@@ -187,15 +187,16 @@ class VoiceUiRobolectricTest {
     @Test
     fun centreMicShowsOnTabScreens() {
         // v1.1.50: the tab bar carries the mic as a raised centre
-        // button between Markets and Portfolio, beside the header
-        // mic. Both entry points share the "Voice trading" label,
-        // so a tab screen shows two of them, and all four tabs
-        // stay in place with their labels.
+        // button between Markets and Portfolio.
+        // v1.1.52: exactly one mic shows at a time (Daniel,
+        // 2026-12-08). The default placement is Tab bar, so a tab
+        // screen shows the centre mic only, no header mic, and
+        // the first tab reads Home (was Dashboard).
         signIn()
         val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
             .fetchSemanticsNodes()
-        assertEquals("Tab screens show the header mic and the centre mic", 2, mics.size)
-        for (tab in listOf("Dashboard", "Markets", "Portfolio", "Wallet")) {
+        assertEquals("Tab screens show exactly one mic", 1, mics.size)
+        for (tab in listOf("Home", "Markets", "Portfolio", "Wallet")) {
             composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
         }
     }
@@ -203,14 +204,14 @@ class VoiceUiRobolectricTest {
     @Test
     fun tappingCentreMicStartsListening() {
         // v1.1.50: the centre mic opens the same voice sheet as
-        // the header mic. It is the lower of the two "Voice
-        // trading" nodes on a tab screen.
+        // the header mic.
+        // v1.1.52: with the default Tab bar placement it is the
+        // only "Voice trading" node on a tab screen.
         signIn()
         val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
         val nodes = mics.fetchSemanticsNodes()
-        assertEquals("Tab screens show the header mic and the centre mic", 2, nodes.size)
-        val centreIndex = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.top } ?: 0
-        mics[centreIndex].performClick()
+        assertEquals("Tab screens show exactly one mic", 1, nodes.size)
+        mics[0].performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Set up your voice first").fetchSemanticsNodes().let { found ->
             assertEquals("No enroll gate may show when the centre mic is tapped", 0, found.size)
@@ -220,7 +221,13 @@ class VoiceUiRobolectricTest {
     @Test
     fun micButtonShowsOnMarketDetail() {
         goToMarkets()
-        setHomeMarkets(listOf(testMarket()))
+        // Re-set until the sample row sticks past any live
+        // refresh, then open it.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setHomeMarkets(listOf(testMarket()))
+            composeRule.onAllNodesWithText("Will BTC close above \$90k?")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Will BTC close above \$90k?").assertIsDisplayed()
         composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
         composeRule.waitForIdle()
@@ -278,8 +285,15 @@ class VoiceUiRobolectricTest {
         val low = testMarket().copy(
             id = "btc-80k", question = "Will BTC close above \$80k?", vol24 = "800000"
         )
-        setHomeMarkets(listOf(high, low))
-        processVoiceFinal("what was the most liquid market on prognos labs")
+        // A live refresh can replace the sample markets before
+        // the parse reads them; re-set and re-ask until the
+        // answer names the sample market.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setHomeMarkets(listOf(high, low))
+            processVoiceFinal("what was the most liquid market on prognos labs")
+            composeRule.onAllNodesWithText("BTC close above $90k", substring = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         // The call view is scrollable: the answer bubble sits
         // below the mic, so scroll it into view before asserting.
         composeRule.onNodeWithText("most liquid market on Prognos Labs", substring = true).performScrollTo().assertIsDisplayed()
@@ -293,6 +307,47 @@ class VoiceUiRobolectricTest {
         setSheet(VoiceSheet.Listening)
         composeRule.onNodeWithText("buy 50 yes on bitcoin").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("End call").assertExists()
+    }
+
+    @Test
+    fun processingSheetShowsWorkingLineAndHeardWords() {
+        // v1.1.52: the moment speech ends the sheet switches to
+        // Processing: the working line shows, the heard words
+        // stay, and the hang-up is still there. Past five
+        // seconds the line becomes the still-working note.
+        goToMarkets()
+        setListeningText("how much is in my wallet")
+        setSheet(VoiceSheet.Processing())
+        composeRule.onNodeWithText("Working on it.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("how much is in my wallet").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("End call").assertIsDisplayed()
+        setSheet(VoiceSheet.Processing(stillWorking = true))
+        composeRule.onNodeWithText("Still working. One moment.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun processingSheetKeepsHeldAnswer() {
+        // v1.1.52: while a follow-up transcribes, the previous
+        // answer stays on screen under the Processing state.
+        goToMarkets()
+        setSheet(VoiceSheet.Processing(previousText = "Bitcoin is $97,000.00."))
+        composeRule.onNodeWithText("Bitcoin is $97,000.00.").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Working on it.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun balanceAnswerShowsBigNumberCard() {
+        // v1.1.52: a balance answer renders the amount large
+        // above the answer sentence.
+        goToMarkets()
+        setSheet(
+            VoiceSheet.Conversation(
+                "Your trading balance is $1,234.56.",
+                xyz.prognoslabs.app.ui.AnswerCard.Balance("$1,234.56")
+            )
+        )
+        composeRule.onNodeWithText("$1,234.56").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Your trading balance is $1,234.56.").performScrollTo().assertIsDisplayed()
     }
 
     @Test

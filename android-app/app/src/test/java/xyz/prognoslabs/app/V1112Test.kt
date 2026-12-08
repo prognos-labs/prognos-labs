@@ -79,7 +79,10 @@ class V1112Test {
 
     @Test
     fun buyTenOfBitcoinParsesAsOrder() {
-        val r = orderOf("buy 10 of bitcoin")
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("buy 10 yes of bitcoin")
         assertTrue("got $r", r is VoiceParseResult.Order)
         val order = (r as VoiceParseResult.Order).order
         assertEquals(10.0, order.amountUsd, 0.001)
@@ -94,7 +97,10 @@ class V1112Test {
 
     @Test
     fun getMeTenDollarsOfBitcoinParsesAsOrder() {
-        val r = orderOf("get me ten dollars of bitcoin")
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("get me ten dollars of bitcoin up")
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
@@ -127,7 +133,10 @@ class V1112Test {
 
     @Test
     fun amountAfterAssetParsesWhenNotAPriceQualifier() {
-        val r = orderOf("buy bitcoin 50")
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("buy bitcoin 50 up")
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(50.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
@@ -225,7 +234,10 @@ class V1112Test {
 
     @Test
     fun spanishOrderParses() {
-        val r = orderOf("comprar diez dólares de bitcoin", VoiceLanguage.SPANISH)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("comprar diez dólares sí de bitcoin", VoiceLanguage.SPANISH)
         assertTrue("got $r", r is VoiceParseResult.Order)
         val order = (r as VoiceParseResult.Order).order
         assertEquals(10.0, order.amountUsd, 0.001)
@@ -234,35 +246,50 @@ class V1112Test {
 
     @Test
     fun frenchOrderParses() {
-        val r = orderOf("acheter dix dollars de bitcoin", VoiceLanguage.FRENCH)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("acheter dix oui de bitcoin", VoiceLanguage.FRENCH)
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
 
     @Test
     fun portugueseOrderParses() {
-        val r = orderOf("comprar dez dólares de bitcoin", VoiceLanguage.PORTUGUESE)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("comprar dez sim de bitcoin", VoiceLanguage.PORTUGUESE)
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
 
     @Test
     fun germanOrderParses() {
-        val r = orderOf("kaufe zehn dollar bitcoin", VoiceLanguage.GERMAN)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("kaufe zehn ja bitcoin", VoiceLanguage.GERMAN)
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
 
     @Test
     fun turkishOrderParses() {
-        val r = orderOf("on dolar bitcoin almak istiyorum", VoiceLanguage.TURKISH)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("on dolar evet bitcoin almak istiyorum", VoiceLanguage.TURKISH)
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
 
     @Test
     fun arabicOrderParses() {
-        val r = orderOf("اشتري بيتكوين بعشرة دولارات", VoiceLanguage.ARABIC)
+        // Voice intent fix (Daniel's rule: never guess a trade): the
+        // side must be said, so the phrase names it. A verb with no
+        // direction word now asks up or down instead of guessing.
+        val r = orderOf("اشتري عشرة نعم على بيتكوين", VoiceLanguage.ARABIC)
         assertTrue("got $r", r is VoiceParseResult.Order)
         assertEquals(10.0, (r as VoiceParseResult.Order).order.amountUsd, 0.001)
     }
@@ -270,7 +297,9 @@ class V1112Test {
     @Test
     fun bestParseWorksInSpanish() {
         val (parsed, _) = parseBestVoiceUtterance(
-            listOf("comprar bitcoin", "comprar diez dólares de bitcoin"),
+            // Voice intent fix (Daniel's rule: never guess a
+            // trade): the winning candidate names its side.
+            listOf("comprar bitcoin", "comprar diez sí de bitcoin"),
             singleBtc, language = VoiceLanguage.SPANISH
         )
         assertTrue("got $parsed", parsed is VoiceParseResult.Order)
@@ -548,7 +577,7 @@ class V1112Test {
     fun feedbackReportsOnlyFailures() {
         assertTrue(shouldReportVoiceFeedback(VoiceParseResult.AskAgain("Say it again.")))
         assertTrue(shouldReportVoiceFeedback(VoiceParseResult.OutOfScope("I only answer questions about Prognos Labs.")))
-        val order = orderOf("buy 10 of bitcoin")
+        val order = orderOf("buy 10 yes of bitcoin")
         assertTrue(order is VoiceParseResult.Order)
         assertFalse(shouldReportVoiceFeedback(order))
         val question = questionOf("hola", VoiceLanguage.SPANISH)
@@ -612,8 +641,15 @@ class V1112Test {
             "app/src/main/java/xyz/prognoslabs/app/ui/Screens.kt"
         )
         assertFalse("VoiceMicFab must be gone", screens.contains("VoiceMicFab"))
+        // v1.1.52: exactly one mic at a time. The four tab
+        // screens carry the gated TabScreenHeaderMic; the three
+        // screens with no tab bar (market detail, settings,
+        // notifications) call VoiceMicHeaderButton directly,
+        // plus the one call inside the gated helper itself.
+        val gated = Regex("TabScreenHeaderMic\\(vm[,)]").findAll(screens).count()
+        assertEquals("Four tab screens must carry the gated header mic", 4, gated)
         val calls = Regex("VoiceMicHeaderButton\\(onClick").findAll(screens).count()
-        assertEquals("Seven screens must carry the header mic button", 7, calls)
+        assertEquals("Three pushed screens plus the gated helper carry the header mic button", 4, calls)
         val main = readSource(
             "app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"
         )
@@ -667,7 +703,7 @@ class V1112Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 }

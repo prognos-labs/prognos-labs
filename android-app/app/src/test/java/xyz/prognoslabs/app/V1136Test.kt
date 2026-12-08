@@ -70,8 +70,8 @@ class V1136Test {
     @Test
     fun versionIs1136() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
@@ -79,7 +79,10 @@ class V1136Test {
         // The exact reported turn: "Ra ... Bitcoin" in Yoruba, two
         // windows open, no time named. The question must come back
         // in Yoruba, with Yoruba time words and a Yoruba joiner.
-        val parsed = parseVoiceUtterance("Ra Bitcoin", twoWindows, null, VoiceLanguage.YORUBA)
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said ("Yes"), so the time
+        // question is the one that remains.
+        val parsed = parseVoiceUtterance("Ra Yes Bitcoin", twoWindows, null, VoiceLanguage.YORUBA)
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message
         assertTrue("expected the Yoruba which-time question, got: $message", message.contains("Akoko wo"))
@@ -130,7 +133,7 @@ class V1136Test {
         // November 30 named, only December 1 markets open: the note
         // names both dates, in Yoruba.
         val parsed = parseVoiceUtterance(
-            "Ra Bitcoin November 30", twoWindows, null, VoiceLanguage.YORUBA
+            "Ra Yes Bitcoin November 30", twoWindows, null, VoiceLanguage.YORUBA
         )
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message

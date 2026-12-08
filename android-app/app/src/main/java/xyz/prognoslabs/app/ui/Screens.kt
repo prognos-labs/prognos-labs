@@ -102,7 +102,6 @@ import xyz.prognoslabs.app.data.DisplayCurrency
 import xyz.prognoslabs.app.data.PointsData
 import xyz.prognoslabs.app.data.RecentPoint
 import xyz.prognoslabs.app.data.assetCodeForMarketTitle
-import xyz.prognoslabs.app.data.boardUpdatedText
 import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.formatPnl
 import xyz.prognoslabs.app.data.formatPnlPct
@@ -114,6 +113,7 @@ import xyz.prognoslabs.app.data.pointsProgressFraction
 import xyz.prognoslabs.app.data.recentPointDateText
 import xyz.prognoslabs.app.data.tradingSinceText
 import xyz.prognoslabs.app.data.MarketFilter
+import xyz.prognoslabs.app.data.MicPosition
 import xyz.prognoslabs.app.data.PAGE_SIZE
 import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.TradingLock
@@ -141,9 +141,7 @@ import xyz.prognoslabs.app.data.sanitizeAmountInput
 import xyz.prognoslabs.app.data.sharesWord
 import xyz.prognoslabs.app.data.topMovers
 import xyz.prognoslabs.app.model.ASSET_LABELS
-import java.text.SimpleDateFormat
 import java.time.LocalTime
-import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -600,6 +598,23 @@ fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: St
     }
 }
 
+/**
+ * v1.1.52: the header mic on a tab screen. It shows only with
+ * Header placement; with Tab bar placement the centred tab bar
+ * mic is the one mic (Daniel, 2026-12-08: the mic cannot appear
+ * both up and down at once). Screens with no tab bar (market
+ * detail, settings, notifications) keep their header mic in both
+ * placements, so exactly one mic shows on every screen.
+ */
+@Composable
+private fun TabScreenHeaderMic(vm: AppViewModel, leadingGap: Boolean = false) {
+    val micPosition by vm.micPosition.collectAsState()
+    if (micPosition == MicPosition.HEADER) {
+        if (leadingGap) Spacer(modifier = Modifier.width(8.dp))
+        VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -640,6 +655,9 @@ fun DashboardScreen(
     val vaultBalance by vm.vaultBalance.collectAsState()
     val leaderboard by vm.leaderboard.collectAsState()
     val points by vm.points.collectAsState()
+    // v1.1.52: the per-minute clock drives the board freshness
+    // line, so it can turn stale even when refreshes stop.
+    val nowMinute by vm.nowMinute.collectAsState()
     // v1.1.51: the board and points refresh on entry, then ride
     // the 30s home cadence.
     LaunchedEffect(Unit) { vm.onDashboardEntered() }
@@ -695,11 +713,11 @@ fun DashboardScreen(
                 onClick = onOpenNotifications,
                 showBadge = hasAlerts
             )
-            Spacer(modifier = Modifier.width(8.dp))
             // v1.1.15: the mic is a header button like the bell,
             // never a floating button over content. The theme
             // toggle lives in Settings only (v1.1.49).
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.52: shown only with Header placement.
+            TabScreenHeaderMic(vm, leadingGap = true)
             Spacer(modifier = Modifier.width(8.dp))
             val (avatarScale, avatarSource) = rememberPressScale()
             // The avatar opens Settings. 48dp touch target, 40dp
@@ -820,6 +838,7 @@ fun DashboardScreen(
             item {
                 DailyPnlSection(
                     state = leaderboard,
+                    nowMs = nowMinute * 60_000L,
                     onRetry = { vm.retryLeaderboardAndPoints() }
                 )
                 Spacer(modifier = Modifier.height(SectionGap))
@@ -986,11 +1005,36 @@ fun PointsRow(points: PointsUiState, onClick: () -> Unit) {
     }
 }
 
+/**
+ * v1.1.52: the quiet freshness line that replaces the old
+ * auto-refresh clock-stamp status narration
+ * (Daniel, 2026-12-08). Fresh under 60 seconds reads "Updated
+ * just now"; 60 seconds to 5 minutes reads "Updated X min ago";
+ * older than 5 minutes, or a failed refresh, reads the plain
+ * warning. Nothing loaded yet reads nothing. A timestamp ahead
+ * of the clock (server clock skew) counts as fresh.
+ */
+fun freshnessStatusText(
+    updatedAtMs: Long?,
+    nowMs: Long,
+    refreshFailed: Boolean,
+    staleWarning: String
+): String? {
+    if (refreshFailed) return staleWarning
+    if (updatedAtMs == null) return null
+    val ageMs = nowMs - updatedAtMs
+    return when {
+        ageMs < 60_000L -> "Updated just now"
+        ageMs <= 300_000L -> "Updated " + (ageMs / 60_000L) + " min ago"
+        else -> staleWarning
+    }
+}
+
 /** The Daily PnL board (v1.1.51, variant A): the TODAY header
- * with the Auto-refresh mark, the winners and losers tables, the quiet
- * own-standing line and the Lagos time note. */
+ * with the quiet freshness line, the winners and losers tables and
+ * the own-standing line. */
 @Composable
-fun DailyPnlSection(state: LeaderboardUiState, onRetry: () -> Unit) {
+fun DailyPnlSection(state: LeaderboardUiState, nowMs: Long, onRetry: () -> Unit) {
     val c = appColors()
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1013,22 +1057,19 @@ fun DailyPnlSection(state: LeaderboardUiState, onRetry: () -> Unit) {
                     color = c.ink
                 )
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(Lime, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Auto-refresh", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-                }
-                val updated = (state as? LeaderboardUiState.Content)
-                    ?.let { boardUpdatedText(it.data.updatedAtEpochSec) }
-                if (updated != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(updated, fontSize = 12.sp, color = c.grey)
-                }
+            // v1.1.52: one quiet freshness line. The loading and
+            // error bodies below carry their own words, so the
+            // header line speaks only for loaded data.
+            val status = (state as? LeaderboardUiState.Content)?.let {
+                freshnessStatusText(
+                    updatedAtMs = it.data.updatedAtEpochSec?.times(1000L),
+                    nowMs = nowMs,
+                    refreshFailed = false,
+                    staleWarning = "Board may be out of date"
+                )
+            }
+            if (status != null) {
+                Text(status, fontSize = 12.sp, color = c.grey)
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -1083,7 +1124,7 @@ fun DailyPnlSection(state: LeaderboardUiState, onRetry: () -> Unit) {
         }
         Spacer(modifier = Modifier.height(14.dp))
         Text(
-            "Daily PnL in Lagos time. Refreshes as trades settle. " +
+            "Daily PnL, Lagos day. Refreshes as trades settle. " +
                 "Tied traders share a rank. First to the figure is listed first.",
             fontSize = 13.sp,
             color = c.grey
@@ -1318,6 +1359,8 @@ fun MarketsScreen(
     // recomposed every second for nothing. Rows now read the
     // per-minute clock only where a time is shown.
     val watchIds by vm.watchlist.ids.collectAsState(initial = emptySet())
+    // v1.1.52: the per-minute clock drives the freshness line.
+    val nowMinute by vm.nowMinute.collectAsState()
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(MarketFilter.ALL) }
     var sector by remember { mutableStateOf("all") }
@@ -1380,7 +1423,8 @@ fun MarketsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Markets", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.52: shown only with Header placement.
+            TabScreenHeaderMic(vm)
         }
         if (home.loading && home.markets.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1507,12 +1551,19 @@ fun MarketsScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (home.lastUpdatedMs != null) {
+                // v1.1.52: quiet freshness wording instead of the
+                // clock stamp. A failed refresh warns plainly.
+                val freshness = freshnessStatusText(
+                    updatedAtMs = home.lastUpdatedMs,
+                    nowMs = nowMinute * 60_000L,
+                    refreshFailed = home.error,
+                    staleWarning = "Prices may be out of date"
+                )
+                if (freshness != null) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        "Updated " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(home.lastUpdatedMs!!)),
+                        freshness,
                         fontSize = 12.sp,
-                        fontFamily = PrognosMonoFamily,
                         color = c.grey
                     )
                 }
@@ -1629,7 +1680,8 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Portfolio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.52: shown only with Header placement.
+            TabScreenHeaderMic(vm)
         }
         Spacer(modifier = Modifier.height(16.dp))
         BalanceCard(
@@ -1774,6 +1826,8 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenMarket: (Str
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
             Text("Notifications", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+            // No tab bar on this screen: this header mic is the
+            // one mic in both placements (v1.1.52).
             VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
         }
         Spacer(modifier = Modifier.height(16.dp))
@@ -2293,6 +2347,7 @@ fun SettingsScreen(
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
     val feedbackOptIn by vm.voiceFeedbackOptIn.collectAsState()
     val voiceLanguage by vm.voiceLanguage.collectAsState()
+    val micPosition by vm.micPosition.collectAsState()
     val crashReport by vm.lastCrashReport.collectAsState()
     val points by vm.points.collectAsState()
     val tradingSince by vm.tradingSinceEpochSec.collectAsState()
@@ -2316,6 +2371,8 @@ fun SettingsScreen(
             Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink)
             // v1.1.15: the mic is a header button in the layout,
             // never a floating button over the voice toggle.
+            // No tab bar on this screen: this header mic is the
+            // one mic in both placements (v1.1.52).
             Spacer(modifier = Modifier.weight(1f))
             VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
         }
@@ -2712,6 +2769,72 @@ if (showLanguagePicker) {
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = c.border)
                 Spacer(modifier = Modifier.height(12.dp))
+                // v1.1.52: one mic at a time (Daniel, 2026-12-08).
+                // Tab bar is the centred raised button; Header is
+                // the button at the top of each tab screen. Both
+                // open the same voice flow.
+                Text("Microphone position", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    "One mic at a time: the centred button in the tab bar, or the button in the header. Screens without a tab bar show the mic in the header.",
+                    fontSize = 13.sp,
+                    color = c.grey
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MicPosition.entries.forEach { option ->
+                        val picked = option == micPosition
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (picked) Lime.copy(alpha = 0.30f) else Color.Transparent)
+                                .border(
+                                    1.dp,
+                                    if (picked) Color.Transparent else c.border,
+                                    RoundedCornerShape(12.dp)
+                                )
+                                .semantics { this.selected = picked }
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Microphone position: " + option.label
+                                ) { vm.setMicPosition(option) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = option.label,
+                                fontSize = 15.sp,
+                                fontWeight = if (picked) FontWeight.Bold else FontWeight.SemiBold,
+                                color = c.ink,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (picked) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Lime),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        tint = Color(0xFF111111),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = c.border)
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -3080,6 +3203,8 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             }
             // v1.1.15: the mic is a header button in the layout,
             // never a floating button over content.
+            // No tab bar on this screen: this header mic is the
+            // one mic in both placements (v1.1.52).
             Spacer(modifier = Modifier.weight(1f))
             VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
         }
@@ -3465,7 +3590,8 @@ fun WalletScreen(vm: AppViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Wallet", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
-                VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+                // v1.1.52: shown only with Header placement.
+                TabScreenHeaderMic(vm)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(

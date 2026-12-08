@@ -292,7 +292,9 @@ class V119Test {
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
         assertTrue("Conversational turns must restart the recognizer", src.contains("if (parsed.question.isConversational)"))
-        assertTrue(src.contains("_voiceSheet.value = VoiceSheet.Conversation(answer)"))
+        // v1.1.52: the answer carries its big-number card when
+        // the question is a balance or price question.
+        assertTrue(src.contains("_voiceSheet.value = VoiceSheet.Conversation(answer, answerCardFor(parsed.question))"))
         assertTrue(src.contains("restartListening()"))
         assertTrue("Conversation sheet must stop listening on dismiss", src.contains("sheet is VoiceSheet.Conversation"))
     }
@@ -331,9 +333,12 @@ class V119Test {
         assertTrue("DashboardScreen must exist", start >= 0)
         val end = screens.indexOf("fun MarketsScreen", start)
         val dashboard = screens.substring(start, if (end >= 0) end else screens.length)
+        // v1.1.52: the home header mic is placement-gated; with
+        // Tab bar placement the centred tab bar mic is the one
+        // mic, with Header placement this button shows.
         assertTrue(
-            "The dashboard header must carry the mic button",
-            dashboard.contains("VoiceMicHeaderButton(onClick = { vm.onMicTapped() })")
+            "The home header must carry the gated mic button",
+            dashboard.contains("TabScreenHeaderMic(vm, leadingGap = true)")
         )
         val main = readSource(
             "app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"
@@ -400,7 +405,7 @@ class V119Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 }

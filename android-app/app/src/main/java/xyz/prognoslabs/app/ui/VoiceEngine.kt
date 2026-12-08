@@ -13,8 +13,10 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -38,7 +40,17 @@ import xyz.prognoslabs.app.voice.OnDeviceRecognizer
  */
 data class AsrTranscript(
     val text: String,
-    val detectedLanguage: VoiceLanguage? = null
+    val detectedLanguage: VoiceLanguage? = null,
+    /** The server ran a second upstream call for this turn (its
+     * "retried" or "retry" flag). The caller uses this to avoid
+     * paying for another retry on top of the server's. */
+    val serverRetried: Boolean = false,
+    /** The server marked this transcript clean: non-empty text, a
+     * known language, and no retry ran. A hint only; the parser
+     * still decides what the words mean. */
+    val serverClean: Boolean = false,
+    /** The audio went up as Ogg Opus instead of WAV. */
+    val usedOpus: Boolean = false
 )
 
 /**
@@ -46,14 +58,30 @@ data class AsrTranscript(
  * on-device model has low accuracy (e.g. Igbo, Yoruba, Hausa,
  * Filipino).
  */
-fun interface AsrProvider {
+interface AsrProvider {
     /**
      * Transcribes captured audio. [languageCode] is a hint for the
      * recognizer: blank means detect the spoken language, a code
      * pins it. Igbo is never transcribed: the provider returns null
      * and the caller falls back to on-device English.
+     * [speculative] marks a call started before the turn ended;
+     * its result is used only when no more speech arrives.
+     * [forceWav] sends WAV even when Opus encoding is available.
      */
-    suspend fun transcribe(pcm: ShortArray, sampleRate: Int, languageCode: String): AsrTranscript?
+    suspend fun transcribe(
+        pcm: ShortArray,
+        sampleRate: Int,
+        languageCode: String,
+        speculative: Boolean = false,
+        forceWav: Boolean = false
+    ): AsrTranscript?
+
+    /**
+     * Warms the network connection so the first transcription does
+     * not pay DNS, TCP, and TLS inside the measured wait. Fire and
+     * forget: it must never block the caller or surface an error.
+     */
+    fun prewarm() {}
 }
 
 class VoiceEngine(
@@ -77,7 +105,29 @@ class VoiceEngine(
              * score the auto-detected transcript in its language
              * and the forced retry in the Settings language.
              */
-            val candidateLanguages: List<VoiceLanguage> = listOf()
+            val candidateLanguages: List<VoiceLanguage> = listOf(),
+            /**
+             * v1.1.52: the server flags from the first transcript,
+             * so the caller can decide the one parse-first retry:
+             * the server already retried, the server marked the
+             * transcript clean, or the audio went up as Opus and a
+             * weak parse may retry once as WAV.
+             */
+            val serverRetried: Boolean = false,
+            val serverClean: Boolean = false,
+            val usedOpus: Boolean = false,
+            /** v1.1.52: this transcript came from the speculative
+             * call fired during capture, not a call after it. */
+            val speculativeUsed: Boolean = false,
+            /**
+             * v1.1.52: per-turn timing marks (uptime millis) for
+             * the coarse VOICE_TIMING analytics buckets: when
+             * capture stopped, and when transcription started and
+             * ended. 0 when unknown. Never carries transcript text.
+             */
+            val captureStopAtMs: Long = 0L,
+            val transcribeStartAtMs: Long = 0L,
+            val transcribeEndAtMs: Long = 0L
         ) : Event()
         data class Error(val message: String, val silent: Boolean = false) : Event()
         object Unavailable : Event()
@@ -90,32 +140,75 @@ class VoiceEngine(
 
     companion object {
         val RECOGNITION_LOCALE: Locale = Locale.US
-        const val CAPTURE_SILENCE_TO_STOP_MS = 1200L
-        /**
-         * v1.1.35: a short answer ("yes", a time, the challenge
-         * phrase) needs far less silence before the mic closes
-         * than a full question. 700 ms is enough for the pause
-         * between two short words, and it cuts about half a
-         * second of dead air off every short turn, which felt as
-         * the slow response in the device test. Full questions
-         * keep 1200 ms
-         * so a two-sentence question is not cut off mid-thought.
-         */
-        const val CAPTURE_SILENCE_TO_STOP_SHORT_MS = 700L
         const val CLOUD_MAX_SECONDS = 15
 
         /** A captured clip shorter than this is a fragment, not a
          * word: keep listening instead of transcribing it. */
         const val MIN_CAPTURE_SECONDS = 0.8
 
+        /**
+         * v1.1.52: the silence that stops capture is adaptive and
+         * lives in VoiceGate (400 ms short answers, 450 ms short
+         * turns, 700 ms mid turns, 1000 ms long turns, judged on
+         * the speech span). The capture loop passes the gate's
+         * threshold for the speech heard so far; this helper keeps
+         * the long-turn value as its default only.
+         */
         fun shouldStopCapture(
             speechHeard: Boolean,
             silenceMs: Long,
-            silenceToStopMs: Long = CAPTURE_SILENCE_TO_STOP_MS
+            silenceToStopMs: Long = VoiceGate.LONG_TURN_SILENCE_MS
         ): Boolean = speechHeard && silenceMs >= silenceToStopMs
 
         fun isStaleCaptureSession(session: Int, currentSession: Int): Boolean =
             session != currentSession
+
+        /**
+         * v1.1.52: speculative start. On a long turn (speech span
+         * at least 2.5 s), once the silence reaches 600 ms the
+         * audio so far goes to the cloud while capture keeps
+         * listening for the adaptive endpoint (700 or 1000 ms on
+         * these spans). One speculative call per turn at most.
+         * Pure, so unit tests can pin the decision.
+         */
+        const val SPECULATIVE_MIN_SPAN_MS = 2500L
+        const val SPECULATIVE_SILENCE_MS = 600L
+
+        fun shouldFireSpeculative(
+            speechHeard: Boolean,
+            speechSpanMs: Long,
+            silenceMs: Long,
+            alreadyFired: Boolean
+        ): Boolean =
+            speechHeard && !alreadyFired &&
+                speechSpanMs >= SPECULATIVE_MIN_SPAN_MS &&
+                silenceMs >= SPECULATIVE_SILENCE_MS
+
+        /**
+         * A speculative result stays usable only when no speech
+         * frame arrived after it fired: any later speech moves the
+         * gate's last-speech mark past the mark at fire time, and
+         * the speculative transcript no longer covers the turn.
+         * Pure.
+         */
+        fun speculativeStillValid(firedLastSpeechMs: Long, currentLastSpeechMs: Long): Boolean =
+            firedLastSpeechMs >= 0L && firedLastSpeechMs == currentLastSpeechMs
+
+        /**
+         * v1.1.52: coarse timing buckets for the VOICE_TIMING
+         * analytics event. Buckets only, never raw timings tied
+         * to a transcript, and never transcript text. Pure.
+         */
+        fun timingBucketMs(ms: Long): String = when {
+            ms < 0L -> "na"
+            ms < 500L -> "lt500"
+            ms < 1000L -> "500_1000"
+            ms < 1500L -> "1000_1500"
+            ms < 2000L -> "1500_2000"
+            ms < 3000L -> "2000_3000"
+            ms < 5000L -> "3000_5000"
+            else -> "gt5000"
+        }
     }
 
     @Volatile
@@ -160,6 +253,30 @@ class VoiceEngine(
     private var onEvent: ((Event) -> Unit)? = null
     private var listening = false
 
+    /**
+     * v1.1.52: the speculative transcription for the capture in
+     * flight, fired by the capture loop on a long turn's pause.
+     * [speculativeFiredLastSpeechMs] is the gate's last-speech
+     * mark when it fired; [captureEndLastSpeechMs] is the mark
+     * when capture ended. The result is used only when the two
+     * marks match (no speech arrived after the speculative call).
+     * Reset at every capture start.
+     */
+    @Volatile
+    private var speculativeDeferred: Deferred<AsrTranscript?>? = null
+
+    @Volatile
+    private var speculativeFiredLastSpeechMs = -1L
+
+    @Volatile
+    private var speculativeFiredAtMs = 0L
+
+    @Volatile
+    private var captureEndLastSpeechMs = -1L
+
+    @Volatile
+    private var captureStopAtMs = 0L
+
     private val speechModel = SpeechModelManager(
         context.filesDir,
         bundledModel = { context.assets.open(SpeechModelManager.MODEL_FILE_NAME) }
@@ -177,6 +294,12 @@ class VoiceEngine(
         (cloudAsr != null && voiceLanguage() != VoiceLanguage.IGBO) ||
             speechModel.isModelReady() ||
             speechModel.hasBundledModel()
+
+    /** v1.1.52: true while a listen is live (capture running,
+     * before transcription). Tap-to-send checks this so a mic
+     * tap after a silent miss restarts listening instead of
+     * sending nothing. */
+    fun isListening(): Boolean = listening
 
     fun startListening(onEvent: (Event) -> Unit, shortAnswer: Boolean = false) {
         this.onEvent = onEvent
@@ -217,7 +340,7 @@ class VoiceEngine(
             VoiceLanguage.YORUBA, VoiceLanguage.HAUSA, VoiceLanguage.FILIPINO -> lang.code
             else -> ""
         }
-        startVoiceCapture(maxSeconds = CLOUD_MAX_SECONDS, shortAnswer = shortAnswer) { sample ->
+        startVoiceCapture(maxSeconds = CLOUD_MAX_SECONDS, shortAnswer = shortAnswer, speculativeHint = hintCode) { sample ->
             listening = false
             when (sample) {
                 is VoiceSample.Unavailable -> mainHandler.post { onEvent(Event.Unavailable) }
@@ -238,9 +361,39 @@ class VoiceEngine(
                         // Transcription starts: the caller re-arms
                         // its watchdog for this phase.
                         mainHandler.post { onEvent(Event.Transcribing) }
-                        val result = runCatching {
-                            cloudAsr?.transcribe(pcm, sample.sampleRate, hintCode)
-                        }.getOrNull()
+                        // v1.1.52: a speculative call may already
+                        // hold this turn's transcript, fired during
+                        // capture on a long turn's pause. It counts
+                        // only when no speech arrived after it
+                        // fired; a discarded speculative result
+                        // never reaches the parser. A blank
+                        // speculative transcript falls through to
+                        // the normal fresh call below.
+                        var transcribeStartAtMs = SystemClock.uptimeMillis()
+                        var usedSpeculative = false
+                        val speculative = speculativeDeferred
+                        var result: AsrTranscript? = null
+                        if (speculative != null &&
+                            speculativeStillValid(speculativeFiredLastSpeechMs, captureEndLastSpeechMs)
+                        ) {
+                            transcribeStartAtMs = speculativeFiredAtMs
+                            result = runCatching { speculative.await() }.getOrNull()
+                            usedSpeculative =
+                                !result?.text?.let { cleanRecognizedText(it) }.isNullOrBlank()
+                        }
+                        if (!usedSpeculative) {
+                            transcribeStartAtMs = SystemClock.uptimeMillis()
+                            result = runCatching {
+                                cloudAsr?.transcribe(
+                                    pcm,
+                                    sample.sampleRate,
+                                    hintCode,
+                                    speculative = false,
+                                    forceWav = false
+                                )
+                            }.getOrNull()
+                        }
+                        val transcribeEndAtMs = SystemClock.uptimeMillis()
                         val cleaned = result?.text?.let { cleanRecognizedText(it) }
                         if (cleaned.isNullOrBlank()) {
                             // The cloud returned nothing for audio
@@ -255,7 +408,16 @@ class VoiceEngine(
                             val local = transcribeCapturedOnDevice(pcm)
                             withContext(Dispatchers.Main) {
                                 if (!local.isNullOrBlank()) {
-                                    onEvent(Event.Final(local, listOf(local), pcm))
+                                    onEvent(
+                                        Event.Final(
+                                            local,
+                                            listOf(local),
+                                            pcm,
+                                            captureStopAtMs = captureStopAtMs,
+                                            transcribeStartAtMs = transcribeStartAtMs,
+                                            transcribeEndAtMs = SystemClock.uptimeMillis()
+                                        )
+                                    )
                                 } else {
                                     // Nothing heard on either path.
                                     // Listen again on-device, keeping
@@ -269,50 +431,37 @@ class VoiceEngine(
                                 }
                             }
                         } else {
-                            // The forced retry below is a second cloud
-                            // call: it runs here on the IO scope, not
-                            // on the main thread. Only the Final event
-                            // is delivered on Main.
-                            val detected = result?.detectedLanguage
-                            // v1.1.28: the detector can mishear
-                            // accented speech as another language
-                            // entirely. the reported English "Open my
-                            // portfolio now" came back as
-                            // Portuguese "Ai, mas posso folio
-                            // não", and the app refused it. When
-                            // the detected language is not the
-                            // one set in Settings, run the same
-                            // audio once more forced to the
-                            // Settings language, and hand both
-                            // transcripts to the parser: it scores
-                            // each in its own language and the
-                            // better parse wins. A genuine turn
-                            // in another language still wins its
-                            // tie, because the auto transcript
-                            // comes first. One extra call, only
-                            // on a mismatch, so the extra call is
-                            // not spent on ordinary turns.
-                            var candidates = listOf(cleaned)
-                            var candidateLanguages = listOf<VoiceLanguage>()
-                            if (detected != null && detected != lang && lang != VoiceLanguage.IGBO) {
-                                mainHandler.post { onEvent(Event.Transcribing) }
-                                val forced = runCatching {
-                                    cloudAsr?.transcribe(pcm, sample.sampleRate, lang.code)
-                                }.getOrNull()
-                                val forcedCleaned = forced?.text?.let { cleanRecognizedText(it) }
-                                if (!forcedCleaned.isNullOrBlank() && forcedCleaned != cleaned) {
-                                    candidates = listOf(cleaned, forcedCleaned)
-                                    candidateLanguages = listOf(detected, lang)
-                                }
-                            }
+                            // v1.1.52: parse first. The old code ran
+                            // a second cloud call here, forced to
+                            // the Settings language, whenever the
+                            // detected language differed, before
+                            // the parser ever saw the first
+                            // transcript. That stacked a full ASR
+                            // round trip on every mismatch turn,
+                            // even when the first transcript parsed
+                            // cleanly (and on top of any server
+                            // retry). Now the first transcript goes
+                            // to the parser at once with the server
+                            // flags attached; the caller retries
+                            // once through retryTranscribe only
+                            // when the parse comes back weak
+                            // (AskAgain or OutOfScope). The v1.1.28
+                            // mishearing case still retries, because
+                            // its parse fails.
                             withContext(Dispatchers.Main) {
                                 onEvent(
                                     Event.Final(
                                         cleaned,
-                                        candidates,
+                                        listOf(cleaned),
                                         pcm,
-                                        detectedLanguage = detected,
-                                        candidateLanguages = candidateLanguages
+                                        detectedLanguage = result?.detectedLanguage,
+                                        serverRetried = result?.serverRetried ?: false,
+                                        serverClean = result?.serverClean ?: false,
+                                        usedOpus = result?.usedOpus ?: false,
+                                        speculativeUsed = usedSpeculative,
+                                        captureStopAtMs = captureStopAtMs,
+                                        transcribeStartAtMs = transcribeStartAtMs,
+                                        transcribeEndAtMs = transcribeEndAtMs
                                     )
                                 )
                             }
@@ -321,6 +470,34 @@ class VoiceEngine(
                 }
             }
         }
+    }
+
+    /**
+     * v1.1.52: the one parse-first retry. The caller runs this
+     * only when the first transcript parsed weak (AskAgain or
+     * OutOfScope): [forceWav] re-sends the same audio as WAV when
+     * the first call used Opus, otherwise [languageCode] pins the
+     * Settings language. Returns the raw transcript; the caller
+     * cleans and re-parses with both candidates.
+     */
+    suspend fun retryTranscribe(pcm: ShortArray, languageCode: String, forceWav: Boolean): AsrTranscript? =
+        runCatching {
+            cloudAsr?.transcribe(
+                pcm,
+                sampleRate,
+                languageCode,
+                speculative = false,
+                forceWav = forceWav
+            )
+        }.getOrNull()
+
+    /**
+     * v1.1.52: warm the cloud connection while the user speaks,
+     * so the first transcription does not pay the handshake
+     * inside the measured wait. Fire and forget.
+     */
+    fun prewarm() {
+        runCatching { cloudAsr?.prewarm() }
     }
 
     /**
@@ -375,10 +552,21 @@ class VoiceEngine(
         stopCaptureSignal()
     }
 
-    fun startVoiceCapture(maxSeconds: Int, shortAnswer: Boolean = false, onResult: (VoiceSample) -> Unit) {
+    fun startVoiceCapture(
+        maxSeconds: Int,
+        shortAnswer: Boolean = false,
+        speculativeHint: String? = null,
+        onResult: (VoiceSample) -> Unit
+    ) {
         captureSession++
         stopCaptureSignal()
         val session = captureSession
+        // v1.1.52: no speculative state survives into a new turn.
+        speculativeDeferred = null
+        speculativeFiredLastSpeechMs = -1L
+        speculativeFiredAtMs = 0L
+        captureEndLastSpeechMs = -1L
+        captureStopAtMs = 0L
         synchronized(captureLock) {
             captureListener = onResult
             captureListenerSession = session
@@ -399,16 +587,28 @@ class VoiceEngine(
         }
         captureExecutor().execute {
             try {
-                runCapture(minBuf, maxSeconds, session, shortAnswer)
+                runCapture(minBuf, maxSeconds, session, shortAnswer, speculativeHint)
             } finally {
                 captureDone.set(true)
             }
         }
     }
 
+    /**
+     * v1.1.52: end capture now and transcribe what was said (the
+     * tap-to-send path). The capture loop delivers the speech it
+     * holds, or NoAudio when nothing was said yet. On the
+     * on-device path the recognizer stops its segment the same
+     * way, so the words in hand are transcribed instead of
+     * waiting out the silence threshold.
+     */
     fun stopVoiceCapture() {
-        if (!capturing.get()) return
         stopCaptureSignal()
+        try {
+            onDeviceRecognizer?.stop()
+        } catch (e: Exception) {
+            // Already stopped.
+        }
     }
 
     fun destroy() {
@@ -447,7 +647,13 @@ class VoiceEngine(
      * fragment. Returns NoAudio if no real speech passed the gate,
      * or if the clip is shorter than a real word.
      */
-    private fun runCapture(minBuf: Int, maxSeconds: Int, session: Int, shortAnswer: Boolean = false) {
+    private fun runCapture(
+        minBuf: Int,
+        maxSeconds: Int,
+        session: Int,
+        shortAnswer: Boolean = false,
+        speculativeHint: String? = null
+    ) {
         if (isStaleCaptureSession(session, captureSession)) {
             deliverCapture(session, VoiceSample.NoAudio)
             return
@@ -503,6 +709,9 @@ class VoiceEngine(
         var preRollBytes = 0
         val startedMs = SystemClock.uptimeMillis()
         var speechHeard = false
+        // v1.1.52: one speculative call per turn, cloud path only
+        // (speculativeHint is set only there).
+        var speculativeFired = false
 
         while (capturing.get()) {
             if (isStaleCaptureSession(session, captureSession)) break
@@ -542,14 +751,52 @@ class VoiceEngine(
                     preRoll.clear()
                     preRollBytes = 0
                 }
+                // v1.1.52: adaptive endpointing. The silence that
+                // stops capture comes from the gate's speech span:
+                // 400 ms short answers, 450 ms short turns, 700 ms
+                // mid turns, 1000 ms long turns. Pre-roll and
+                // calibration above are unchanged.
                 if (shouldStopCapture(
                         speechHeard,
                         gate.silenceMs(nowMs),
-                        if (shortAnswer) CAPTURE_SILENCE_TO_STOP_SHORT_MS else CAPTURE_SILENCE_TO_STOP_MS
+                        gate.silenceThresholdMs(shortAnswer)
                     )) break
                 synchronized(captureLock) {
                     if (!isStaleCaptureSession(session, captureSession) && capturedBytes.size() < maxBytes) {
                         capturedBytes.write(buf, 0, minOf(read, maxBytes - capturedBytes.size()))
+                    }
+                }
+                // v1.1.52: speculative start. On a long turn's
+                // pause, send the audio so far to the cloud while
+                // capture keeps listening. If speech resumes, the
+                // gate's last-speech mark moves and the result is
+                // discarded at capture end; if it does not, the
+                // transcript is already in flight when capture
+                // stops and the endpoint wait is hidden.
+                if (speculativeHint != null && cloudAsr != null &&
+                    shouldFireSpeculative(
+                        speechHeard,
+                        gate.speechSpanMs,
+                        gate.silenceMs(nowMs),
+                        speculativeFired
+                    )
+                ) {
+                    speculativeFired = true
+                    speculativeFiredLastSpeechMs = gate.lastSpeechMs
+                    speculativeFiredAtMs = nowMs
+                    val snapshotBytes = synchronized(captureLock) { capturedBytes.toByteArray() }
+                    val snapshotPcm = trimVoicedPcm(bytesToShorts(snapshotBytes), sampleRate)
+                    val hint = speculativeHint
+                    speculativeDeferred = speechScope.async {
+                        runCatching {
+                            cloudAsr?.transcribe(
+                                snapshotPcm,
+                                sampleRate,
+                                hint,
+                                speculative = true,
+                                forceWav = false
+                            )
+                        }.getOrNull()
                     }
                 }
             } else {
@@ -560,6 +807,10 @@ class VoiceEngine(
                 }
             }
         }
+        // v1.1.52: timing marks and the speculative validity
+        // mark, read by the transcription step that follows.
+        captureStopAtMs = SystemClock.uptimeMillis()
+        captureEndLastSpeechMs = if (speechHeard) gate.lastSpeechMs else -1L
         try {
             record.stop()
         } catch (e: Exception) {

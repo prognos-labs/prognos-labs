@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import xyz.prognoslabs.app.data.MicPosition
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -186,11 +187,21 @@ class MainActivity : FragmentActivity() {
  * raised lime circle between Markets and Portfolio, the same lime
  * circle and dark mic icon as the voice call view. The four tabs
  * keep equal slots and unchanged labels; the centre slot is fixed
- * width so no tab shifts. The header mic on every screen is
- * unchanged and opens the same voice sheet.
+ * width so no tab shifts.
+ *
+ * v1.1.52: exactly one mic shows at a time (Daniel, 2026-12-08).
+ * With Header placement the centre slot is gone and the four tabs
+ * take the full width at normal spacing; the header mic shows
+ * instead. Both open the same voice sheet through onMicTapped.
  */
 @Composable
-private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (String) -> Unit, onMic: () -> Unit) {
+private fun PrognosBottomBar(
+    tabs: List<Tab>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    onMic: () -> Unit,
+    showMic: Boolean = true
+) {
     val c = appColors()
     Row(
         modifier = Modifier
@@ -200,7 +211,7 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
             .navigationBarsPadding()
     ) {
         for ((index, t) in tabs.withIndex()) {
-            if (index == 2) {
+            if (index == 2 && showMic) {
                 // Centre voice button: a 56dp lime circle in a 64dp
                 // touch slot, raised above the bar line. The slot
                 // keeps the bar height and tab slots unchanged.
@@ -301,7 +312,9 @@ fun MainScaffold(vm: AppViewModel) {
     val nav = rememberNavController()
     var tab by remember { mutableStateOf("dashboard") }
     val tabs = listOf(
-        Tab("dashboard", "Dashboard", Icons.Filled.Home),
+        // v1.1.52: the first tab reads Home (Daniel, 2026-12-08).
+        // The route id stays "dashboard" internally.
+        Tab("dashboard", "Home", Icons.Filled.Home),
         Tab("markets", "Markets", Icons.Filled.BarChart),
         Tab("portfolio", "Portfolio", Icons.Filled.PieChart),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
@@ -343,11 +356,21 @@ fun MainScaffold(vm: AppViewModel) {
     // v1.1.50: the bottom bar also carries the mic as a raised
     // centre button on the four tab screens. Both entry points
     // open the same voice sheet through onMicTapped.
+    // v1.1.52: Settings picks one placement. Exactly one mic
+    // shows at a time; both placements call onMicTapped, so the
+    // flow, tap-to-send and prefetch are identical.
+    val micPosition by vm.micPosition.collectAsState()
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             if (showBar) {
-                PrognosBottomBar(tabs = tabs, selected = tab, onSelect = { goTab(it) }, onMic = { vm.onMicTapped() })
+                PrognosBottomBar(
+                    tabs = tabs,
+                    selected = tab,
+                    onSelect = { goTab(it) },
+                    onMic = { vm.onMicTapped() },
+                    showMic = micPosition == MicPosition.TAB_BAR
+                )
             }
         }
     ) { padding ->

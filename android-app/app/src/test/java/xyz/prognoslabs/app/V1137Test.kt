@@ -64,8 +64,8 @@ class V1137Test {
     @Test
     fun versionIs1137() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
@@ -93,7 +93,10 @@ class V1137Test {
     fun filipinoDisambiguationIsFilipino() {
         // "Bumili Bitcoin" in Filipino, two windows open, no time
         // named. The question must come back in Filipino.
-        val parsed = parseVoiceUtterance("Bumili Bitcoin", twoWindows, null, VoiceLanguage.FILIPINO)
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said ("Oo"), so the time
+        // question is the one that remains.
+        val parsed = parseVoiceUtterance("Bumili Oo Bitcoin", twoWindows, null, VoiceLanguage.FILIPINO)
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message
         assertTrue("expected the Filipino which-time question, got: $message", message.contains("Anong oras"))
@@ -120,8 +123,11 @@ class V1137Test {
         // Neon's joined forms: "bilhinmo" is "bilhin mo" (buy it
         // for me) run together, the same whole-word trap as the
         // Yoruba "Bamire". It must reach the order path.
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said ("Oo"), so the joined buy
+        // form completes the order.
         val parsed = parseVoiceUtterance(
-            "Bilhinmo Bitcoin 50", listOf(btc1050), null, VoiceLanguage.FILIPINO
+            "Bilhinmo Bitcoin 50 Oo", listOf(btc1050), null, VoiceLanguage.FILIPINO
         )
         assertTrue(parsed is VoiceParseResult.Order)
         val order = (parsed as VoiceParseResult.Order).order
@@ -146,7 +152,7 @@ class V1137Test {
         // November 30 named, only December 1 markets open: the note
         // names both dates, in Filipino.
         val parsed = parseVoiceUtterance(
-            "Bumili Bitcoin November 30", twoWindows, null, VoiceLanguage.FILIPINO
+            "Bumili Oo Bitcoin November 30", twoWindows, null, VoiceLanguage.FILIPINO
         )
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message

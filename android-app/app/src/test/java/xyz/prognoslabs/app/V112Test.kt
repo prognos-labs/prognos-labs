@@ -245,17 +245,31 @@ class V112Test {
 
     @Test
     fun apiTimeoutsAreShort() {
+        // v1.1.52: the market and trading clients come from the
+        // shared pool in HttpClients. Their 8s connect / 10s read
+        // timeouts live there now; the auth client keeps its own
+        // builder and its per-action read timeout interceptor.
+        val auth = readSource("java/xyz/prognoslabs/app/data/AuthApi.kt")
+        assertTrue("AuthApi must use an 8s connect timeout", auth.contains("connectTimeout(8, TimeUnit.SECONDS)"))
+        assertTrue("AuthApi must use a 10s read timeout", auth.contains("readTimeout(10, TimeUnit.SECONDS)"))
+        assertFalse("AuthApi must not keep the 20s connect timeout", auth.contains("connectTimeout(20,"))
+        assertFalse("AuthApi must not keep the 30s read timeout", auth.contains("readTimeout(30,"))
+
         for (file in listOf(
             "java/xyz/prognoslabs/app/data/Api.kt",
-            "java/xyz/prognoslabs/app/data/AuthApi.kt",
             "java/xyz/prognoslabs/app/data/TradingApi.kt"
         )) {
             val src = readSource(file)
-            assertTrue("$file must use an 8s connect timeout", src.contains("connectTimeout(8, TimeUnit.SECONDS)"))
-            assertTrue("$file must use a 10s read timeout", src.contains("readTimeout(10, TimeUnit.SECONDS)"))
-            assertFalse("$file must not keep the 20s connect timeout", src.contains("connectTimeout(20,"))
-            assertFalse("$file must not keep the 30s read timeout", src.contains("readTimeout(30,"))
+            assertTrue("$file must use the shared client", src.contains("HttpClients.apiClient()"))
+            assertFalse("$file must not build its own pool", src.contains("OkHttpClient.Builder()"))
         }
+
+        val shared = readSource("java/xyz/prognoslabs/app/data/HttpClients.kt")
+        assertTrue("shared client must keep the 8s API connect timeout", shared.contains("API_CONNECT_TIMEOUT_MS = 8_000"))
+        assertTrue("shared client must keep the 10s API read timeout", shared.contains("API_READ_TIMEOUT_MS = 10_000"))
+        assertTrue("shared client must keep the certificate pins", shared.contains("CertificatePins.pinner()"))
+        assertFalse("shared client must not keep a 20s connect timeout", shared.contains("20_000"))
+        assertFalse("shared client must not keep a 30s read timeout", shared.contains("30_000"))
     }
 
     // ---- 5. Refresh runs in parallel, never overlapping ----

@@ -22,8 +22,8 @@ class V1115Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(61, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.51", BuildConfig.VERSION_NAME)
+        assertEquals(62, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.52", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: the mic is a header button, never floating ----
@@ -51,8 +51,14 @@ class V1115Test {
         val screens = sourceFile(
             "src/main/java/xyz/prognoslabs/app/ui/Screens.kt"
         ).readText()
+        // v1.1.52: exactly one mic at a time (Daniel,
+        // 2026-12-08). Tab screens show the header mic only
+        // with Header placement, through TabScreenHeaderMic;
+        // screens with no tab bar keep the direct button.
+        val gated = Regex("TabScreenHeaderMic\\(vm[,)]").findAll(screens).count()
+        assertEquals("Four tab screens must carry the gated header mic", 4, gated)
         val count = screens.split("VoiceMicHeaderButton(onClick = { vm.onMicTapped() })").size - 1
-        assertEquals("Seven screens must carry the header mic button", 7, count)
+        assertEquals("Three pushed screens plus the gated helper carry the header mic button", 4, count)
     }
 
     @Test
@@ -175,11 +181,14 @@ class V1115Test {
         // listening text from what was heard.
         val root = findAppFile()
         val vm = File(root, "src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt").readText()
-        val start = vm.indexOf("private fun processVoiceFinal")
-        assertTrue("processVoiceFinal must exist", start >= 0)
+        // v1.1.52: processVoiceFinal parses first and hands the
+        // result to handleParsedVoiceResult, which puts the
+        // heard words on the sheet.
+        val start = vm.indexOf("private fun handleParsedVoiceResult")
+        assertTrue("handleParsedVoiceResult must exist", start >= 0)
         val body = vm.substring(start, (start + 9000).coerceAtMost(vm.length))
         assertTrue(
-            "processVoiceFinal must show the heard words",
+            "the final handler must show the heard words",
             body.contains("_voiceListeningText.value = heard")
         )
     }

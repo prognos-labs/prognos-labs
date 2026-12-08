@@ -38,6 +38,8 @@ import xyz.prognoslabs.app.data.AppConfig
 import xyz.prognoslabs.app.data.AuthState
 import xyz.prognoslabs.app.data.AuthStore
 import xyz.prognoslabs.app.data.CurrencyStore
+import xyz.prognoslabs.app.data.MicPosition
+import xyz.prognoslabs.app.data.MicPositionStore
 import xyz.prognoslabs.app.data.cleanRecognizedText
 import xyz.prognoslabs.app.data.isNoiseTranscript
 import xyz.prognoslabs.app.voice.CloudAsrProvider
@@ -80,9 +82,12 @@ import xyz.prognoslabs.app.data.WatchlistStore
 import xyz.prognoslabs.app.data.addVoiceHistory
 import xyz.prognoslabs.app.data.buildVoiceFeedbackReport
 import xyz.prognoslabs.app.data.changePasswordError
+import android.os.SystemClock
+import xyz.prognoslabs.app.data.LanguageVocab
 import xyz.prognoslabs.app.data.fill
 import xyz.prognoslabs.app.data.fetchFxRatesJson
 import xyz.prognoslabs.app.data.forecastFor
+import xyz.prognoslabs.app.data.formatPnl
 import xyz.prognoslabs.app.data.formatVoiceAmount
 import xyz.prognoslabs.app.data.isAcceptableLinkedReturn
 import xyz.prognoslabs.app.data.isValidWalletAddress
@@ -197,6 +202,21 @@ sealed class VoiceSheet {
     /** Listening sheet: the words live as the user speaks. */
     object Listening : VoiceSheet()
 
+    /**
+     * v1.1.52: capture ended and transcription is running. The
+     * sheet switches here the moment the engine reports
+     * Transcribing, so the app reacts inside 300 ms of the last
+     * word instead of freezing on Listening for the whole ASR
+     * wait. [stillWorking] turns true at five seconds.
+     * [previousText] keeps the last conversational answer on
+     * screen while its follow-up transcribes, so a failed
+     * follow-up never throws the answer away (v1.1.14 rule).
+     */
+    data class Processing(
+        val stillWorking: Boolean = false,
+        val previousText: String? = null
+    ) : VoiceSheet()
+
     /** Read-back: the order in plain words, answered by voice.
      * v1.1.16: no Confirm / Cancel buttons: you say yes or no out
      * loud, and hanging up cancels. v1.1.48: [contextLines] shows
@@ -234,11 +254,89 @@ sealed class VoiceSheet {
 
     /** A conversational answer, with the session still open: the
      * answer shows and the recognizer keeps listening for the
-     * follow-up, so the user does not tap the mic again. */
-    data class Conversation(val text: String) : VoiceSheet()
+     * follow-up, so the user does not tap the mic again.
+     * v1.1.52: [card] carries the big number for balance and
+     * price answers, rendered above the answer text. */
+    data class Conversation(val text: String, val card: AnswerCard? = null) : VoiceSheet()
 
     /** No speech recognition on this device. */
     object Unavailable : VoiceSheet()
+}
+
+/**
+ * v1.1.52: the big-number card above a balance or price answer.
+ * The answer text stays the full sentence; the card is the
+ * number at a glance. Other answers carry no card.
+ */
+sealed class AnswerCard {
+    data class Balance(val amountText: String) : AnswerCard()
+    data class Price(val label: String, val priceText: String) : AnswerCard()
+}
+
+/** v1.1.52: coarse per-turn voice timing, buckets only. */
+const val VOICE_TIMING_EVENT = "voice_timing"
+
+/**
+ * v1.1.52: parameters for the VOICE_TIMING event: the total
+ * capture-stop-to-answer bucket and the transcription bucket.
+ * Buckets only, never transcript text. Pure.
+ */
+fun voiceTimingParams(totalMs: Long, transcribeMs: Long): Map<String, String> = mapOf(
+    AnalyticsEvents.PARAM_TYPE to "total_" + VoiceEngine.timingBucketMs(totalMs),
+    AnalyticsEvents.PARAM_METHOD to "asr_" + VoiceEngine.timingBucketMs(transcribeMs)
+)
+
+/**
+ * v1.1.52: the one parse-first retry, decided after the first
+ * parse. A weak parse (AskAgain or OutOfScope) retries once:
+ * as WAV when the first call used Opus, else forced to the
+ * Settings language when the detected language differs and the
+ * server did not already retry. A clean parse never retries, so
+ * a mismatch turn that parses cleanly pays no second call.
+ * Pure.
+ */
+enum class VoiceRetryAction { NONE, FORCE_WAV, FORCE_LANGUAGE }
+
+fun voiceRetryDecision(
+    parseIsWeak: Boolean,
+    usedOpus: Boolean,
+    serverRetried: Boolean,
+    detectedLanguage: VoiceLanguage?,
+    settingsLanguage: VoiceLanguage
+): VoiceRetryAction = when {
+    !parseIsWeak -> VoiceRetryAction.NONE
+    usedOpus -> VoiceRetryAction.FORCE_WAV
+    detectedLanguage != null && detectedLanguage != settingsLanguage && !serverRetried ->
+        VoiceRetryAction.FORCE_LANGUAGE
+    else -> VoiceRetryAction.NONE
+}
+
+/** v1.1.52: a parse weak enough to earn the one retry. Pure. */
+fun isWeakVoiceParse(parsed: VoiceParseResult): Boolean =
+    parsed is VoiceParseResult.AskAgain || parsed is VoiceParseResult.OutOfScope
+
+/**
+ * v1.1.52: data older than this earns an age note on balance
+ * and price answers. Under it, the answer stands alone.
+ */
+const val FRESHNESS_NOTE_AFTER_SECONDS = 15L
+
+/**
+ * The age of data stamped at [updatedAtMs], in whole seconds,
+ * when it passes the freshness threshold; null when the data
+ * is fresh or was never stamped. Pure.
+ */
+fun freshnessAgeSeconds(updatedAtMs: Long, nowMs: Long): Int? {
+    if (updatedAtMs <= 0L) return null
+    val ageMs = nowMs - updatedAtMs
+    if (ageMs <= FRESHNESS_NOTE_AFTER_SECONDS * 1000L) return null
+    return (ageMs / 1000L).toInt()
+}
+
+/** Appends the age note to an answer when its data is stale. Pure. */
+fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: LanguageVocab): String {
+    val age = freshnessAgeSeconds(updatedAtMs, nowMs) ?: return answer
+    return answer + " " + fill(vocab.updatedAgoSeconds, "seconds" to age.toString())
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -248,6 +346,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val authStore = AuthStore(app)
     private val tradingRepo = TradingRepository(tokens = tokens)
     private val themeStore = ThemeStore(app)
+    private val micPositionStore = MicPositionStore(app)
     private val alertsStore = AlertsStore(app)
     private val currencyStore = CurrencyStore(app)
     private val tradeSizeStore = TradeSizeStore(app)
@@ -285,6 +384,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val darkMode: StateFlow<Boolean> = themeStore.darkMode
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /** v1.1.52: the one visible mic, tab bar or header. */
+    val micPosition: StateFlow<MicPosition> = micPositionStore.position
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MicPosition.TAB_BAR)
 
     val alertsEnabled: StateFlow<Boolean> = alertsStore.enabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, true)
@@ -503,6 +606,15 @@ val voiceAudioLevel: StateFlow<Float> = _voiceAudioLevel.asStateFlow()
 /** Watchdog timer so the sheet never gets stuck on "Listening...". */
 private var listenWatchdogJob: Job? = null
 
+/**
+ * v1.1.52: the transcription watchdog. At five seconds the
+ * Processing sheet gains its still-working note; at fourteen
+ * seconds the turn ends on the plain ask-again path instead of
+ * hanging on a slow transcription. The capture watchdog above
+ * stays 35 seconds.
+ */
+private var transcriptionWatchdogJob: Job? = null
+
 /** In-app language override, persisted in VoiceStore. */
 fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     voiceEngine.setLanguageOverride(language)
@@ -659,7 +771,10 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             while (true) {
                 delay(10_000)
                 val ticker = runCatching { repo.loadTicker() }.getOrNull()
-                if (ticker != null) _home.value = _home.value.copy(ticker = ticker)
+                if (ticker != null) {
+                    _home.value = _home.value.copy(ticker = ticker)
+                    tickerUpdatedAtMs = System.currentTimeMillis()
+                }
                 checkProfitTargets()
             }
         }
@@ -922,6 +1037,10 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         viewModelScope.launch { themeStore.setDark(!darkMode.value) }
     }
 
+    fun setMicPosition(position: MicPosition) {
+        viewModelScope.launch { micPositionStore.setPosition(position) }
+    }
+
     // ---- Markets ----
 
     /**
@@ -958,6 +1077,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     // the markets list can take ~7s server-side.
                     tickerJob.await()?.let { ticker ->
                         _home.value = _home.value.copy(ticker = ticker)
+                        tickerUpdatedAtMs = System.currentTimeMillis()
                         // v1.1.14: the top movers come from the ticker,
                         // so the dashboard shows them as soon as the
                         // ticker is in. The old code left the
@@ -1112,6 +1232,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
      */
     private var lastTradingCheckMs = 0L
 
+    /**
+     * v1.1.52: when the balance and the ticker last loaded, so
+     * voice answers can label stale data instead of presenting
+     * it as current. Set where each load completes.
+     */
+    private var balanceUpdatedAtMs = 0L
+    private var tickerUpdatedAtMs = 0L
+
     fun refreshTrading(force: Boolean = false) {
         if (!force) {
             val now = System.currentTimeMillis()
@@ -1164,6 +1292,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             }
             _tradingDataError.value = null
             _balance.value = balances.trading
+            balanceUpdatedAtMs = System.currentTimeMillis()
             _vaultBalance.value = balances.vault
             _positions.value = positions
             _orders.value = orders
@@ -1281,9 +1410,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     /**
      * Confirms an accepted order filled, by watching the position
      * for its token: a buy grows it, a close shrinks or removes
-     * it. Polls four times, about 1.5 seconds apart. Returns
-     * false when no fill is proven; the caller then says the fill
-     * is not confirmed yet instead of claiming success.
+     * it. v1.1.52: the first two checks run at 400 ms, so a fast
+     * fill shows fast; then 1.5 seconds apart, six checks at
+     * most. Returns false when no fill is proven; the caller
+     * then says the fill is not confirmed yet instead of
+     * claiming success.
      */
     private suspend fun confirmFillByPositions(
         address: String,
@@ -1292,9 +1423,10 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         beforeQty: Double,
         closing: Boolean
     ): Boolean {
-        repeat(4) {
-            delay(1500)
-            val positions = tradingRepo.loadPositions(address, session) ?: return@repeat
+        val delaysMs = listOf(400L, 400L, 1500L, 1500L, 1500L, 1500L)
+        for (waitMs in delaysMs) {
+            delay(waitMs)
+            val positions = tradingRepo.loadPositions(address, session) ?: continue
             val qty = positions.firstOrNull { it.tokenId == tokenId }
                 ?.quantity?.toDoubleOrNull() ?: 0.0
             if (closing && qty < beforeQty) return true
@@ -1511,8 +1643,15 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         ) == PackageManager.PERMISSION_GRANTED
 
     /** The mic button was tapped. Tap-to-talk only: the app never
-     * listens unless the mic is pressed, and never answers on its own. */
+     * listens unless the mic is pressed, and never answers on its own.
+     * v1.1.52: while a listen is live, the mic tap sends the words
+     * now instead of starting over (see sendVoiceNow). */
     fun onMicTapped() {
+        val sheet = _voiceSheet.value
+        if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.Conversation) {
+            sendVoiceNow()
+            return
+        }
         if (!voiceEngine.isAvailable()) {
             _voiceSheet.value = VoiceSheet.Unavailable
             return
@@ -1548,7 +1687,48 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     private fun startVoiceListening() {
         _voiceListeningText.value = ""
         _voiceSheet.value = VoiceSheet.Listening
+        // v1.1.52: prefetch while the user speaks. One forced
+        // trading refresh and one ticker refresh run in the
+        // background, and the cloud connection warms up, so the
+        // answer reads data that is seconds old and the first
+        // transcription pays no handshake. The answer path itself
+        // still reads memory only.
+        refreshTrading(force = true)
+        viewModelScope.launch {
+            val ticker = runCatching { repo.loadTicker() }.getOrNull()
+            if (ticker != null) {
+                _home.value = _home.value.copy(ticker = ticker)
+                tickerUpdatedAtMs = System.currentTimeMillis()
+            }
+        }
+        voiceEngine.prewarm()
         restartListening()
+    }
+
+    /**
+     * v1.1.52: tap-to-send. While a listen is live, tapping the
+     * mic ends capture at once and the words already spoken
+     * transcribe immediately, instead of waiting out the silence
+     * threshold. Only the capture stops: the session stays the
+     * same, so the result lands on this turn. A tap before any
+     * speech delivers NoAudio, which restarts listening quietly
+     * through the existing silent-error path.
+     */
+    fun sendVoiceNow() {
+        val sheet = _voiceSheet.value
+        if (sheet is VoiceSheet.Listening ||
+            sheet is VoiceSheet.Conversation ||
+            (sheet is VoiceSheet.Confirm && awaitingConfirmation)
+        ) {
+            if (voiceEngine.isListening()) {
+                voiceEngine.stopVoiceCapture()
+            } else {
+                // The listen already ended (a silent miss kept
+                // the answer on screen): the tap means "listen
+                // again", not "send nothing".
+                restartListening()
+            }
+        }
     }
 
     /** Starts the recognizer again without changing the sheet: the
@@ -1570,12 +1750,11 @@ private fun restartListening() {
 }
 
     /**
-     * The listen watchdog, armed per phase. Capture gets 35
-     * seconds; when transcription starts the engine says so and
-     * the watchdog is re-armed for another 35, so a slow cloud
-     * transcription (30 second read timeout, plus a possible
-     * second call) is never cut off by the capture timer and
-     * dropped as stale. A genuinely hung listen still ends.
+     * The capture watchdog: 35 seconds for the speaking phase.
+     * When transcription starts, the transcription watchdog below
+     * takes over, so a slow transcription is judged on its own
+     * shorter clock and never cut off by the capture timer. A
+     * genuinely hung listen still ends.
      */
     private fun startWatchdog(session: Int) {
         listenWatchdogJob?.cancel()
@@ -1594,6 +1773,56 @@ private fun restartListening() {
     }
 
     /**
+     * v1.1.52: the transcription watchdog, armed when capture
+     * ends and again when the parse-first retry starts. Five
+     * seconds sets the still-working note on the Processing
+     * sheet; fourteen seconds ends the turn on the plain
+     * ask-again path. The in-flight result is invalidated, so a
+     * late transcript never lands on a turn that already moved
+     * on.
+     */
+    private fun startTranscriptionWatchdog(session: Int) {
+        transcriptionWatchdogJob?.cancel()
+        transcriptionWatchdogJob = viewModelScope.launch {
+            delay(5_000L)
+            if (session != voiceSession) return@launch
+            val sheet = _voiceSheet.value
+            if (sheet is VoiceSheet.Processing && !sheet.stillWorking) {
+                _voiceSheet.value = sheet.copy(stillWorking = true)
+            }
+            delay(9_000L)
+            if (session != voiceSession) return@launch
+            if (_voiceSheet.value is VoiceSheet.Processing || awaitingConfirmation) {
+                onTranscriptionTimeout(session)
+            }
+        }
+    }
+
+    /** v1.1.52: transcription ran past fourteen seconds. End the
+     * turn plainly: ask again and listen again, or on the confirm
+     * card count one unclear try, exactly like a silent miss. */
+    private fun onTranscriptionTimeout(session: Int) {
+        if (session != voiceSession) return
+        // The in-flight transcript is stale from here: its Final
+        // carries the old session and is dropped on arrival.
+        voiceSession++
+        voiceEngine.stopListening()
+        voiceEngine.stopVoiceCapture()
+        if (awaitingConfirmation) {
+            confirmUnclearTries++
+            if (confirmUnclearTries >= 2) {
+                awaitingConfirmation = false
+                _confirmListening.value = false
+            } else {
+                restartListening()
+            }
+        } else {
+            _voiceSheet.value = VoiceSheet.Conversation(vocabFor(_voiceLanguage.value).askAgain)
+            restartListening()
+        }
+    }
+
+    /**
      * v1.1.35: true when this listen expects a short answer, so the
      * mic closes sooner and the answer comes back faster: picking
      * between markets, or answering the read-back with yes or no.
@@ -1606,6 +1835,7 @@ private fun restartListening() {
     /** Stops listening and any capture in progress. */
     fun stopVoiceListening() {
         listenWatchdogJob?.cancel()
+        transcriptionWatchdogJob?.cancel()
         voiceEngine.stopListening()
         voiceEngine.stopVoiceCapture()
     }
@@ -1621,8 +1851,11 @@ private fun restartListening() {
         _voiceAudioLevel.value = 0f
         clearPendingBiometricTrade()
         val sheet = _voiceSheet.value
-        if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.Conversation) {
+        if (sheet is VoiceSheet.Listening || sheet is VoiceSheet.Conversation ||
+            sheet is VoiceSheet.Processing
+        ) {
             listenWatchdogJob?.cancel()
+            transcriptionWatchdogJob?.cancel()
             voiceSession++ // the pending result is stale; ignore it
             voiceEngine.stopListening()
             voiceEngine.stopVoiceCapture()
@@ -1652,19 +1885,44 @@ private fun restartListening() {
                 _voiceAudioLevel.value = event.rmsNorm
             }
             VoiceEngine.Event.Transcribing -> {
-                // Capture ended; transcription started. Re-arm the
-                // watchdog for the transcription phase.
-                startWatchdog(session)
+                // v1.1.52: capture ended; transcription started.
+                // The sheet reacts at once: Listening becomes
+                // Processing, and a conversational answer stays
+                // on screen under the Processing state while its
+                // follow-up transcribes. The confirm card stays
+                // up: the read-back must remain visible while the
+                // yes or no transcribes. The transcription
+                // watchdog takes over from the capture watchdog.
+                listenWatchdogJob?.cancel()
+                when (val sheet = _voiceSheet.value) {
+                    is VoiceSheet.Listening -> _voiceSheet.value = VoiceSheet.Processing()
+                    is VoiceSheet.Conversation ->
+                        _voiceSheet.value = VoiceSheet.Processing(previousText = sheet.text)
+                    else -> Unit
+                }
+                startTranscriptionWatchdog(session)
             }
             is VoiceEngine.Event.Final -> {
                 listenWatchdogJob?.cancel()
+                transcriptionWatchdogJob?.cancel()
                 _voiceAudioLevel.value = 0f
                 voiceSilentErrors = 0
                 // v1.1.14: a final result is cleaned the same way
                 // before it reaches the parser, so silence never
                 // becomes a word the app answers to.
                 val cleaned = cleanRecognizedText(event.text)
-                if (cleaned == null) return
+                if (cleaned == null) {
+                    // Nothing survived cleaning: listen again
+                    // quietly instead of stranding the sheet. On
+                    // the confirm card the card stays up.
+                    if (!awaitingConfirmation) {
+                        val held = (_voiceSheet.value as? VoiceSheet.Processing)?.previousText
+                        _voiceSheet.value =
+                            if (held != null) VoiceSheet.Conversation(held) else VoiceSheet.Listening
+                    }
+                    restartListening()
+                    return
+                }
                 if (isNoiseTranscript(cleaned)) {
                     // v1.1.25: a breath or room noise the recognizer
                     // turned into a word (".", "The") is silence, not
@@ -1680,6 +1938,16 @@ private fun restartListening() {
                         // spoken language instead of hardcoded English.
                         _voiceSheet.value = VoiceSheet.Message(vocabFor(_voiceLanguage.value).askAgain, isError = true)
                     } else {
+                        // v1.1.52: the sheet is Processing by now;
+                        // listening again means the listening
+                        // state comes back (or the held answer,
+                        // with its follow-up listen under it). On
+                        // the confirm card the card stays up.
+                        if (!awaitingConfirmation) {
+                            val held = (_voiceSheet.value as? VoiceSheet.Processing)?.previousText
+                            _voiceSheet.value =
+                                if (held != null) VoiceSheet.Conversation(held) else VoiceSheet.Listening
+                        }
                         restartListening()
                     }
                     return
@@ -1703,8 +1971,16 @@ private fun restartListening() {
             }
             is VoiceEngine.Event.Error -> {
                 listenWatchdogJob?.cancel()
+                transcriptionWatchdogJob?.cancel()
                 _voiceAudioLevel.value = 0f
-                if (_voiceSheet.value is VoiceSheet.Conversation) {
+                val processing = _voiceSheet.value as? VoiceSheet.Processing
+                if (processing?.previousText != null) {
+                    // v1.1.52: the follow-up transcription failed
+                    // while its answer was held under Processing.
+                    // The answer comes back, same v1.1.14 rule as
+                    // the Conversation branch below.
+                    _voiceSheet.value = VoiceSheet.Conversation(processing.previousText)
+                } else if (_voiceSheet.value is VoiceSheet.Conversation) {
                     // v1.1.14: the follow-up listen after an answer
                     // failed. The answer stays on screen: the user
                     // reads it and taps the mic again to speak.
@@ -1722,7 +1998,8 @@ private fun restartListening() {
                         restartListening()
                     }
                 } else if (event.silent &&
-                    (_voiceSheet.value is VoiceSheet.Listening || _voiceSheet.value is VoiceSheet.Conversation)
+                    (_voiceSheet.value is VoiceSheet.Listening || _voiceSheet.value is VoiceSheet.Conversation ||
+                        _voiceSheet.value is VoiceSheet.Processing)
                 ) {
                     // v1.1.14: the recognizer heard nothing while a
                     // session is open. A quiet room is not a reason
@@ -1741,6 +2018,7 @@ private fun restartListening() {
             }
             VoiceEngine.Event.Unavailable -> {
                 listenWatchdogJob?.cancel()
+                transcriptionWatchdogJob?.cancel()
                 _voiceAudioLevel.value = 0f
                 // v1.1.14: same as the error above: a dead mic after
                 // an answer must not hide the answer.
@@ -1968,33 +2246,116 @@ private fun restartListening() {
             }
         }
 
-        // Reply language for this spoken turn only. The detected spoken
-        // language wins when the recognizer reported one; otherwise the
-        // language set in Settings. Never mutates _voiceLanguage.
-        // v1.1.33: when the detected language differs from the set
-        // language, score each candidate in both languages and take
-        // the better parse, so a mis-detected clip cannot flip the
-        // reply language.
         val activeMarketId = _detail.value.market?.id ?: lastVoiceMarketId
-        val (parsed, heard, turnLang) = if (
-            event.detectedLanguage != null && event.detectedLanguage != setLang
-        ) {
-            val pairs = event.candidates.flatMap { c ->
-                listOf(c to event.detectedLanguage, c to setLang)
+        val session = voiceSession
+        // v1.1.52: parse first. The first transcript is parsed at
+        // once; only a weak parse (AskAgain or OutOfScope) earns
+        // the one retry: as WAV when the first call used Opus,
+        // else forced to the Settings language when the detected
+        // language differs and the server did not already retry.
+        // A clean parse answers immediately, so a mismatch turn
+        // that parses cleanly pays no second ASR round trip.
+        val (parsed, heard, turnLang) = parseVoiceTurn(event, setLang, pending, activeMarketId)
+        val parseEndAtMs = SystemClock.uptimeMillis()
+        val retryAction = voiceRetryDecision(
+            isWeakVoiceParse(parsed),
+            event.usedOpus,
+            event.serverRetried,
+            event.detectedLanguage,
+            setLang
+        )
+        if (retryAction != VoiceRetryAction.NONE && event.pcm.isNotEmpty()) {
+            // The sheet stays on Processing while the retry runs,
+            // under the same transcription watchdog.
+            startTranscriptionWatchdog(session)
+            viewModelScope.launch {
+                val forceWav = retryAction == VoiceRetryAction.FORCE_WAV
+                val retryLangCode = if (forceWav) cloudHintFor(setLang) else setLang.code
+                val retry = voiceEngine.retryTranscribe(event.pcm, retryLangCode, forceWav)
+                if (session != voiceSession) return@launch
+                transcriptionWatchdogJob?.cancel()
+                val retryText = retry?.text?.let { cleanRecognizedText(it) }
+                if (!retryText.isNullOrBlank() && retryText != event.text) {
+                    val retryLang = if (forceWav) {
+                        retry?.detectedLanguage ?: event.detectedLanguage ?: setLang
+                    } else {
+                        setLang
+                    }
+                    val retryEvent = event.copy(
+                        candidates = listOf(event.text, retryText),
+                        candidateLanguages = listOf(event.detectedLanguage ?: setLang, retryLang)
+                    )
+                    val (p2, h2, l2) = parseVoiceTurn(retryEvent, setLang, pending, activeMarketId)
+                    handleParsedVoiceResult(p2, h2, l2, retryEvent, SystemClock.uptimeMillis(), setLang, activeMarketId)
+                } else {
+                    handleParsedVoiceResult(parsed, heard, turnLang, event, parseEndAtMs, setLang, activeMarketId)
+                }
             }
-            parseBestVoiceUtteranceMulti(pairs, _home.value.markets, activeMarketId, pending, lastVoiceSide)
-        } else if (event.candidateLanguages.isNotEmpty() && event.candidateLanguages.size == event.candidates.size) {
-            parseBestVoiceUtteranceMulti(
-                event.candidates.zip(event.candidateLanguages),
-                _home.value.markets, activeMarketId, pending, lastVoiceSide
-            )
-        } else {
-            val lang = event.detectedLanguage ?: setLang
-            val (p, h) = parseBestVoiceUtterance(
-                event.candidates, _home.value.markets, activeMarketId, lang, pending, lastVoiceSide
-            )
-            Triple(p, h, lang)
+            return
         }
+        handleParsedVoiceResult(parsed, heard, turnLang, event, parseEndAtMs, setLang, activeMarketId)
+    }
+
+    /** The cloud language hint for a Settings language: only
+     * Yoruba, Hausa, and Filipino send one, matching the first
+     * call in VoiceEngine. */
+    private fun cloudHintFor(lang: VoiceLanguage): String = when (lang) {
+        VoiceLanguage.YORUBA, VoiceLanguage.HAUSA, VoiceLanguage.FILIPINO -> lang.code
+        else -> ""
+    }
+
+    /**
+     * Scores a turn's candidates and returns the best parse, the
+     * winning words, and the reply language. Reply language for
+     * this spoken turn only: the detected spoken language wins
+     * when the recognizer reported one; otherwise the language
+     * set in Settings. Never mutates _voiceLanguage. v1.1.33:
+     * when the detected language differs from the set language,
+     * score each candidate in both languages and take the better
+     * parse, so a mis-detected clip cannot flip the reply
+     * language.
+     */
+    private fun parseVoiceTurn(
+        event: VoiceEngine.Event.Final,
+        setLang: VoiceLanguage,
+        pending: PendingDisambiguation?,
+        activeMarketId: String?
+    ): Triple<VoiceParseResult, String, VoiceLanguage> = if (
+        event.detectedLanguage != null && event.detectedLanguage != setLang
+    ) {
+        val pairs = event.candidates.flatMap { c ->
+            listOf(c to event.detectedLanguage, c to setLang)
+        }
+        parseBestVoiceUtteranceMulti(pairs, _home.value.markets, activeMarketId, pending, lastVoiceSide)
+    } else if (event.candidateLanguages.isNotEmpty() && event.candidateLanguages.size == event.candidates.size) {
+        parseBestVoiceUtteranceMulti(
+            event.candidates.zip(event.candidateLanguages),
+            _home.value.markets, activeMarketId, pending, lastVoiceSide
+        )
+    } else {
+        val lang = event.detectedLanguage ?: setLang
+        val (p, h) = parseBestVoiceUtterance(
+            event.candidates, _home.value.markets, activeMarketId, lang, pending, lastVoiceSide
+        )
+        Triple(p, h, lang)
+    }
+
+    /**
+     * Acts on a parsed turn: answers, navigates, or reads the
+     * order back. v1.1.52: split out of processVoiceFinal so the
+     * parse-first retry can re-parse and land here with the
+     * better result. [parseEndAtMs] is when parsing finished,
+     * for the coarse timing buckets.
+     */
+    private fun handleParsedVoiceResult(
+        parsed: VoiceParseResult,
+        heard: String,
+        turnLang: VoiceLanguage,
+        event: VoiceEngine.Event.Final,
+        parseEndAtMs: Long,
+        setLang: VoiceLanguage,
+        activeMarketId: String?
+    ) {
         // v1.1.31: the pending disambiguation is single use. A new
         // ask-again carries a fresh one; anything else clears it,
         // so a later turn never answers a stale question.
@@ -2097,7 +2458,24 @@ private fun restartListening() {
                 voiceEngine.stopListening()
                 voiceEngine.stopVoiceCapture()
                 _voiceSheet.value = null
-                _voiceNavRequest.value = parsed.route
+                // Voice intent fix: the leaderboard lives on the
+                // home tab, and the wallet flows open the wallet
+                // tab plus the website flow the tap buttons open.
+                _voiceNavRequest.value = when (parsed.route) {
+                    "leaderboard" -> {
+                        viewModelScope.launch { refreshLeaderboardAndPoints() }
+                        "dashboard"
+                    }
+                    "wallet/withdraw" -> {
+                        openWithdrawSite()
+                        "wallet"
+                    }
+                    "wallet/deposit" -> {
+                        openTradingSite()
+                        "wallet"
+                    }
+                    else -> parsed.route
+                }
             }
             is VoiceParseResult.Question -> {
                 // For platform knowledge questions, enforce the exact 3-step fallback:
@@ -2128,7 +2506,9 @@ private fun restartListening() {
                 }
                 recordVoiceHistory(heard, VoiceHistoryOutcome.ANSWERED)
                 if (parsed.question.isConversational) {
-                    _voiceSheet.value = VoiceSheet.Conversation(answer)
+                    // v1.1.52: balance and price answers carry
+                    // their big-number card above the text.
+                    _voiceSheet.value = VoiceSheet.Conversation(answer, answerCardFor(parsed.question))
                     restartListening()
                 } else {
                     _voiceSheet.value = VoiceSheet.Message(answer)
@@ -2151,7 +2531,45 @@ private fun restartListening() {
                 _voiceSheet.value = VoiceSheet.Conversation(parsed.message)
                 restartListening()
             }
+            is VoiceParseResult.Cancelled -> {
+                recordVoiceHistory(heard, VoiceHistoryOutcome.ANSWERED)
+                // Voice intent fix: a stopped trade ("don't
+                // buy", fresh "cancel") answers plainly and
+                // keeps the session open. No order started.
+                _voiceSheet.value = VoiceSheet.Conversation(parsed.message)
+                restartListening()
+            }
         }
+        // v1.1.52: coarse per-turn timing buckets. Capture stop
+        // to parse end is the wait the user felt; the sheet
+        // renders in the same frame. Buckets only, never text.
+        logVoiceTiming(event, parseEndAtMs)
+    }
+
+    /** v1.1.52: logs the VOICE_TIMING buckets for one turn. */
+    private fun logVoiceTiming(event: VoiceEngine.Event.Final, parseEndAtMs: Long) {
+        if (event.captureStopAtMs <= 0L) return
+        val totalMs = parseEndAtMs - event.captureStopAtMs
+        val transcribeMs = if (event.transcribeEndAtMs > 0L && event.transcribeStartAtMs > 0L) {
+            event.transcribeEndAtMs - event.transcribeStartAtMs
+        } else {
+            -1L
+        }
+        Analytics.logEvent(VOICE_TIMING_EVENT, voiceTimingParams(totalMs, transcribeMs))
+    }
+
+    /**
+     * v1.1.52: the big-number card for a balance or price
+     * question, from the same in-memory values the answer text
+     * reads. Null for every other question, and when the value
+     * itself is missing (the answer text already says so).
+     */
+    private fun answerCardFor(q: VoiceQuestion): AnswerCard? = when (q) {
+        VoiceQuestion.Balance -> _balance.value?.let { AnswerCard.Balance(formatUsd(it)) }
+        is VoiceQuestion.Price -> _home.value.ticker.find { it.asset == q.asset }?.price?.let {
+            AnswerCard.Price(ASSET_LABELS[q.asset] ?: q.asset, formatUsd(it))
+        }
+        else -> null
     }
 
     /** v1.1.48: an order goes straight to the read-back confirm
@@ -2484,6 +2902,7 @@ private fun restartListening() {
         clearPendingBiometricTrade()
         awaitingConfirmation = false
         _confirmListening.value = false
+        transcriptionWatchdogJob?.cancel()
         voiceSession++ // a pending listen result is stale; ignore it
         voiceEngine.stopListening()
         recordVoiceHistory(sheet.order.readback, VoiceHistoryOutcome.CANCELLED)
@@ -2507,6 +2926,53 @@ private fun restartListening() {
             settingsLanguage = _voiceLanguage.value,
             detectedLanguage = event.detectedLanguage
         )
+        // v1.1.52: an unclear yes or no earns the same one
+        // parse-first retry as a weak turn parse, before it
+        // counts as an unclear try: as WAV when the first call
+        // used Opus, else forced to the Settings language on a
+        // mismatch the server did not already retry.
+        if (result == VoiceConfirmation.UNCLEAR) {
+            val setLang = _voiceLanguage.value
+            val retryAction = voiceRetryDecision(
+                parseIsWeak = true,
+                usedOpus = event.usedOpus,
+                serverRetried = event.serverRetried,
+                detectedLanguage = event.detectedLanguage,
+                settingsLanguage = setLang
+            )
+            if (retryAction != VoiceRetryAction.NONE && event.pcm.isNotEmpty()) {
+                val session = voiceSession
+                startTranscriptionWatchdog(session)
+                viewModelScope.launch {
+                    val forceWav = retryAction == VoiceRetryAction.FORCE_WAV
+                    val retryLangCode = if (forceWav) cloudHintFor(setLang) else setLang.code
+                    val retry = voiceEngine.retryTranscribe(event.pcm, retryLangCode, forceWav)
+                    if (session != voiceSession) return@launch
+                    transcriptionWatchdogJob?.cancel()
+                    val retryText = retry?.text?.let { cleanRecognizedText(it) }
+                    val candidates = if (!retryText.isNullOrBlank() && retryText !in event.candidates) {
+                        event.candidates + retryText
+                    } else {
+                        event.candidates
+                    }
+                    val retryResult = parseConfirmationForOrder(
+                        candidates,
+                        orderLanguage = orderLanguage,
+                        settingsLanguage = setLang,
+                        detectedLanguage = event.detectedLanguage
+                    )
+                    logVoiceTiming(event, SystemClock.uptimeMillis())
+                    applyConfirmationResult(retryResult)
+                }
+                return
+            }
+        }
+        logVoiceTiming(event, SystemClock.uptimeMillis())
+        applyConfirmationResult(result)
+    }
+
+    /** Acts on a parsed spoken yes or no. */
+    private fun applyConfirmationResult(result: VoiceConfirmation) {
         when (result) {
             VoiceConfirmation.YES -> {
                 awaitingConfirmation = false
@@ -2577,13 +3043,27 @@ private fun restartListening() {
             val asset = _home.value.ticker.find { it.asset == q.asset }
             val label = ASSET_LABELS[q.asset] ?: q.asset
             val price = asset?.price
-            if (price != null) fill(vocab.answerPrice, "label" to label, "price" to formatUsd(price))
-            else fill(vocab.answerNoPrice, "label" to label)
+            // v1.1.52: a price older than 15 seconds says its age.
+            if (price != null) {
+                withFreshnessNote(
+                    fill(vocab.answerPrice, "label" to label, "price" to formatUsd(price)),
+                    tickerUpdatedAtMs,
+                    System.currentTimeMillis(),
+                    vocab
+                )
+            } else fill(vocab.answerNoPrice, "label" to label)
         }
         VoiceQuestion.Balance -> {
             val b = _balance.value
-            if (b != null) fill(vocab.answerBalance, "balance" to formatUsd(b))
-            else vocab.answerNoBalance
+            // v1.1.52: a balance older than 15 seconds says its age.
+            if (b != null) {
+                withFreshnessNote(
+                    fill(vocab.answerBalance, "balance" to formatUsd(b)),
+                    balanceUpdatedAtMs,
+                    System.currentTimeMillis(),
+                    vocab
+                )
+            } else vocab.answerNoBalance
         }
         VoiceQuestion.HowToTrade -> vocab.answerHowToTrade
         VoiceQuestion.TradingOpens -> vocab.answerTradingOpen
@@ -2642,6 +3122,43 @@ private fun restartListening() {
                 val yes = m.p0?.let { formatOutcomePrice(it) } ?: "-"
                 val no = m.p1?.let { formatOutcomePrice(it) } ?: "-"
                 fill(vocab.answerMarket, "question" to m.question, "yes" to yes, "no" to no)
+            }
+        }
+        // Voice intent fix: the user's own points total from
+        // the points state. Not linked says so plainly instead
+        // of showing a made-up zero.
+        VoiceQuestion.Points -> {
+            viewModelScope.launch { refreshLeaderboardAndPoints() }
+            when (val state = _points.value) {
+                is PointsUiState.Content ->
+                    fill(vocab.answerPoints, "points" to state.data.pointsTotal.toString())
+                PointsUiState.NotLinked -> vocab.answerPointsNotLinked
+                else -> vocab.answerPointsUnavailable
+            }
+        }
+        // Voice intent fix: "who is winning" from the board
+        // state: top winner and biggest loser, or the empty
+        // board line before the first filled trade today.
+        VoiceQuestion.Leaderboard -> {
+            viewModelScope.launch { refreshLeaderboardAndPoints() }
+            when (val state = _leaderboard.value) {
+                is LeaderboardUiState.Content -> {
+                    val board = state.data
+                    val winner = board.winners.firstOrNull()
+                    val loser = board.losers.firstOrNull()
+                    when {
+                        board.empty || (winner == null && loser == null) ->
+                            vocab.answerLeaderboardEmpty
+                        winner != null && loser != null ->
+                            fill(vocab.answerLeaderboardWinner, "name" to winner.name, "pnl" to formatPnl(winner.pnl)) +
+                                " " + fill(vocab.answerLeaderboardLoser, "name" to loser.name, "pnl" to formatPnl(loser.pnl))
+                        winner != null ->
+                            fill(vocab.answerLeaderboardWinner, "name" to winner.name, "pnl" to formatPnl(winner.pnl))
+                        else ->
+                            fill(vocab.answerLeaderboardLoser, "name" to loser!!.name, "pnl" to formatPnl(loser.pnl))
+                    }
+                }
+                else -> vocab.answerLeaderboardUnavailable
             }
         }
     }

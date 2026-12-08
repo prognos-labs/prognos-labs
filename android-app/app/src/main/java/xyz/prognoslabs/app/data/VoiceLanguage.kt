@@ -189,7 +189,35 @@ data class LanguageVocab(
      * the trading balance. */
     val confirmOverBalanceLine: String,
     /** v1.1.48: a spoken amount under the 5 USDT minimum. */
-    val minAmountNote: String
+    val minAmountNote: String,
+    /** Voice intent fix: the user's own points total. */
+    val answerPoints: String,
+    /** Voice intent fix: points need a linked wallet. */
+    val answerPointsNotLinked: String,
+    /** Voice intent fix: points could not be loaded. */
+    val answerPointsUnavailable: String,
+    /** Voice intent fix: today's top winner on the board. */
+    val answerLeaderboardWinner: String,
+    /** Voice intent fix: today's biggest loser on the board. */
+    val answerLeaderboardLoser: String,
+    /** Voice intent fix: the board has no trades today yet. */
+    val answerLeaderboardEmpty: String,
+    /** Voice intent fix: the board could not be loaded. */
+    val answerLeaderboardUnavailable: String,
+    /** Voice intent fix: a negated trade verb stops the trade. */
+    val tradeNegatedAnswer: String,
+    /** Voice intent fix: a fresh cancel or stop word. */
+    val cancelledAnswer: String,
+    /** v1.1.52: shown while transcription runs, so the sheet
+     * reacts the moment speech ends instead of freezing. */
+    val processingLine: String,
+    /** v1.1.52: replaces the processing line when transcription
+     * runs past five seconds, so a slow turn never looks dead. */
+    val stillWorkingLine: String,
+    /** v1.1.52: appended to a balance or price answer when the
+     * data behind it is older than 15 seconds. {seconds} is the
+     * data age. Speed stays honest: a fast stale answer says so. */
+    val updatedAgoSeconds: String
 )
 
 fun vocabFor(language: VoiceLanguage): LanguageVocab = when (language) {
@@ -241,7 +269,10 @@ private val ENGLISH_NAV_TARGETS = mapOf(
     "dashboard" to "dashboard", "home" to "dashboard",
     "portfolio" to "portfolio", "positions" to "portfolio",
     "wallet" to "wallet", "settings" to "settings",
-    "notifications" to "notifications", "balance" to "dashboard"
+    "notifications" to "notifications", "balance" to "dashboard",
+    "leaderboard" to "leaderboard",
+    "withdraw" to "wallet/withdraw", "withdrawal" to "wallet/withdraw",
+    "deposit" to "wallet/deposit"
 )
 
 /**
@@ -436,7 +467,19 @@ val ENGLISH_VOCAB = LanguageVocab(
     confirmPriceLine = "Price {price}. About {shares} shares. The fill price can move a little.",
     confirmBalanceLine = "Trading balance {balance}.",
     confirmOverBalanceLine = "That is above your trading balance.",
-    minAmountNote = "Minimum trade is 5 USDT. Say a bigger amount."
+    minAmountNote = "Minimum trade is 5 USDT. Say a bigger amount.",
+    answerPoints = "You have {points} points.",
+    answerPointsNotLinked = "Link your wallet first, then your points will show here.",
+    answerPointsUnavailable = "Your points are not available right now.",
+    answerLeaderboardWinner = "Today's top winner is {name} at {pnl}.",
+    answerLeaderboardLoser = "Today's biggest loser is {name} at {pnl}.",
+    answerLeaderboardEmpty = "No trades on the board yet today. The first filled trade today will start the board.",
+    answerLeaderboardUnavailable = "The leaderboard is not available right now.",
+    tradeNegatedAnswer = "Okay, I will not trade. What would you like to do?",
+    cancelledAnswer = "Cancelled. What would you like to do?",
+    processingLine = "Working on it.",
+    stillWorkingLine = "Still working. One moment.",
+    updatedAgoSeconds = "Updated {seconds} seconds ago."
 )
 
 val SPANISH_VOCAB = LanguageVocab(
@@ -489,7 +532,10 @@ val SPANISH_VOCAB = LanguageVocab(
         "cartera" to "portfolio", "posiciones" to "portfolio",
         "billetera" to "wallet", "monedero" to "wallet",
         "ajustes" to "settings", "configuración" to "settings",
-        "notificaciones" to "notifications", "saldo" to "dashboard"
+        "notificaciones" to "notifications", "saldo" to "dashboard",
+        "clasificación" to "leaderboard", "tabla de posiciones" to "leaderboard",
+        "retiro" to "wallet/withdraw", "retirar" to "wallet/withdraw",
+        "depósito" to "wallet/deposit", "deposito" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "cero" to 0.0, "uno" to 1.0, "una" to 1.0, "dos" to 2.0,
@@ -618,7 +664,19 @@ val SPANISH_VOCAB = LanguageVocab(
     confirmPriceLine = "Precio {price}. Unas {shares} participaciones. El precio de ejecución puede moverse un poco.",
     confirmBalanceLine = "Saldo de trading {balance}.",
     confirmOverBalanceLine = "Eso está por encima de tu saldo de trading.",
-    minAmountNote = "La operación mínima es 5 USDT. Di una cantidad mayor."
+    minAmountNote = "La operación mínima es 5 USDT. Di una cantidad mayor.",
+    answerPoints = "Tienes {points} puntos.",
+    answerPointsNotLinked = "Vincula primero tu billetera, y luego tus puntos aparecerán aquí.",
+    answerPointsUnavailable = "Tus puntos no están disponibles ahora.",
+    answerLeaderboardWinner = "El mayor ganador de hoy es {name} con {pnl}.",
+    answerLeaderboardLoser = "El mayor perdedor de hoy es {name} con {pnl}.",
+    answerLeaderboardEmpty = "Aún no hay operaciones en la tabla hoy. La primera operación completada de hoy empezará la tabla.",
+    answerLeaderboardUnavailable = "La tabla de posiciones no está disponible ahora.",
+    tradeNegatedAnswer = "Vale, no operaré. ¿Qué quieres hacer?",
+    cancelledAnswer = "Cancelado. ¿Qué quieres hacer?",
+    processingLine = "Estoy en eso.",
+    stillWorkingLine = "Sigo trabajando. Un momento.",
+    updatedAgoSeconds = "Actualizado hace {seconds} segundos."
 )
 
 val FRENCH_VOCAB = LanguageVocab(
@@ -672,7 +730,10 @@ val FRENCH_VOCAB = LanguageVocab(
         "portefeuille crypto" to "wallet", "réglages" to "settings",
         "reglages" to "settings", "paramètres" to "settings",
         "parametres" to "settings", "notifications" to "notifications",
-        "solde" to "dashboard"
+        "solde" to "dashboard",
+        "classement" to "leaderboard",
+        "retrait" to "wallet/withdraw", "retirer" to "wallet/withdraw",
+        "dépôt" to "wallet/deposit", "depot" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "zéro" to 0.0, "zero" to 0.0, "un" to 1.0, "une" to 1.0,
@@ -797,7 +858,19 @@ val FRENCH_VOCAB = LanguageVocab(
     confirmPriceLine = "Prix {price}. Environ {shares} parts. Le prix d'exécution peut bouger un peu.",
     confirmBalanceLine = "Solde de trading {balance}.",
     confirmOverBalanceLine = "C'est au-dessus de ton solde de trading.",
-    minAmountNote = "Le trade minimum est de 5 USDT. Dis un montant plus grand."
+    minAmountNote = "Le trade minimum est de 5 USDT. Dis un montant plus grand.",
+    answerPoints = "Tu as {points} points.",
+    answerPointsNotLinked = "Lie d'abord ton portefeuille, et tes points s'afficheront ici.",
+    answerPointsUnavailable = "Tes points ne sont pas disponibles pour le moment.",
+    answerLeaderboardWinner = "Le plus grand gagnant du jour est {name} avec {pnl}.",
+    answerLeaderboardLoser = "Le plus grand perdant du jour est {name} avec {pnl}.",
+    answerLeaderboardEmpty = "Il n'y a pas encore d'opérations au classement aujourd'hui. La première opération exécutée aujourd'hui ouvrira le classement.",
+    answerLeaderboardUnavailable = "Le classement n'est pas disponible pour le moment.",
+    tradeNegatedAnswer = "D'accord, je ne traderai pas. Que veux-tu faire ?",
+    cancelledAnswer = "Annulé. Que veux-tu faire ?",
+    processingLine = "Je m'en occupe.",
+    stillWorkingLine = "Je continue. Un instant.",
+    updatedAgoSeconds = "Mis à jour il y a {seconds} secondes."
 )
 
 val PORTUGUESE_VOCAB = LanguageVocab(
@@ -851,7 +924,10 @@ val PORTUGUESE_VOCAB = LanguageVocab(
         "bolsa" to "wallet", "ajustes" to "settings",
         "configurações" to "settings", "configuracoes" to "settings",
         "notificações" to "notifications", "notificacoes" to "notifications",
-        "saldo" to "dashboard"
+        "saldo" to "dashboard",
+        "ranking" to "leaderboard", "quadro de líderes" to "leaderboard",
+        "saque" to "wallet/withdraw", "sacar" to "wallet/withdraw",
+        "depósito" to "wallet/deposit", "deposito" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "zero" to 0.0, "um" to 1.0, "uma" to 1.0, "dois" to 2.0,
@@ -979,7 +1055,19 @@ val PORTUGUESE_VOCAB = LanguageVocab(
     confirmPriceLine = "Preço {price}. Cerca de {shares} participações. O preço de execução pode mexer um pouco.",
     confirmBalanceLine = "Saldo de trading {balance}.",
     confirmOverBalanceLine = "Isso está acima do seu saldo de trading.",
-    minAmountNote = "A operação mínima é 5 USDT. Diga um valor maior."
+    minAmountNote = "A operação mínima é 5 USDT. Diga um valor maior.",
+    answerPoints = "Você tem {points} pontos.",
+    answerPointsNotLinked = "Vincule sua carteira primeiro, e seus pontos aparecerão aqui.",
+    answerPointsUnavailable = "Seus pontos não estão disponíveis agora.",
+    answerLeaderboardWinner = "O maior ganhador de hoje é {name} com {pnl}.",
+    answerLeaderboardLoser = "O maior perdedor de hoje é {name} com {pnl}.",
+    answerLeaderboardEmpty = "Ainda não há operações no quadro hoje. A primeira operação executada hoje abrirá o quadro.",
+    answerLeaderboardUnavailable = "O quadro de líderes não está disponível agora.",
+    tradeNegatedAnswer = "Certo, não vou operar. O que você quer fazer?",
+    cancelledAnswer = "Cancelado. O que você quer fazer?",
+    processingLine = "Estou a tratar disso.",
+    stillWorkingLine = "Ainda estou a tratar. Um momento.",
+    updatedAgoSeconds = "Atualizado há {seconds} segundos."
 )
 
 val GERMAN_VOCAB = LanguageVocab(
@@ -1034,7 +1122,10 @@ val GERMAN_VOCAB = LanguageVocab(
         "wallet" to "wallet", "geldbörse" to "wallet",
         "geldboerse" to "wallet", "einstellungen" to "settings",
         "benachrichtigungen" to "notifications",
-        "guthaben" to "dashboard"
+        "guthaben" to "dashboard",
+        "rangliste" to "leaderboard", "bestenliste" to "leaderboard",
+        "auszahlung" to "wallet/withdraw", "abheben" to "wallet/withdraw",
+        "einzahlung" to "wallet/deposit", "einzahlen" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "null" to 0.0, "eins" to 1.0, "ein" to 1.0,
@@ -1162,7 +1253,19 @@ val GERMAN_VOCAB = LanguageVocab(
     confirmPriceLine = "Preis {price}. Etwa {shares} Anteile. Der Ausführungspreis kann sich ein wenig bewegen.",
     confirmBalanceLine = "Trading-Guthaben {balance}.",
     confirmOverBalanceLine = "Das liegt über deinem Trading-Guthaben.",
-    minAmountNote = "Der Mindesthandel ist 5 USDT. Sag einen größeren Betrag."
+    minAmountNote = "Der Mindesthandel ist 5 USDT. Sag einen größeren Betrag.",
+    answerPoints = "Du hast {points} Punkte.",
+    answerPointsNotLinked = "Verknüpfe zuerst deine Wallet, dann erscheinen deine Punkte hier.",
+    answerPointsUnavailable = "Deine Punkte sind gerade nicht verfügbar.",
+    answerLeaderboardWinner = "Der größte Gewinner heute ist {name} mit {pnl}.",
+    answerLeaderboardLoser = "Der größte Verlierer heute ist {name} mit {pnl}.",
+    answerLeaderboardEmpty = "Es gibt heute noch keine Trades auf der Rangliste. Der erste ausgeführte Trade heute eröffnet die Rangliste.",
+    answerLeaderboardUnavailable = "Die Rangliste ist gerade nicht verfügbar.",
+    tradeNegatedAnswer = "Okay, ich handle nicht. Was möchtest du tun?",
+    cancelledAnswer = "Abgebrochen. Was möchtest du tun?",
+    processingLine = "Ich kümmere mich darum.",
+    stillWorkingLine = "Ich arbeite noch daran. Einen Moment.",
+    updatedAgoSeconds = "Vor {seconds} Sekunden aktualisiert."
 )
 
 val TURKISH_VOCAB = LanguageVocab(
@@ -1216,7 +1319,11 @@ val TURKISH_VOCAB = LanguageVocab(
         "portfoy" to "portfolio", "pozisyonlar" to "portfolio",
         "cüzdan" to "wallet", "cuzdan" to "wallet",
         "ayarlar" to "settings", "bildirimler" to "notifications",
-        "bakiye" to "dashboard"
+        "bakiye" to "dashboard",
+        "piyasaları" to "markets", "piyasaya" to "markets",
+        "liderlik tablosu" to "leaderboard", "sıralama" to "leaderboard",
+        "para çekme" to "wallet/withdraw", "para çek" to "wallet/withdraw",
+        "para yatırma" to "wallet/deposit", "para yatır" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "sıfır" to 0.0, "sifir" to 0.0, "bir" to 1.0,
@@ -1348,7 +1455,19 @@ val TURKISH_VOCAB = LanguageVocab(
     confirmPriceLine = "Fiyat {price}. Yaklaşık {shares} pay. Gerçekleşme fiyatı biraz değişebilir.",
     confirmBalanceLine = "İşlem bakiyesi {balance}.",
     confirmOverBalanceLine = "Bu, işlem bakiyenin üzerinde.",
-    minAmountNote = "Minimum işlem 5 USDT. Daha büyük bir tutar söyle."
+    minAmountNote = "Minimum işlem 5 USDT. Daha büyük bir tutar söyle.",
+    answerPoints = "{points} puanın var.",
+    answerPointsNotLinked = "Önce cüzdanını bağla, puanların burada görünsün.",
+    answerPointsUnavailable = "Puanların şu an kullanılamıyor.",
+    answerLeaderboardWinner = "Bugünün en büyük kazananı {pnl} ile {name}.",
+    answerLeaderboardLoser = "Bugünün en büyük kaybedeni {pnl} ile {name}.",
+    answerLeaderboardEmpty = "Bugün tabloda henüz işlem yok. Bugünün ilk gerçekleşen işlemi tabloyu başlatır.",
+    answerLeaderboardUnavailable = "Liderlik tablosu şu an kullanılamıyor.",
+    tradeNegatedAnswer = "Tamam, işlem yapmayacağım. Ne yapmak istersin?",
+    cancelledAnswer = "İptal edildi. Ne yapmak istersin?",
+    processingLine = "Üzerinde çalışıyorum.",
+    stillWorkingLine = "Hâlâ çalışıyorum. Bir saniye.",
+    updatedAgoSeconds = "{seconds} saniye önce güncellendi."
 )
 
 val ARABIC_VOCAB = LanguageVocab(
@@ -1396,7 +1515,11 @@ val ARABIC_VOCAB = LanguageVocab(
         "محفظة" to "portfolio", "مراكز" to "portfolio",
         "المحفظة" to "wallet", "إعدادات" to "settings",
         "اعدادات" to "settings", "إشعارات" to "notifications",
-        "اشعارات" to "notifications", "رصيد" to "dashboard"
+        "اشعارات" to "notifications", "رصيد" to "dashboard",
+        "الأسواق" to "markets", "السوق" to "markets",
+        "لوحة المتصدرين" to "leaderboard", "المتصدرين" to "leaderboard",
+        "سحب" to "wallet/withdraw", "إيداع" to "wallet/deposit",
+        "ايداع" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "صفر" to 0.0, "واحد" to 1.0, "واحدة" to 1.0,
@@ -1527,7 +1650,19 @@ val ARABIC_VOCAB = LanguageVocab(
     confirmPriceLine = "السعر {price}. حوالي {shares} حصة. يمكن أن يتحرك سعر التنفيذ قليلا.",
     confirmBalanceLine = "رصيد التداول {balance}.",
     confirmOverBalanceLine = "هذا أعلى من رصيد التداول الخاص بك.",
-    minAmountNote = "الحد الأدنى للتداول هو 5 USDT. قل مبلغا أكبر."
+    minAmountNote = "الحد الأدنى للتداول هو 5 USDT. قل مبلغا أكبر.",
+    answerPoints = "لديك {points} نقطة.",
+    answerPointsNotLinked = "اربط محفظتك أولا، وستظهر نقاطك هنا.",
+    answerPointsUnavailable = "نقاطك غير متاحة الآن.",
+    answerLeaderboardWinner = "أكبر رابح اليوم هو {name} بمبلغ {pnl}.",
+    answerLeaderboardLoser = "أكبر خاسر اليوم هو {name} بمبلغ {pnl}.",
+    answerLeaderboardEmpty = "لا توجد صفقات على اللوحة اليوم بعد. أول صفقة منفذة اليوم ستبدأ اللوحة.",
+    answerLeaderboardUnavailable = "لوحة المتصدرين غير متاحة الآن.",
+    tradeNegatedAnswer = "حسنا، لن أتداول. ماذا تريد أن تفعل؟",
+    cancelledAnswer = "تم الإلغاء. ماذا تريد أن تفعل؟",
+    processingLine = "أعمل على ذلك.",
+    stillWorkingLine = "ما زلت أعمل. لحظة واحدة.",
+    updatedAgoSeconds = "تم التحديث قبل {seconds} ثانية."
 )
 
 val IGBO_VOCAB = LanguageVocab(
@@ -1546,7 +1681,7 @@ val IGBO_VOCAB = LanguageVocab(
     priceWords = setOf("ọnụ ahịa", "onu ahia", "ego ole", "price"),
     liquidWords = setOf("ahịa kacha", "ahia kacha", "liquidity", "volume"),
     newsWords = setOf("akụkọ", "akuko", "ozi", "news"),
-    balanceWords = setOf("ego m", "balance", "akaụntụ m", "akauntu m"),
+    balanceWords = setOf("ego m", "balance", "akaụntụ m", "akauntu m", "ka m nwere", "ego ole ka m nwere"),
     marketWords = setOf("ahịa", "ahia", "market"),
     tradingOpenWords = setOf("mgbe ahịa ga-emeghe", "when does trading open"),
     navVerbs = setOf("meghee", "gosi", "gaa", "open", "show"),
@@ -1554,7 +1689,9 @@ val IGBO_VOCAB = LanguageVocab(
         "ahịa" to "markets", "ahia" to "markets", "markets" to "markets",
         "ụlọ" to "dashboard", "ulo" to "dashboard", "dashboard" to "dashboard",
         "portfolio" to "portfolio", "wallet" to "wallet", "akpa ego" to "wallet",
-        "settings" to "settings", "notifications" to "notifications", "ego m" to "dashboard"
+        "settings" to "settings", "notifications" to "notifications", "ego m" to "dashboard",
+        "leaderboard" to "leaderboard", "bọọdụ" to "leaderboard",
+        "withdraw" to "wallet/withdraw", "deposit" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "efu" to 0.0, "otu" to 1.0, "abụọ" to 2.0, "abuo" to 2.0, "atọ" to 3.0, "ato" to 3.0,
@@ -1656,7 +1793,19 @@ val IGBO_VOCAB = LanguageVocab(
     confirmPriceLine = "Ọnụ ahịa {price}. Ihe dị ka {shares} òkè. Ọnụ ahịa mmezu nwere ike ịgbanwe ntakịrị.",
     confirmBalanceLine = "Ego ahịa {balance}.",
     confirmOverBalanceLine = "Nke ahụ karịrị ego ahịa gị.",
-    minAmountNote = "Ahịa kacha nta bụ 5 USDT. Kwuo ego ka ukwuu."
+    minAmountNote = "Ahịa kacha nta bụ 5 USDT. Kwuo ego ka ukwuu.",
+    answerPoints = "Ị nwere isi {points}.",
+    answerPointsNotLinked = "Jikọọ obere akpa gị mbụ, isi gị ga-apụta ebe a.",
+    answerPointsUnavailable = "Isi gị adịghị ugbu a.",
+    answerLeaderboardWinner = "Onye kacha merie taa bụ {name} na {pnl}.",
+    answerLeaderboardLoser = "Onye kacha efu taa bụ {name} na {pnl}.",
+    answerLeaderboardEmpty = "Enweghị ahịa na bọọdụ taa ka. Ahịa mbụ mechara taa ga-amalite bọọdụ ahụ.",
+    answerLeaderboardUnavailable = "Bọọdụ ndị isi adịghị ugbu a.",
+    tradeNegatedAnswer = "Ọ dị mma, agaghị m eme ahịa. Gịnị ka ị chọrọ ime?",
+    cancelledAnswer = "Akagbuola ya. Gịnị ka ị chọrọ ime?",
+    processingLine = "Ana m arụ ọrụ na ya.",
+    stillWorkingLine = "Ana m arụ ọrụ ka. Chere obere.",
+    updatedAgoSeconds = "Emelitere ya {seconds} sekọnd gara aga."
 )
 
 val YORUBA_VOCAB = LanguageVocab(
@@ -1683,7 +1832,9 @@ val YORUBA_VOCAB = LanguageVocab(
         "ọja" to "markets", "oja" to "markets", "markets" to "markets",
         "ile" to "dashboard", "dashboard" to "dashboard",
         "portfolio" to "portfolio", "wallet" to "wallet", "apamọwọ" to "wallet",
-        "settings" to "settings", "notifications" to "notifications", "owo mi" to "dashboard"
+        "settings" to "settings", "notifications" to "notifications", "owo mi" to "dashboard",
+        "leaderboard" to "leaderboard", "tabili" to "leaderboard",
+        "yọ owo" to "wallet/withdraw", "deposit" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "odo" to 0.0, "ọkan" to 1.0, "okan" to 1.0, "meji" to 2.0, "mẹta" to 3.0, "meta" to 3.0,
@@ -1786,7 +1937,19 @@ val YORUBA_VOCAB = LanguageVocab(
     confirmPriceLine = "Iye {price}. Nipa {shares} ipin. Iye ti yoo pari le yipada diẹ.",
     confirmBalanceLine = "Owo iṣowo {balance}.",
     confirmOverBalanceLine = "Iyẹn ju owo iṣowo rẹ lọ.",
-    minAmountNote = "Iṣowo to kere ju ni 5 USDT. Sọ iye ti o tobi ju."
+    minAmountNote = "Iṣowo to kere ju ni 5 USDT. Sọ iye ti o tobi ju.",
+    answerPoints = "O ni aaye {points}.",
+    answerPointsNotLinked = "So apamọwọ rẹ pọ ni akọkọ, aaye rẹ yoo han nibi.",
+    answerPointsUnavailable = "Aaye rẹ ko si ni bayi.",
+    answerLeaderboardWinner = "Olubori ti o ga julọ loni ni {name} pelu {pnl}.",
+    answerLeaderboardLoser = "Ẹni ti o padanu julọ loni ni {name} pelu {pnl}.",
+    answerLeaderboardEmpty = "Ko si iṣowo lori tabili loni sibẹ. Iṣowo akọkọ ti o pari loni yoo bẹrẹ tabili naa.",
+    answerLeaderboardUnavailable = "Tabili awọn olori ko si ni bayi.",
+    tradeNegatedAnswer = "O dara, emi ko ni ṣowo. Kini o fẹ ṣe?",
+    cancelledAnswer = "A fagilee. Kini o fẹ ṣe?",
+    processingLine = "Mo n ṣiṣẹ lori rẹ.",
+    stillWorkingLine = "Mo ṣi n ṣiṣẹ. Dúró díẹ̀.",
+    updatedAgoSeconds = "A ti ṣe imudojuiwọn ni aaya {seconds} sẹhin."
 )
 
 val HAUSA_VOCAB = LanguageVocab(
@@ -1813,7 +1976,9 @@ val HAUSA_VOCAB = LanguageVocab(
         "kasuwa" to "markets", "markets" to "markets",
         "gida" to "dashboard", "dashboard" to "dashboard",
         "portfolio" to "portfolio", "wallet" to "wallet", "walat" to "wallet",
-        "settings" to "settings", "notifications" to "notifications", "kudina" to "dashboard"
+        "settings" to "settings", "notifications" to "notifications", "kudina" to "dashboard",
+        "leaderboard" to "leaderboard",
+        "cire kudi" to "wallet/withdraw", "deposit" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "sifili" to 0.0, "daya" to 1.0, "ɗaya" to 1.0, "biyu" to 2.0, "uku" to 3.0,
@@ -1916,7 +2081,19 @@ val HAUSA_VOCAB = LanguageVocab(
     confirmPriceLine = "Farashi {price}. Kimanin {shares} hannun jari. Farashin cikawa na iya canzawa kadan.",
     confirmBalanceLine = "Kudin ciniki {balance}.",
     confirmOverBalanceLine = "Wannan ya fi kudin cinikinka.",
-    minAmountNote = "Mafi karancin ciniki shine 5 USDT. Fadi adadi mafi girma."
+    minAmountNote = "Mafi karancin ciniki shine 5 USDT. Fadi adadi mafi girma.",
+    answerPoints = "Kana da maki {points}.",
+    answerPointsNotLinked = "Haɗa walat dinka tukuna, makinka zai bayyana a nan.",
+    answerPointsUnavailable = "Makinka ba ya samuwa yanzu.",
+    answerLeaderboardWinner = "Mafi cin riba a yau shi ne {name} da {pnl}.",
+    answerLeaderboardLoser = "Mafi asara a yau shi ne {name} da {pnl}.",
+    answerLeaderboardEmpty = "Babu ciniki a kan allo yau tukuna. Ciniki na farko da ya cika yau zai fara allon.",
+    answerLeaderboardUnavailable = "Allon jagora ba ya samuwa yanzu.",
+    tradeNegatedAnswer = "Lafiya, ba zan yi ciniki ba. Me kake so ka yi?",
+    cancelledAnswer = "An soke. Me kake so ka yi?",
+    processingLine = "Ina aiki a kai.",
+    stillWorkingLine = "Har yanzu ina aiki. Dan jira.",
+    updatedAgoSeconds = "An sabunta shi daƙiƙa {seconds} da suka wuce."
 )
 
 val FILIPINO_VOCAB = LanguageVocab(
@@ -1945,7 +2122,10 @@ val FILIPINO_VOCAB = LanguageVocab(
         "portfolio" to "portfolio", "posisyon" to "portfolio",
         "pitaka" to "wallet", "wallet" to "wallet",
         "settings" to "settings", "mga setting" to "settings",
-        "notipikasyon" to "notifications", "balanse" to "dashboard"
+        "notipikasyon" to "notifications", "balanse" to "dashboard",
+        "leaderboard" to "leaderboard",
+        "withdraw" to "wallet/withdraw", "mag-withdraw" to "wallet/withdraw",
+        "deposit" to "wallet/deposit", "mag-deposit" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "wala" to 0.0, "zero" to 0.0, "isa" to 1.0, "dalawa" to 2.0, "tatlo" to 3.0,
@@ -2052,7 +2232,19 @@ val FILIPINO_VOCAB = LanguageVocab(
     confirmPriceLine = "Presyo {price}. Mga {shares} shares. Maaaring gumalaw nang kaunti ang fill price.",
     confirmBalanceLine = "Balanse sa trading {balance}.",
     confirmOverBalanceLine = "Mas mataas iyan sa balanse mo sa trading.",
-    minAmountNote = "Ang minimum na trade ay 5 USDT. Sabihin ang mas malaking halaga."
+    minAmountNote = "Ang minimum na trade ay 5 USDT. Sabihin ang mas malaking halaga.",
+    answerPoints = "Mayroon kang {points} puntos.",
+    answerPointsNotLinked = "I-link muna ang wallet mo, at lalabas dito ang puntos mo.",
+    answerPointsUnavailable = "Hindi available ang puntos mo ngayon.",
+    answerLeaderboardWinner = "Ang pinakamalaking panalo ngayon ay si {name} na may {pnl}.",
+    answerLeaderboardLoser = "Ang pinakamalaking talo ngayon ay si {name} na may {pnl}.",
+    answerLeaderboardEmpty = "Wala pang trade sa board ngayon. Ang unang natapos na trade ngayon ang magsisimula ng board.",
+    answerLeaderboardUnavailable = "Hindi available ang leaderboard ngayon.",
+    tradeNegatedAnswer = "Sige, hindi ako magte-trade. Ano ang gusto mong gawin?",
+    cancelledAnswer = "Kinansela. Ano ang gusto mong gawin?",
+    processingLine = "Ginagawa ko na.",
+    stillWorkingLine = "Ginagawa ko pa. Sandali lang.",
+    updatedAgoSeconds = "Na-update {seconds} segundo ang nakalipas."
 )
 val CHINESE_VOCAB = LanguageVocab(
     language = VoiceLanguage.CHINESE,
@@ -2078,7 +2270,11 @@ val CHINESE_VOCAB = LanguageVocab(
         "市场" to "markets", "首页" to "dashboard", "仪表盘" to "dashboard",
         "持仓" to "portfolio", "投资组合" to "portfolio",
         "钱包" to "wallet", "设置" to "settings",
-        "通知" to "notifications", "余额" to "dashboard"
+        "通知" to "notifications", "余额" to "dashboard",
+        "排行榜" to "leaderboard",
+        "提现" to "wallet/withdraw", "出金" to "wallet/withdraw",
+        "充值" to "wallet/deposit", "入金" to "wallet/deposit",
+        "存款" to "wallet/deposit"
     ),
     numberWords = mapOf(
         "零" to 0.0, "一" to 1.0, "二" to 2.0, "两" to 2.0, "三" to 3.0,
@@ -2178,5 +2374,17 @@ val CHINESE_VOCAB = LanguageVocab(
     confirmPriceLine = "价格 {price}。约 {shares} 份。成交价可能会小幅变动。",
     confirmBalanceLine = "交易余额 {balance}。",
     confirmOverBalanceLine = "这超过了你的交易余额。",
-    minAmountNote = "最低交易金额为 5 USDT。请说一个更大的金额。"
+    minAmountNote = "最低交易金额为 5 USDT。请说一个更大的金额。",
+    answerPoints = "你有{points}积分。",
+    answerPointsNotLinked = "请先连接你的钱包，你的积分会显示在这里。",
+    answerPointsUnavailable = "你的积分暂时无法获取。",
+    answerLeaderboardWinner = "今天的最大赢家是{name}，收益{pnl}。",
+    answerLeaderboardLoser = "今天的最大输家是{name}，收益{pnl}。",
+    answerLeaderboardEmpty = "今天的排行榜还没有交易。今天的第一笔成交会开启排行榜。",
+    answerLeaderboardUnavailable = "排行榜暂时无法获取。",
+    tradeNegatedAnswer = "好的，我不会交易。你想做什么？",
+    cancelledAnswer = "已取消。你想做什么？",
+    processingLine = "正在处理。",
+    stillWorkingLine = "还在处理，请稍等。",
+    updatedAgoSeconds = "{seconds} 秒前更新。"
 )

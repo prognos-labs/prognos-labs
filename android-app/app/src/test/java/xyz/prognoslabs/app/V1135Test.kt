@@ -88,8 +88,8 @@ class V1135Test {
     @Test
     fun versionIs1135() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
@@ -119,9 +119,11 @@ class V1135Test {
         // The exact reported flow: "buy Bitcoin November 30" read
         // back as "Buy 30 Yes". The 30 is the day, not dollars.
         // With no real amount said, the order must ask for the
-        // amount instead of inventing one from the date.
+        // amount instead of inventing one from the date. Voice
+        // intent fix (Daniel's rule: never guess a trade): the
+        // side is said, so the amount is the missing piece.
         val parsed = parseVoiceUtterance(
-            "buy bitcoin november 30", dec1Markets, null, VoiceLanguage.ENGLISH
+            "buy bitcoin up november 30", dec1Markets, null, VoiceLanguage.ENGLISH
         )
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val pending = (parsed as VoiceParseResult.AskAgain).pending
@@ -134,8 +136,11 @@ class V1135Test {
         // He asked for November 30 markets and the app offered
         // December 1 windows without a word. The question must say
         // the named date is not open and name the next date.
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said, so the date question is
+        // the one that remains.
         val parsed = parseVoiceUtterance(
-            "buy bitcoin november 30", dec1Markets, null, VoiceLanguage.ENGLISH
+            "buy bitcoin up november 30", dec1Markets, null, VoiceLanguage.ENGLISH
         )
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val message = (parsed as VoiceParseResult.AskAgain).message
@@ -215,14 +220,15 @@ class V1135Test {
 
     @Test
     fun shortSilenceIsUsedForShortAnswers() {
-        // Short answers ("yes", a time, the challenge phrase) must
-        // close the mic after 700 ms of silence instead of 1200 ms
-        // on both the cloud and the on-device path.
+        // Short answers ("yes", a time, the challenge phrase)
+        // close the mic sooner than a full turn on both the
+        // cloud and the on-device path. v1.1.52: the short
+        // silence is 400 ms inside the gate's adaptive
+        // thresholds, shared by both paths.
         val engine = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/VoiceEngine.kt"
         )
-        assertTrue(engine.contains("CAPTURE_SILENCE_TO_STOP_SHORT_MS = 700L"))
-        assertTrue(engine.contains("if (shortAnswer) CAPTURE_SILENCE_TO_STOP_SHORT_MS else CAPTURE_SILENCE_TO_STOP_MS"))
+        assertTrue(engine.contains("gate.silenceThresholdMs(shortAnswer)"))
         assertTrue(engine.contains("trimVoicedPcm(sample.pcm, sample.sampleRate)"))
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
@@ -234,11 +240,12 @@ class V1135Test {
         val gate = readSource(
             "app/src/main/java/xyz/prognoslabs/app/voice/VoiceGate.kt"
         )
-        assertTrue(gate.contains("var silenceToFinalMs: Long"))
+        assertTrue(gate.contains("const val SHORT_ANSWER_SILENCE_MS = 400L"))
+        assertTrue(gate.contains("fun silenceThresholdMs(shortAnswer: Boolean, speechSpanMs: Long)"))
         val rec = readSource(
             "app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt"
         )
-        assertTrue(rec.contains("SILENCE_TO_FINAL_SHORT_MS = 700L"))
+        assertTrue(rec.contains("gate.shouldFinalize(now, elapsedMs, shortAnswer)"))
         assertTrue(rec.contains("var shortAnswer: Boolean = false"))
     }
 

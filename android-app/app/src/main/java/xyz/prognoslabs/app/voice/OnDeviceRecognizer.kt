@@ -40,19 +40,12 @@ class OnDeviceRecognizer(
         /** Minimum RMS floor for speech detection (16-bit PCM). */
         const val SILENCE_RMS = 400.0
 
-        /** Silence this long after speech ends finalizes the segment.
-         * v1.1.28: 1200 ms, not 750. A pause between two sentences
-         * ("Good morning. Tell me about Prognos Labs.") is often
-         * 800 ms, and 750 cut the turn after the greeting, so the
-         * question was never heard. The cloud capture waits the
-         * same 1200 ms, so the two paths cannot drift apart. */
-        const val SILENCE_TO_FINAL_MS = 1200L
-
-        /** v1.1.35: the short-answer version of the same silence.
-         * A short answer ("yes", a time, the challenge phrase) has
-         * no second sentence coming, so 700 ms is enough, and the
-         * answer reaches the user about half a second sooner. */
-        const val SILENCE_TO_FINAL_SHORT_MS = 700L
+        /** v1.1.52: the silence that ends a segment is adaptive and
+         * lives in VoiceGate (400 ms short answers, 450 ms short
+         * turns, 700 ms mid turns, 1000 ms long turns, judged on
+         * the speech span). The cloud capture reads the same gate,
+         * so the two paths cannot drift apart. The finalize helper
+         * below keeps the long-turn value as its default only. */
 
         /** Hard cap on a single utterance segment. */
         const val MAX_SEGMENT_SECONDS = 30
@@ -123,7 +116,7 @@ class OnDeviceRecognizer(
             speechHeard: Boolean,
             silenceMs: Long,
             segmentMs: Long,
-            silenceToFinalMs: Long = SILENCE_TO_FINAL_MS
+            silenceToFinalMs: Long = VoiceGate.LONG_TURN_SILENCE_MS
         ): Boolean =
             (speechHeard && silenceMs >= silenceToFinalMs) ||
                 segmentMs >= MAX_SEGMENT_SECONDS * 1000L
@@ -149,10 +142,10 @@ class OnDeviceRecognizer(
 
     /**
      * v1.1.35: true when this listen expects a short answer ("yes",
-     * a time, the challenge phrase). The gate then closes the mic
-     * after 700 ms of silence instead of 1200 ms. Set by the
-     * engine before each listen; a full question keeps the long
-     * silence.
+     * a time, the challenge phrase). v1.1.52: the gate then closes
+     * the mic after 400 ms of silence; a full turn uses the
+     * adaptive span thresholds. Set by the engine before each
+     * listen.
      */
     var shortAnswer: Boolean = false
 
@@ -273,8 +266,6 @@ class OnDeviceRecognizer(
     private fun runLoop(rec: AudioRecord) {
         val segment = ByteArrayOutputStream()
         val gate = VoiceGate()
-        gate.silenceToFinalMs =
-            if (shortAnswer) SILENCE_TO_FINAL_SHORT_MS else SILENCE_TO_FINAL_MS
 
         // Pre-roll: frames heard before the gate confirms speech
         // (calibration frames and the first onset frame) are kept,
@@ -329,7 +320,7 @@ class OnDeviceRecognizer(
                 }
             }
 
-            if (gate.shouldFinalize(now, elapsedMs)) break
+            if (gate.shouldFinalize(now, elapsedMs, shortAnswer)) break
         }
 
         try {
@@ -378,11 +369,22 @@ class OnDeviceRecognizer(
         // Capture is done; transcription starts. The caller re-arms
         // its watchdog for the transcription phase from here.
         if (!released.get()) onEvent?.invoke(VoiceEngine.Event.Transcribing)
+        val transcribeStartAtMs = SystemClock.uptimeMillis()
         val text = transcribePcm(pcm)?.let { cleanRecognizedText(it) }
+        val transcribeEndAtMs = SystemClock.uptimeMillis()
         if (text.isNullOrBlank()) {
             onEvent?.invoke(VoiceEngine.Event.Error("I did not catch that. Say it again.", silent = true))
         } else {
-            onEvent?.invoke(VoiceEngine.Event.Final(text, listOf(text), pcm))
+            onEvent?.invoke(
+                VoiceEngine.Event.Final(
+                    text,
+                    listOf(text),
+                    pcm,
+                    captureStopAtMs = transcribeStartAtMs,
+                    transcribeStartAtMs = transcribeStartAtMs,
+                    transcribeEndAtMs = transcribeEndAtMs
+                )
+            )
         }
     }
 

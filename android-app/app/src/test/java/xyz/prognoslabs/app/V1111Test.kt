@@ -71,8 +71,8 @@ class V1111Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     // ---- 1. Listening cuts off mid-sentence ----
@@ -80,21 +80,26 @@ class V1111Test {
     @Test
     fun engineWaitsBeforeFinalizing() {
         // v1.1.16: the built-in recognizer's silence extras are
-        // gone with it. The speech library ends a segment after
-        // 1200 ms of silence once speech was heard (v1.1.28: was
-        // 750 ms, and a pause between two sentences cut the turn
-        // after the greeting), and never on silence alone.
+        // gone with it. v1.1.52: the silence that ends a segment
+        // is adaptive in VoiceGate (400 ms short answers, 450 ms
+        // short turns, 700 ms mid turns, 1000 ms long turns), so
+        // a pause between two sentences survives on long turns
+        // while short commands answer fast. Silence alone never
+        // finalizes.
         val recognizer = readSource("app/src/main/java/xyz/prognoslabs/app/voice/OnDeviceRecognizer.kt")
-        assertTrue(recognizer.contains("SILENCE_TO_FINAL_MS"))
-        assertTrue("Silence must run 1200 ms before finalizing", recognizer.contains("1200L"))
+        assertTrue(recognizer.contains("VoiceGate.LONG_TURN_SILENCE_MS"))
         assertTrue(
             "The finalize rule must need speech heard",
             recognizer.contains("speechHeard && silenceMs >= silenceToFinalMs")
         )
         assertTrue(
-            "The default silence is still 1200 ms: short answers pass 700 ms explicitly",
-            recognizer.contains("silenceToFinalMs: Long = SILENCE_TO_FINAL_MS")
+            "The default silence is the long-turn 1000 ms: the gate passes the adaptive value",
+            recognizer.contains("silenceToFinalMs: Long = VoiceGate.LONG_TURN_SILENCE_MS")
         )
+        assertTrue(recognizer.contains("gate.shouldFinalize(now, elapsedMs, shortAnswer)"))
+        val gate = readSource("app/src/main/java/xyz/prognoslabs/app/voice/VoiceGate.kt")
+        assertTrue(gate.contains("const val LONG_TURN_SILENCE_MS = 1000L"))
+        assertTrue(gate.contains("const val SHORT_ANSWER_SILENCE_MS = 400L"))
         // Partials are still never acted on: only Final reaches the parser.
         // v1.1.14: a partial is cleaned first, so silence is never
         // shown as speech, then shown as the live words.
@@ -287,7 +292,14 @@ class V1111Test {
         assertTrue(main.contains("goTab(route)"))
         assertTrue(main.contains("vm.clearVoiceNavRequest()"))
         val vm = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        assertTrue(vm.contains("_voiceNavRequest.value = parsed.route"))
+        // Voice intent fix: voice routes translate in the
+        // ViewModel (leaderboard opens the home tab, the
+        // wallet flows open the wallet tab plus the website
+        // flow), so the request is set from the route mapping.
+        assertTrue(vm.contains("_voiceNavRequest.value = when (parsed.route)"))
+        assertTrue(vm.contains("\"leaderboard\" ->"))
+        assertTrue(vm.contains("\"wallet/withdraw\" ->"))
+        assertTrue(vm.contains("\"wallet/deposit\" ->"))
         assertTrue(vm.contains("VoiceHistoryOutcome.NAVIGATED"))
     }
 }

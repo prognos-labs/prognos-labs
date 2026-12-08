@@ -16,7 +16,8 @@ import okhttp3.CertificatePinner
  * and that would need a new build with fresh pins.
  *
  * The same two hashes are in res/xml/network_security_config.xml,
- * which covers the HttpURLConnection cloud speech client. Keep
+ * which covers platform HTTP clients. The OkHttp clients,
+ * including cloud speech, pin through pinner() below. Keep
  * the two lists in step.
  */
 object CertificatePins {

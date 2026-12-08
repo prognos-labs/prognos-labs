@@ -103,6 +103,8 @@ fun voiceQuestionType(q: VoiceQuestion): String = when (q) {
     VoiceQuestion.MostLiquid -> "most_liquid"
     is VoiceQuestion.Knowledge -> "knowledge"
     is VoiceQuestion.News -> "news"
+    VoiceQuestion.Points -> "points"
+    VoiceQuestion.Leaderboard -> "leaderboard"
 }
 
 /**

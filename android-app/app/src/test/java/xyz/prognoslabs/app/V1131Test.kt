@@ -75,8 +75,8 @@ class V1131Test {
     @Test
     fun versionIs1131() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
@@ -175,8 +175,11 @@ class V1131Test {
         // a strike that actually exists, not a hardcoded 90k.
         val early = testMarket("btc-58k-early", "Will BTC close above \$58k?", "btc", end = 1000)
         val other = testMarket("btc-60k", "Will BTC close above \$60k?", "btc", end = 2000)
+        // Voice intent fix (Daniel's rule: never guess a
+        // trade): the side is said, so the market question is
+        // the one that remains.
         val parsed = parseVoiceUtterance(
-            "buy bitcoin 50", listOf(early, other), null, VoiceLanguage.ENGLISH
+            "buy bitcoin 50 up", listOf(early, other), null, VoiceLanguage.ENGLISH
         )
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val again = parsed as VoiceParseResult.AskAgain

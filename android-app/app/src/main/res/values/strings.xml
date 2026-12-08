@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Prognos Labs</string>
-    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_dashboard">Home</string>
     <string name="nav_markets">Markets</string>
     <string name="nav_wallet">Wallet</string>
     <string name="search_hint">Search markets</string>

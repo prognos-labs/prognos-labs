@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.PendingDisambiguation
 import xyz.prognoslabs.app.data.TradeSide
+import xyz.prognoslabs.app.data.TradeVerb
 import xyz.prognoslabs.app.data.VoiceLanguage
 import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.parseVoiceUtterance
@@ -67,21 +68,26 @@ class V1134Test {
     @Test
     fun versionIs1134() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
     fun askMarketCarriesTheOrder() {
         // "Buy a market for me" names no coin. The question must
-        // carry the order so far (side up from the verb), so the
-        // answer can continue it instead of starting over.
+        // carry the order so far, so the answer can continue it
+        // instead of starting over. Voice intent fix (Daniel's
+        // rule: never guess a trade): the side is no longer
+        // guessed from the verb, so the pending order carries
+        // the verb with the side still unsettled, to be asked
+        // after the market.
         val parsed = parseVoiceUtterance("buy a market for me", markets, null, VoiceLanguage.ENGLISH)
         assertTrue(parsed is VoiceParseResult.AskAgain)
         val pending = (parsed as VoiceParseResult.AskAgain).pending
         assertTrue(pending != null)
         assertEquals(null, pending!!.asset)
-        assertEquals(TradeSide.UP, pending.side)
+        assertEquals(null, pending.side)
+        assertEquals(TradeVerb.BUY, pending.verb)
     }
 
     @Test

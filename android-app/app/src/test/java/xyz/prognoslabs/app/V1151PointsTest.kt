@@ -61,8 +61,8 @@ class V1151PointsTest {
 
     @Test
     fun versionIs1151() {
-        assertEquals(61, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.51", BuildConfig.VERSION_NAME)
+        assertEquals(62, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.52", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -293,13 +293,17 @@ class V1151PointsTest {
         val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
         assertTrue(screens.contains("\"Prognos Points\""))
         assertTrue(screens.contains("\"Daily PnL\""))
-        assertTrue(screens.contains("\"Auto-refresh\""))
+        // v1.1.52: the Auto-refresh narration is removed; the
+        // board header carries the quiet freshness line instead.
+        assertFalse(screens.contains("\"Auto-refresh\""))
+        assertTrue(screens.contains("\"Board may be out of date\""))
         assertTrue(screens.contains("\"WINNERS\""))
         assertTrue(screens.contains("\"LOSERS\""))
         assertTrue(screens.contains("Top 5 today"))
         assertTrue(screens.contains("Largest loss first"))
         assertTrue(screens.contains("No trades yet today. The board opens with the first settled trade."))
-        assertTrue(screens.contains("Daily PnL in Lagos time. Refreshes as trades settle."))
+        // v1.1.52: shortened explainer, same line count.
+        assertTrue(screens.contains("Daily PnL, Lagos day. Refreshes as trades settle."))
         assertTrue(screens.contains("Tied traders share a rank. First to the figure is listed first."))
         assertTrue(screens.contains("\"PROGNOS POINTS\""))
         assertTrue(screens.contains("1 point for every $10 traded."))

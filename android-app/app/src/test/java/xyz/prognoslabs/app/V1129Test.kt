@@ -80,8 +80,8 @@ class V1129Test {
     @Test
     fun versionIs1129() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 61"))
-        assertTrue(gradle.contains("versionName = \"1.1.51\""))
+        assertTrue(gradle.contains("versionCode = 62"))
+        assertTrue(gradle.contains("versionName = \"1.1.52\""))
     }
 
     @Test
@@ -223,10 +223,12 @@ class V1129Test {
 
     @Test
     fun timeInMarketQuestionIsNotAnAmount() {
-        // "buy bitcoin 35": the 35 in "6:35PM" is a time, not a
-        // price, so the $35 amount survives.
+        // "buy bitcoin 35 up": the 35 in "6:35PM" is a time, not
+        // a price, so the $35 amount survives. Voice intent fix
+        // (Daniel's rule: never guess a trade): the side is
+        // said, so the order completes.
         val parsed = parseVoiceUtterance(
-            "buy bitcoin 35", listOf(btc5m), null, VoiceLanguage.ENGLISH
+            "buy bitcoin 35 up", listOf(btc5m), null, VoiceLanguage.ENGLISH
         )
         assertTrue(parsed is VoiceParseResult.Order)
         assertEquals(35.0, (parsed as VoiceParseResult.Order).order.amountUsd, 0.001)

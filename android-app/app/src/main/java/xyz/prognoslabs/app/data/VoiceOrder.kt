@@ -98,6 +98,14 @@ sealed class VoiceQuestion {
     /** "What is the latest news about Bitcoin?" */
     data class News(val asset: String) : VoiceQuestion()
 
+    /** Voice intent fix: "How many points do I have?" The user's
+     * own points total, answered from the points state. */
+    object Points : VoiceQuestion()
+
+    /** Voice intent fix: "Who is winning today?" Answered from
+     * the Daily PnL board state. */
+    object Leaderboard : VoiceQuestion()
+
     /**
      * True when the answer is a conversational turn: the voice
      * answers and keeps the session open for the follow-up, instead
@@ -128,6 +136,10 @@ sealed class VoiceParseResult {
     object CancelProfitSell : VoiceParseResult()
     /** v1.1.33: clear the session conversation memory. */
     object ClearMemory : VoiceParseResult()
+    /** Voice intent fix: the user stopped the trade ("don't buy",
+     * or "cancel" / "stop" on a fresh turn). No order starts; the
+     * app answers plainly and keeps listening. */
+    data class Cancelled(val message: String) : VoiceParseResult()
 }
 
 /**
@@ -545,6 +557,11 @@ private fun readWordNumber(tokens: List<WordTok>, i: Int, vocab: LanguageVocab):
 
 /** Every number in the text, digits and words, in order. */
 fun spokenNumbers(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH): List<SpokenNumber> {
+    // Voice intent fix: Chinese has no spaces, so the tokenizer
+    // merges a whole sentence into one token and whole-token
+    // number matching never sees 五十 or 50 inside it. Scan the
+    // raw string for digit runs and number-word runs instead.
+    if (language == VoiceLanguage.CHINESE) return spokenNumbersChinese(text)
     val vocab = vocabFor(language)
     val tokens = tokenize(text)
     val out = mutableListOf<SpokenNumber>()
@@ -566,6 +583,94 @@ fun spokenNumbers(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH)
                 i = next
                 continue
             }
+        }
+        i++
+    }
+    return out
+}
+
+/** Chinese number characters: digits, units and the decimal point. */
+private val CHINESE_NUMBER_CHARS = setOf(
+    '零', '一', '二', '两', '三', '四', '五', '六', '七', '八', '九',
+    '十', '百', '千', '万', '点'
+)
+
+private val CHINESE_DIGITS = mapOf(
+    '零' to 0.0, '一' to 1.0, '二' to 2.0, '两' to 2.0, '三' to 3.0,
+    '四' to 4.0, '五' to 5.0, '六' to 6.0, '七' to 7.0, '八' to 8.0, '九' to 9.0
+)
+
+/** One Chinese number-word run composed with the usual rules:
+ * 二十五 is 25, 一百五十 is 150, 五十点五 is 50.5. Null when the
+ * run is not a number. */
+private fun parseChineseNumber(run: String): Double? {
+    if (run.isEmpty()) return null
+    var result = 0.0
+    var section = 0.0
+    var pending: Double? = null
+    var seen = false
+    var decimalPlace: Double? = null
+    var decimal = 0.0
+    for (ch in run) {
+        val place = decimalPlace
+        if (place != null) {
+            val d = CHINESE_DIGITS[ch] ?: return null
+            decimal += d * place
+            decimalPlace = place / 10.0
+            seen = true
+            continue
+        }
+        when (ch) {
+            '点' -> decimalPlace = 0.1
+            '十' -> { section += (pending ?: 1.0) * 10.0; pending = null; seen = true }
+            '百' -> { section += (pending ?: 1.0) * 100.0; pending = null; seen = true }
+            '千' -> { section += (pending ?: 1.0) * 1000.0; pending = null; seen = true }
+            '万' -> {
+                val base = section + (pending ?: 0.0)
+                result += (if (base == 0.0) 1.0 else base) * 10_000.0
+                section = 0.0
+                pending = null
+                seen = true
+            }
+            else -> {
+                pending = CHINESE_DIGITS[ch] ?: return null
+                seen = true
+            }
+        }
+    }
+    if (!seen) return null
+    return result + section + (pending ?: 0.0) + decimal
+}
+
+/** Every number in a Chinese sentence: digit runs (50, ５０) and
+ * number-word runs (五十, 二十五), in order, with char positions. */
+private fun spokenNumbersChinese(text: String): List<SpokenNumber> {
+    val out = mutableListOf<SpokenNumber>()
+    var i = 0
+    while (i < text.length) {
+        val ch = text[i]
+        if (ch in '0'..'9' || ch in '０'..'９') {
+            var j = i
+            var seenDot = false
+            while (j < text.length &&
+                (text[j] in '0'..'9' || text[j] in '０'..'９' || (text[j] == '.' && !seenDot))
+            ) {
+                if (text[j] == '.') seenDot = true
+                j++
+            }
+            val raw = text.substring(i, j).map { c ->
+                if (c in '０'..'９') '0' + (c - '０') else c
+            }.joinToString("")
+            raw.toDoubleOrNull()?.let { out.add(SpokenNumber(it, i, j)) }
+            i = j
+            continue
+        }
+        if (ch in CHINESE_NUMBER_CHARS) {
+            var j = i
+            while (j < text.length && text[j] in CHINESE_NUMBER_CHARS) j++
+            parseChineseNumber(text.substring(i, j))?.let { out.add(SpokenNumber(it, i, j)) }
+            i = j
+            continue
         }
         i++
     }
@@ -984,6 +1089,33 @@ fun normalizeHeard(text: String, language: VoiceLanguage = VoiceLanguage.ENGLISH
     // the matchers use a straight one. Normalise it first, so
     // "what's" matches in every branch that checks for it.
     t = t.replace('’', '\'').replace('‘', '\'')
+    // v1.1.52 rehearsal fix: recognizer transcripts end with a
+    // full stop ("Take me to the markets.", "Buy 25 dollars
+    // Bitcoin up."). The stop stuck to the last word, so
+    // whole-word matchers missed it and the parser asked
+    // instead of acting. Strip sentence punctuation that ends
+    // a word (followed by a space or the end of the text).
+    // A dot or comma between digits ("2.5", "90,000") is not
+    // followed by a space, so amounts keep their shape.
+    t = t.replace(Regex("[.!?;:,،…。！？；：]+(?=\\s|$)"), "")
+    t = t.replace(Regex("[\"«»]"), "")
+    // Voice intent fix: Turkish dotted capital I. The root locale
+    // lowercases İ to i plus a combining dot, so "İptal et" never
+    // matched the cancel word "iptal". Map İ to i and I to ı first.
+    if (language == VoiceLanguage.TURKISH) {
+        t = t.replace('İ', 'i').replace('I', 'ı')
+    }
+    // Voice intent fix: "don't" tokenizes to "don" + "t", so the
+    // negation was invisible to every matcher. Write the common
+    // contractions out in full before parsing.
+    t = t.replace(Regex("\\bdon't\\b", RegexOption.IGNORE_CASE), "do not")
+        .replace(Regex("\\bdont\\b", RegexOption.IGNORE_CASE), "do not")
+        .replace(Regex("\\bdoesn't\\b", RegexOption.IGNORE_CASE), "does not")
+        .replace(Regex("\\bdoesnt\\b", RegexOption.IGNORE_CASE), "does not")
+        .replace(Regex("\\bdidn't\\b", RegexOption.IGNORE_CASE), "did not")
+        .replace(Regex("\\bdidnt\\b", RegexOption.IGNORE_CASE), "did not")
+        .replace(Regex("\\bcan't\\b", RegexOption.IGNORE_CASE), "cannot")
+        .replace(Regex("\\bcant\\b", RegexOption.IGNORE_CASE), "cannot")
     if (language == VoiceLanguage.GERMAN) {
         t = t.replace(
             Regex("(ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun)und(zwanzig|dreißig|vierzig|fünfzig|sechzig|siebzig|achtzig|neunzig)", RegexOption.IGNORE_CASE),
@@ -1051,6 +1183,7 @@ internal fun parseScore(parsed: VoiceParseResult): Int = when (parsed) {
     is VoiceParseResult.ProfitSellRule -> 3
     is VoiceParseResult.CancelProfitSell -> 3
     is VoiceParseResult.ClearMemory -> 3
+    is VoiceParseResult.Cancelled -> 3
     is VoiceParseResult.Question -> 2
     is VoiceParseResult.Navigate -> 2
     is VoiceParseResult.AskAgain -> 1
@@ -1653,13 +1786,14 @@ private fun resolvePendingAnswer(
     // No limit phrase is stripped here: "above" in "above 58k"
     // is also the up word, exactly as the main order path reads
     // it when there is no price limit to hide inside.
-    val side = pending.side ?: spokenSide(lower, vocab, language) ?: when {
-        containsAnyWord(lower, vocab.sellVerbs) -> TradeSide.DOWN
-        containsAnyWord(lower, vocab.buyVerbs) -> TradeSide.UP
-        else -> null
-    } ?: return VoiceParseResult.AskAgain(
-        vocab.askSide, pending
-    )
+    // Voice intent fix: never guess the side from the verb
+    // here either. With no side settled, ask up or down with
+    // the market already chosen, so the answer completes it.
+    val side = pending.side ?: spokenSide(lower, vocab, language)
+        ?: return VoiceParseResult.AskAgain(
+            vocab.askSide,
+            pending.copy(side = null, marketId = market.id, candidateIds = listOf(market.id))
+        )
     val amount = pending.amountUsd ?: run {
         // The strike number is never the amount: a number right
         // after above/below, or one that appears in the market's
@@ -1698,6 +1832,214 @@ private fun resolvePendingAnswer(
     )
 }
 
+/** Voice intent fix: words that negate a trade verb, per
+ * language. The side-flip words plus the verb forms ("do not",
+ * "cannot"). A negation standing before the trade verb stops
+ * the trade; a negation before a side word still flips the
+ * side ("up not down" stays Up). */
+private fun verbNegationWords(language: VoiceLanguage): Set<String> =
+    negationWords(language) + when (language) {
+        VoiceLanguage.ENGLISH -> setOf("cannot", "do not", "does not", "did not")
+        VoiceLanguage.FRENCH -> setOf("ne pas", "n")
+        else -> emptySet()
+    }
+
+/** True when [tokens] at [i] starts one of the [verbs] (a single
+ * word or a phrase). */
+private fun verbStartsAt(tokens: List<WordTok>, i: Int, verbs: Set<String>): Boolean {
+    for (verb in verbs) {
+        val parts = verb.split(' ', '-').filter { it.isNotEmpty() }
+        if (parts.isEmpty() || i + parts.size > tokens.size) continue
+        var ok = true
+        for (k in parts.indices) {
+            if (tokens[i + k].word.lowercase() != parts[k]) { ok = false; break }
+        }
+        if (ok) return true
+    }
+    return false
+}
+
+/** Voice intent fix: true when a negation stands before the
+ * trade verb ("don't buy", "never buy", "I do not want to
+ * buy"), or right after it with no side word following
+ * (German "kaufe nicht", French "achète pas"). Side
+ * corrections keep working: in "buy up not down" the token
+ * after the verb is the side word, so the guard stays off. */
+private fun tradeVerbNegated(lower: String, language: VoiceLanguage): Boolean {
+    val vocab = vocabFor(language)
+    val negs = verbNegationWords(language)
+    val verbs = vocab.buyVerbs + vocab.sellVerbs + tradeWords(language)
+    if (language == VoiceLanguage.CHINESE) {
+        var verbAt = -1
+        for (v in verbs) {
+            val at = lower.indexOf(v)
+            if (at >= 0 && (verbAt < 0 || at < verbAt)) verbAt = at
+        }
+        if (verbAt < 0) return false
+        val before = lower.substring(maxOf(0, verbAt - 4), verbAt)
+        return negs.any { before.contains(it) }
+    }
+    val tokens = tokenize(lower)
+    val verbIndex = tokens.indices.firstOrNull { verbStartsAt(tokens, it, verbs) } ?: return false
+    val fillers = setOf(
+        "to", "want", "wants", "do", "does", "did", "will", "would",
+        "can", "could", "should", "please", "just", "ever", "going",
+        "am", "is", "are", "quiero", "je", "veux", "ich", "a", "por", "favor"
+    )
+    // A side word is never verb negation: Turkish "25 Hayır
+    // al" buys No (Hayır is the down word), and the verb sits
+    // last, so the down word stands right before it.
+    val sideWords = (vocab.upWords + vocab.downWords).filter { !it.contains(' ') }.toSet()
+    var i = verbIndex - 1
+    while (i >= 0) {
+        val w = tokens[i].word.lowercase()
+        if (w in negs && w !in sideWords) return true
+        if (w !in fillers && w !in sideWords) break
+        i--
+    }
+    val after = tokens.getOrNull(verbIndex + 1)?.word?.lowercase()
+    if (after != null && after in negs && after !in sideWords) {
+        val next = tokens.getOrNull(verbIndex + 2)?.word?.lowercase()
+        if (next == null || next !in sideWords) return true
+    }
+    return false
+}
+
+/** Voice intent fix: copula words. A sentence with one is a
+ * statement ("Bitcoin is down today"), not an order start. */
+private fun copulaWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("is", "are", "was", "were")
+    VoiceLanguage.SPANISH -> setOf("es", "está", "esta", "son", "están", "estan")
+    VoiceLanguage.FRENCH -> setOf("est", "sont")
+    VoiceLanguage.PORTUGUESE -> setOf("é", "está", "esta", "são", "sao")
+    VoiceLanguage.GERMAN -> setOf("ist", "sind", "war")
+    VoiceLanguage.TURKISH -> emptySet()
+    VoiceLanguage.ARABIC -> emptySet()
+    VoiceLanguage.IGBO -> setOf("bụ", "bu")
+    VoiceLanguage.YORUBA -> setOf("ni", "jẹ", "je")
+    VoiceLanguage.HAUSA -> setOf("ne", "ce")
+    VoiceLanguage.FILIPINO -> setOf("ay")
+    VoiceLanguage.CHINESE -> setOf("是")
+}
+
+/** Voice intent fix: withdraw words, per language. */
+private fun withdrawWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("withdraw", "withdrawal", "withdrawals", "cash out")
+    VoiceLanguage.SPANISH -> setOf("retirar", "retiro", "retirada")
+    VoiceLanguage.FRENCH -> setOf("retirer", "retrait")
+    VoiceLanguage.PORTUGUESE -> setOf("sacar", "saque", "retirar")
+    VoiceLanguage.GERMAN -> setOf("abheben", "auszahlung", "auszahlen")
+    VoiceLanguage.TURKISH -> setOf("para çek", "para cek", "çekme", "cekme")
+    VoiceLanguage.ARABIC -> setOf("سحب", "اسحب")
+    VoiceLanguage.IGBO -> setOf("wepụ ego", "wepu ego", "withdraw")
+    VoiceLanguage.YORUBA -> setOf("yọ owo", "yo owo", "withdraw")
+    VoiceLanguage.HAUSA -> setOf("cire kudi", "withdraw")
+    VoiceLanguage.FILIPINO -> setOf("withdraw", "mag-withdraw", "magwithdraw")
+    VoiceLanguage.CHINESE -> setOf("提现", "出金")
+}
+
+/** Voice intent fix: help words, per language. */
+private fun helpWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("help")
+    VoiceLanguage.SPANISH -> setOf("ayuda", "ayúdame", "ayudame")
+    VoiceLanguage.FRENCH -> setOf("aide", "aide-moi", "aide moi")
+    VoiceLanguage.PORTUGUESE -> setOf("ajuda", "me ajuda")
+    VoiceLanguage.GERMAN -> setOf("hilfe", "hilf mir")
+    VoiceLanguage.TURKISH -> setOf("yardım", "yardim", "yardım et")
+    VoiceLanguage.ARABIC -> setOf("مساعدة", "ساعدني")
+    VoiceLanguage.IGBO -> setOf("enyemaka", "nyere m aka", "help")
+    VoiceLanguage.YORUBA -> setOf("iranlowo", "ran mi lowo", "help")
+    VoiceLanguage.HAUSA -> setOf("taimako", "taimaka min", "help")
+    VoiceLanguage.FILIPINO -> setOf("tulong", "tulungan mo ako", "help")
+    VoiceLanguage.CHINESE -> setOf("帮助", "帮忙")
+}
+
+/** Voice intent fix: true when the user asks for their own
+ * points total ("how many points do I have"), not what points
+ * are. The explainer keeps the "what are points" question. */
+private fun isPointsTotalQuestion(lower: String, language: VoiceLanguage): Boolean {
+    val pointsWords = when (language) {
+        VoiceLanguage.ENGLISH -> setOf("points", "point")
+        VoiceLanguage.SPANISH -> setOf("puntos", "punto")
+        VoiceLanguage.FRENCH -> setOf("points", "point")
+        VoiceLanguage.PORTUGUESE -> setOf("pontos", "ponto")
+        VoiceLanguage.GERMAN -> setOf("punkte", "punkt")
+        VoiceLanguage.TURKISH -> setOf("puan", "puanım", "puanlarım")
+        VoiceLanguage.ARABIC -> setOf("نقاط", "نقطة", "نقاطي")
+        VoiceLanguage.IGBO -> setOf("isi", "points", "point")
+        VoiceLanguage.YORUBA -> setOf("aaye", "points", "point")
+        VoiceLanguage.HAUSA -> setOf("maki", "points", "point")
+        VoiceLanguage.FILIPINO -> setOf("puntos", "points", "point")
+        VoiceLanguage.CHINESE -> setOf("积分")
+    }
+    if (!containsAnyWord(lower, pointsWords)) return false
+    val totalCues = when (language) {
+        VoiceLanguage.ENGLISH -> setOf("how many", "do i have", "my points", "points total", "total", "have i", "i have", "earned")
+        VoiceLanguage.SPANISH -> setOf("cuántos", "cuantos", "tengo", "mis puntos", "total")
+        VoiceLanguage.FRENCH -> setOf("combien", "mes points", "j'ai", "total")
+        VoiceLanguage.PORTUGUESE -> setOf("quantos", "tenho", "meus pontos", "total")
+        VoiceLanguage.GERMAN -> setOf("wie viele", "habe ich", "meine punkte", "gesamt")
+        VoiceLanguage.TURKISH -> setOf("kaç", "kac", "puanım", "puanlarım", "ne kadar")
+        VoiceLanguage.ARABIC -> setOf("كم", "نقاطي", "لدي")
+        VoiceLanguage.IGBO -> setOf("ole", "m nwere", "isi m")
+        VoiceLanguage.YORUBA -> setOf("elo", "aaye mi", "mo ni")
+        VoiceLanguage.HAUSA -> setOf("nawa", "makina", "ina da")
+        VoiceLanguage.FILIPINO -> setOf("ilan", "puntos ko", "mayroon ako")
+        VoiceLanguage.CHINESE -> setOf("多少", "我的积分")
+    }
+    return containsAnyWord(lower, totalCues)
+}
+
+/** Voice intent fix: leaderboard words, per language. */
+private fun leaderboardWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("leaderboard", "leader board")
+    VoiceLanguage.SPANISH -> setOf("clasificación", "clasificacion", "tabla de posiciones")
+    VoiceLanguage.FRENCH -> setOf("classement")
+    VoiceLanguage.PORTUGUESE -> setOf("ranking", "quadro de líderes", "quadro de lideres")
+    VoiceLanguage.GERMAN -> setOf("rangliste", "bestenliste")
+    VoiceLanguage.TURKISH -> setOf("liderlik tablosu", "sıralama", "siralama")
+    VoiceLanguage.ARABIC -> setOf("لوحة المتصدرين", "المتصدرين")
+    VoiceLanguage.IGBO -> setOf("leaderboard", "bọọdụ")
+    VoiceLanguage.YORUBA -> setOf("leaderboard", "tabili")
+    VoiceLanguage.HAUSA -> setOf("leaderboard")
+    VoiceLanguage.FILIPINO -> setOf("leaderboard")
+    VoiceLanguage.CHINESE -> setOf("排行榜")
+}
+
+/** Voice intent fix: "who is winning" words, per language.
+ * These ask for the board answer; a bare board word opens it. */
+private fun leaderboardWinningWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("winning", "who is winning", "who's winning", "on top", "top winner", "winning today")
+    VoiceLanguage.SPANISH -> setOf("quién gana", "quien gana", "ganando", "va ganando")
+    VoiceLanguage.FRENCH -> setOf("qui gagne", "gagnant", "en tête")
+    VoiceLanguage.PORTUGUESE -> setOf("quem está ganhando", "quem esta ganhando", "ganhando")
+    VoiceLanguage.GERMAN -> setOf("wer gewinnt", "gewinnt", "führt", "fuhrt")
+    VoiceLanguage.TURKISH -> setOf("kim kazanıyor", "kim kazaniyor", "kazanan")
+    VoiceLanguage.ARABIC -> setOf("من يفوز", "يفوز")
+    VoiceLanguage.IGBO -> setOf("onye na-emeri", "na-emeri")
+    VoiceLanguage.YORUBA -> setOf("ta ni n bori", "olubori", "n bori")
+    VoiceLanguage.HAUSA -> setOf("wa ke cin nasara", "cin nasara")
+    VoiceLanguage.FILIPINO -> setOf("sino ang nananalo", "nananalo")
+    VoiceLanguage.CHINESE -> setOf("谁在赢", "赢家", "第一名")
+}
+
+/** Voice intent fix: "going up / going down" words, per
+ * language, for direction questions. */
+private fun goingWords(language: VoiceLanguage): Set<String> = when (language) {
+    VoiceLanguage.ENGLISH -> setOf("going up", "going down", "going")
+    VoiceLanguage.SPANISH -> setOf("subiendo", "bajando", "va a subir", "va a bajar")
+    VoiceLanguage.FRENCH -> setOf("monte", "descend", "en hausse", "en baisse")
+    VoiceLanguage.PORTUGUESE -> setOf("subindo", "caindo", "vai subir", "vai cair")
+    VoiceLanguage.GERMAN -> setOf("steigt", "fällt", "fallt", "geht hoch", "geht runter")
+    VoiceLanguage.TURKISH -> setOf("yükseliyor", "yukseliyor", "düşüyor", "dusuyor")
+    VoiceLanguage.ARABIC -> setOf("يرتفع", "ينخفض", "صاعد", "هابط")
+    VoiceLanguage.IGBO -> setOf("na-arị elu", "na-ada")
+    VoiceLanguage.YORUBA -> setOf("n gun oke", "n sọkalẹ")
+    VoiceLanguage.HAUSA -> setOf("yana hawa", "yana sauka")
+    VoiceLanguage.FILIPINO -> setOf("tumataas", "bumababa", "pataas", "pababa")
+    VoiceLanguage.CHINESE -> setOf("上涨", "下跌", "在涨", "在跌")
+}
+
 /**
  * Parses a spoken sentence against the live markets. [currentMarketId]
  * is the market open on screen, if any: when the user says "buy 50
@@ -1707,6 +2049,49 @@ private fun resolvePendingAnswer(
  * amount.
  */
 fun parseVoiceUtterance(
+    text: String,
+    markets: List<Market>,
+    currentMarketId: String? = null,
+    language: VoiceLanguage = VoiceLanguage.ENGLISH,
+    pending: PendingDisambiguation? = null,
+    rememberedSide: TradeSide? = null
+): VoiceParseResult {
+    val parsed = parseVoiceUtteranceInLanguage(text, markets, currentMarketId, language, pending, rememberedSide)
+    if (parsed !is VoiceParseResult.AskAgain) return parsed
+    // Voice intent fix: cross-language info fallback. When the
+    // single-language parse cannot settle the sentence and the
+    // sentence carries no trade verb in that language, try the
+    // other vocabs for a question or navigation answer only,
+    // never an order from an undetected language. A German
+    // price question parsed as English ("Wie viel kostet
+    // Bitcoin") then answers the price instead of asking up
+    // or down. An incomplete order in the turn language keeps
+    // its ask: the trade-verb check above protects it.
+    val lower = normalizeHeard(text, language).lowercase()
+    val vocab = vocabFor(language)
+    val hasTradeVerb = containsAnyWord(lower, vocab.buyVerbs) ||
+        containsAnyWord(lower, vocab.sellVerbs) ||
+        containsAnyWord(lower, tradeWords(language))
+    if (hasTradeVerb) return parsed
+    for (other in VoiceLanguage.entries) {
+        if (other == language) continue
+        val alt = parseVoiceUtteranceInLanguage(text, markets, currentMarketId, other, pending, rememberedSide)
+        // Greetings never come from the fallback: the primary
+        // parse already greets in any language, and a truncated
+        // fragment ("hey how are") must stay an ask-again, not
+        // become a greeting in a language whose question
+        // starters do not cover the fragment.
+        val isGreeting = alt is VoiceParseResult.Question && (
+            alt.question is VoiceQuestion.GreetingHello ||
+                alt.question is VoiceQuestion.GreetingHowAreYou ||
+                alt.question is VoiceQuestion.CheckIn
+            )
+        if (!isGreeting && (alt is VoiceParseResult.Question || alt is VoiceParseResult.Navigate)) return alt
+    }
+    return parsed
+}
+
+private fun parseVoiceUtteranceInLanguage(
     text: String,
     markets: List<Market>,
     currentMarketId: String? = null,
@@ -1733,6 +2118,38 @@ fun parseVoiceUtterance(
     // v1.1.33: cancel a saved sell-on-profit instruction.
     if (vocab.cancelSellOrderPhrases.any { lower.contains(it) }) {
         return VoiceParseResult.CancelProfitSell
+    }
+
+    // Voice intent fix: a negated trade verb stops the trade.
+    // "Don't buy 50 Bitcoin up" placed the order before this:
+    // negation only flipped side words, never the verb. No
+    // order starts, and the answer says so plainly.
+    if (tradeVerbNegated(lower, language)) {
+        return VoiceParseResult.Cancelled(vocab.tradeNegatedAnswer)
+    }
+
+    // Voice intent fix: a fresh cancel or stop word answers
+    // plainly instead of "say it again". The confirm path
+    // already treats cancel as no; this covers a fresh turn.
+    // A cancel word inside a longer sentence is not a fresh
+    // cancel: Portuguese and Spanish "para" (stop) is also
+    // the word for "for", so "Como faço para negociar
+    // Bitcoin" must not cancel. The turn must be short, the
+    // "para" form must stand alone, and a complete order
+    // sentence (verb, amount and coin) is an order, not a
+    // cancel.
+    val freshCancel = run {
+        val tokens = tokenize(lower)
+        val hit = vocab.cancelWords.any { word ->
+            containsWord(lower, word) && (word != "para" || tokens.size == 1)
+        }
+        val completeOrder = (containsAnyWord(lower, vocab.buyVerbs) ||
+            containsAnyWord(lower, vocab.sellVerbs)) &&
+            spokenNumbers(clean, language).isNotEmpty() && assetMention(clean) != null
+        hit && tokens.size <= 5 && !completeOrder
+    }
+    if (freshCancel) {
+        return VoiceParseResult.Cancelled(vocab.cancelledAnswer)
     }
 
     // v1.1.33: sell on profit ("sell my Bitcoin when I am 20 dollars
@@ -1770,6 +2187,14 @@ fun parseVoiceUtterance(
         resolvePendingAnswer(clean, lower, markets, pending, language)?.let { return it }
     }
 
+    // Voice intent fix: navigation before trade verbs. "Take me
+    // to the markets" asked "Which market?" because the buy verb
+    // "take" sent it down the order path and navigation lived
+    // only in the question path. A navigation verb with a
+    // target or a chart word navigates first. "Take 50 Bitcoin
+    // down" has no navigation target and still trades.
+    parseNavigation(lower, markets, language, currentMarketId)?.let { return it }
+
     // v1.1.44: a bare coin name ("Bitcoin", "trade lori Bitcoin"
     // with the verb misheard) is the start of an order, not a
     // question. Without this it fell to the question path and died
@@ -1781,6 +2206,11 @@ fun parseVoiceUtterance(
         !containsAnyWord(lower, vocab.newsWords) &&
         !containsAnyWord(lower, vocab.navVerbs) &&
         !containsAnyWord(lower, chartWords(language)) &&
+        // Voice intent fix: a copula sentence is a statement
+        // ("Bitcoin is down today"), not an order start. It
+        // goes to the question path and answers with market
+        // info. "Bitcoin up" with no copula stays an order.
+        !containsAnyWord(lower, copulaWords(language)) &&
         !isAssetAvailabilityQuestion(lower, assetMention0, language)
     if (startsQuestion || (!hasTradeVerb && !assetOnlyStart)) {
         return parseVoiceQuestion(clean, markets, currentMarketId, language)
@@ -1817,26 +2247,38 @@ fun parseVoiceUtterance(
     // never a limit.
     val limit = findPriceLimit(lower, candidates, language)
 
-    // The side comes from the outcome word first (Yes is up, No is
-    // down), then from the verb. Whole-word matching, so "no" never
-    // fires on "know" and Turkish "al" never fires on "saldo".
-    // Words inside the limit phrase never count: "below" in "below
-    // 35" is the limit, not a down direction. The side stays
-    // unknown here when nothing names it; the limit can still
-    // settle it from the prices, and otherwise the app asks.
+    // The side comes from the outcome word (Yes is up, No is
+    // down). Whole-word matching, so "no" never fires on "know"
+    // and Turkish "al" never fires on "saldo". Words inside the
+    // limit phrase never count: "below" in "below 35" is the
+    // limit, not a down direction. The side stays unknown here
+    // when nothing names it; the limit can still settle it from
+    // the prices, and otherwise the app asks.
     // v1.1.48: the last outcome word wins, with negation flips
-    // ("up not down" is Up). The verb defaults stay as the last
-    // resort when no outcome word was said; the read-back states
-    // the side either way, and the user confirms it out loud.
+    // ("up not down" is Up).
+    // Voice intent fix: the verb never supplies the side. "Buy
+    // 50 Bitcoin" guessed Up from the buy verb and reached the
+    // confirm card as a trade the user never asked for. A
+    // missing side asks up or down, with the asset, amount and
+    // verb carried in the pending order. The remembered side
+    // for the market already on screen is context the user
+    // set, not a guess, so it stays.
     val side: TradeSide? = spokenSide(
         lower, vocab, language,
         excludeStart = limit?.start ?: -1,
         excludeEnd = limit?.end ?: -1
     ) ?: when {
         rememberedSide != null && mention == null && currentMarketId != null -> rememberedSide
-        containsAnyWord(lower, vocab.sellVerbs) -> TradeSide.DOWN
-        containsAnyWord(lower, vocab.buyVerbs) -> TradeSide.UP
         else -> null
+    }
+
+    // Voice intent fix: buy and sell verbs together with no
+    // outcome word ("buy low sell high") are a slogan, not an
+    // order. Ask again instead of starting one.
+    if (side == null && limit == null &&
+        containsAnyWord(lower, vocab.buyVerbs) && containsAnyWord(lower, vocab.sellVerbs)
+    ) {
+        return VoiceParseResult.AskAgain(vocab.askAgain)
     }
 
     // v1.1.29: the trade verb alone does not make an order. "Can I
@@ -1890,7 +2332,62 @@ fun parseVoiceUtterance(
                 )
             )
         }
+        // Voice intent fix: a buy or sell verb with no coin
+        // named ("buy for me", "buy a market for me") starts
+        // the order by asking which market, carrying the verb
+        // in the pending order. The side stays unsettled: it
+        // is asked after the market, never guessed from the
+        // verb. A bare trade word with no buy or sell verb
+        // stays a question.
+        if (containsAnyWord(lower, vocab.buyVerbs) || containsAnyWord(lower, vocab.sellVerbs)) {
+            return VoiceParseResult.AskAgain(
+                vocab.askMarket,
+                PendingDisambiguation(
+                    asset = null,
+                    side = null,
+                    amountUsd = null,
+                    candidateIds = emptyList(),
+                    verb = actionVerb(lower, language)
+                )
+            )
+        }
         return parseVoiceQuestion(clean, markets, currentMarketId, language)
+    }
+
+    // Voice intent fix: the amount and asset were said, the
+    // side was not ("Buy 50 Bitcoin", "Get me 50 Bitcoin").
+    // Ask up or down with the pending order carrying the
+    // asset, amount and verb, so the one-word answer
+    // completes the order the user started.
+    if (limit == null && side == null) {
+        if (candidates.isEmpty()) {
+            return if (asset == null) {
+                val saidAmount = spokenNumbers(clean, language)
+                    .firstOrNull { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }?.value
+                VoiceParseResult.AskAgain(
+                    vocab.askMarket,
+                    PendingDisambiguation(asset = null, side = null, amountUsd = saidAmount, candidateIds = emptyList(), verb = actionVerb(lower, language))
+                )
+            } else {
+                VoiceParseResult.AskAgain(fill(vocab.answerNoMarketOpen, "asset" to asset))
+            }
+        }
+        val saidNumbers = spokenNumbers(clean, language)
+            .filter { !isDateNumber(clean, it) && !isTimeNumber(clean, it) }
+        val saidAmount = saidNumbers.firstOrNull { assetPos == null || it.end <= assetPos }?.value
+            ?: saidNumbers.filter { n -> candidates.none { numberAppearsIn(it.question, n.value) } }
+                .minByOrNull { it.value }?.value
+        return VoiceParseResult.AskAgain(
+            vocab.askSide,
+            PendingDisambiguation(
+                asset = asset ?: candidates.singleOrNull()?.asset,
+                side = null,
+                amountUsd = saidAmount,
+                candidateIds = candidates.map { it.id },
+                marketId = candidates.singleOrNull()?.id,
+                verb = actionVerb(lower, language)
+            )
+        )
     }
 
     if (candidates.isEmpty()) {
@@ -1955,12 +2452,31 @@ fun parseVoiceUtterance(
         limitSide = side ?: when {
             meets(limitMarket, TradeSide.UP) && !meets(limitMarket, TradeSide.DOWN) -> TradeSide.UP
             meets(limitMarket, TradeSide.DOWN) && !meets(limitMarket, TradeSide.UP) -> TradeSide.DOWN
-            else -> return VoiceParseResult.AskAgain(vocab.askSide)
+            else -> return VoiceParseResult.AskAgain(
+                vocab.askSide,
+                PendingDisambiguation(
+                    asset = asset,
+                    side = null,
+                    amountUsd = null,
+                    candidateIds = candidates.map { it.id },
+                    marketId = limitMarket.id,
+                    verb = actionVerb(lower, language)
+                )
+            )
         }
     }
 
     val resolvedSide = side ?: limitSide
-        ?: return VoiceParseResult.AskAgain(vocab.askSide)
+        ?: return VoiceParseResult.AskAgain(
+            vocab.askSide,
+            PendingDisambiguation(
+                asset = asset,
+                side = null,
+                amountUsd = null,
+                candidateIds = candidates.map { it.id },
+                verb = actionVerb(lower, language)
+            )
+        )
 
     // The amount is read before the market is picked, so the
     // disambiguation question can carry it into the next turn:
@@ -2201,12 +2717,58 @@ private fun parseVoiceQuestion(
         return VoiceParseResult.Navigate("portfolio", "your portfolio")
     }
 
+    // Voice intent fix: the user's own points total, answered
+    // from the points state. "What are points" still gets the
+    // explainer from the platform knowledge below.
+    if (isPointsTotalQuestion(lower, language)) {
+        return VoiceParseResult.Question(VoiceQuestion.Points, text)
+    }
+
+    // Voice intent fix: the Daily PnL board. "Who is winning"
+    // answers from the board state; a bare board word opens
+    // the home tab where the board sits. "Show the
+    // leaderboard" already navigated above.
+    if (containsAnyWord(lower, leaderboardWords(language)) ||
+        containsAnyWord(lower, leaderboardWinningWords(language))
+    ) {
+        return if (containsAnyWord(lower, leaderboardWinningWords(language))) {
+            VoiceParseResult.Question(VoiceQuestion.Leaderboard, text)
+        } else {
+            VoiceParseResult.Navigate(
+                "leaderboard",
+                if (language == VoiceLanguage.ENGLISH) "the leaderboard" else text.trim()
+            )
+        }
+    }
+
+    // Voice intent fix: withdraw. A withdraw command opens
+    // the withdraw flow; a how question falls through to the
+    // withdraw guidance in the platform knowledge. Voice
+    // never moves money itself.
+    if (containsAnyWord(lower, withdrawWords(language)) &&
+        !lower.contains(howWord(language))
+    ) {
+        return VoiceParseResult.Navigate(
+            "wallet/withdraw",
+            if (language == VoiceLanguage.ENGLISH) "withdraw" else text.trim()
+        )
+    }
+
     when {
         // v1.1.48: the wallet named wins the balance answer. A
         // price word, or a bare "how much" cue with a coin named
         // ("Elo lo nibe Bitcoin"), asks the price before the
         // balance branch can claim it.
         hasWalletCue(lower, vocab) -> return VoiceParseResult.Question(VoiceQuestion.Balance, text)
+        // Voice intent fix: "How much money do I have" asked
+        // "Which price?" because the price word "how much"
+        // fired with no coin named. "How much" with have,
+        // money, funds or account and no coin named is the
+        // balance. A price answer needs a coin or an explicit
+        // price, cost or worth word.
+        mention == null && lower.contains("how much") &&
+            containsAnyWord(lower, setOf("have", "money", "funds", "account")) ->
+            return VoiceParseResult.Question(VoiceQuestion.Balance, text)
         containsAnyWord(lower, vocab.priceWords) ||
             (mention != null && containsAnyWord(lower, priceCueWords(language))) -> {
             val asset = mention?.first ?: currentMarket?.asset
@@ -2236,6 +2798,37 @@ private fun parseVoiceQuestion(
             val m = mentionedMarket ?: currentMarket
             if (m != null) return VoiceParseResult.Question(VoiceQuestion.MarketInfo(m.id), text)
             return VoiceParseResult.AskAgain(vocab.askMarket)
+        }
+    }
+    // Voice intent fix: a help word gets the how-to-trade
+    // answer instead of "say it again".
+    if (containsAnyWord(lower, helpWords(language))) {
+        return VoiceParseResult.Question(VoiceQuestion.HowToTrade, text)
+    }
+    // Voice intent fix: an asset plus a direction word is a
+    // market question or statement, never an order. "What is
+    // Bitcoin up to" answers the price (the idiom names no
+    // side), "Is Bitcoin going up" answers the market info,
+    // and the statement "Bitcoin is down today" answers the
+    // price. This runs before the truncated check, which read
+    // the final "to" as a cut sentence.
+    if (mention != null) {
+        val sideWord = spokenSide(lower, vocab, language)
+        val goingPhrase = containsAnyWord(lower, goingWords(language))
+        if (sideWord != null || goingPhrase) {
+            val asset = mention.first
+            val questionForm = goingPhrase ||
+                vocab.questionStarters.any { lower.trim().startsWith(it) }
+            return when {
+                lower.contains("up to") ->
+                    VoiceParseResult.Question(VoiceQuestion.Price(asset), text)
+                questionForm -> {
+                    val m = mentionedMarket
+                    if (m != null) VoiceParseResult.Question(VoiceQuestion.MarketInfo(m.id), text)
+                    else VoiceParseResult.Question(VoiceQuestion.Price(asset), text)
+                }
+                else -> VoiceParseResult.Question(VoiceQuestion.Price(asset), text)
+            }
         }
     }
     // v1.1.28: "Tell me about Ethereum" is an asset question, not
@@ -2324,7 +2917,16 @@ private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean
             "whats my portfolio",
             "what is in my portfolio",
             "what's in my portfolio",
-            "my portfolio"
+            "my portfolio",
+            // Voice intent fix: "What positions do I have"
+            // opened the explainer instead of the portfolio.
+            "positions do i have",
+            "my positions",
+            "what positions",
+            "positions i have",
+            "open positions",
+            "show my positions",
+            "see my positions"
         )
         VoiceLanguage.SPANISH -> setOf(
             "puedo ver mi cartera",
@@ -2385,7 +2987,9 @@ private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean
         VoiceLanguage.CHINESE -> setOf(
             "我的投资组合",
             "我的持仓",
-            "投资组合"
+            "投资组合",
+            "我有哪些持仓",
+            "有哪些持仓"
         )
     }
     return phrases.any { lower.contains(it) }
@@ -2408,9 +3012,11 @@ internal fun parseNavigation(
     // chart", "Ba mi wo chart lori Bitcoin", "Olha o chart do
     // Bitcoin"). It opens the market, never asks up or down.
     val chartHit = containsAnyWord(lower, chartWords(language))
-    val wantsOpen = chartHit || vocab.navVerbs.any { verb ->
-        lower.startsWith(verb) || lower.startsWith("$verb ") || lower.contains(" $verb ")
-    }
+    // Voice intent fix: a navigation verb counts as a whole
+    // token anywhere in the sentence, including at the end.
+    // Turkish "Piyasaları aç" puts the verb last, and the old
+    // start-or-spaces test missed it.
+    val wantsOpen = chartHit || containsAnyWord(lower, vocab.navVerbs)
     if (!wantsOpen) return null
     // A named coin wins over a bare screen word: "show me the
     // ethereum market" opens the ETH market, not the markets list.
@@ -2439,10 +3045,15 @@ internal fun parseNavigation(
         // keeps the old plain labels; in other languages it is the
         // word the user said.
         val label = if (language == VoiceLanguage.ENGLISH) when (route) {
-            "dashboard" -> if (target == "balance") "your balance" else "the dashboard"
+            // v1.1.52: the tab reads Home; "dashboard" stays an
+            // accepted phrase and answers with the Home label.
+            "dashboard" -> if (target == "balance") "your balance" else "Home"
             "markets" -> "the markets"
             "wallet" -> "your wallet"
             "portfolio" -> "your portfolio"
+            "leaderboard" -> "the leaderboard"
+            "wallet/withdraw" -> "withdraw"
+            "wallet/deposit" -> "deposit"
             else -> target
         } else target
         return VoiceParseResult.Navigate(route, label)

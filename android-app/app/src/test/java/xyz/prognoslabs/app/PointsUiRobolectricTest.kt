@@ -180,15 +180,25 @@ class PointsUiRobolectricTest {
     @Test
     fun boardAndProfileRenderVariantA() {
         signIn()
-        setBoard(LeaderboardUiState.Content(sampleBoard()))
-        setPoints(PointsUiState.Content(samplePoints()))
+        // The entry refresh can land after the sample state and
+        // replace it with live data. Re-set until the sample
+        // sticks; the entry refresh fires once, so it then holds.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setBoard(LeaderboardUiState.Content(sampleBoard()))
+            setPoints(PointsUiState.Content(samplePoints()))
+            composeRule.onAllNodesWithText("WINNERS").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Home: the Points row and the board, variant A order.
         composeRule.onNodeWithText("Prognos Points").assertIsDisplayed()
         composeRule.onNodeWithText("128").assertIsDisplayed()
         composeRule.onNodeWithText("Daily PnL").assertIsDisplayed()
-        composeRule.onNodeWithText("Auto-refresh").assertIsDisplayed()
-        composeRule.onNodeWithText("Updated 12:41").assertIsDisplayed()
+        // v1.1.52: the "Auto-refresh / Updated HH:MM" narration
+        // is gone; fresh data reads "Updated just now".
+        assertTrue(
+            composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
+        )
+        composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
         // Board names render as entered: a single token gains
@@ -212,6 +222,12 @@ class PointsUiRobolectricTest {
         composeRule.onNodeWithContentDescription("Prognos Points, 128 points. Open profile.")
             .performClick()
         composeRule.waitForIdle()
+        // Profile entry refreshes points; re-set the sample
+        // until it sticks, as on the board above.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setPoints(PointsUiState.Content(samplePoints()))
+            composeRule.onAllNodesWithText("$6 to go").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
         composeRule.onNodeWithText("@danielo").assertIsDisplayed()
         composeRule.onNodeWithText("Trading since December 2026").assertIsDisplayed()
@@ -273,7 +289,12 @@ class PointsUiRobolectricTest {
             winners = sampleBoard().winners.map { it.copy(you = false) },
             me = BoardMe(pnl = 12.50, pnlPct = 3.1, rank = 9, side = "winners", inTop = false)
         )
-        setBoard(LeaderboardUiState.Content(board))
+        // Re-set until the sample sticks past the entry refresh.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setBoard(LeaderboardUiState.Content(board))
+            composeRule.onAllNodesWithText("Your day: +$12.50 (+3.1%) · Rank 9")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Your day: +$12.50 (+3.1%) · Rank 9").assertIsDisplayed()
     }
 }
