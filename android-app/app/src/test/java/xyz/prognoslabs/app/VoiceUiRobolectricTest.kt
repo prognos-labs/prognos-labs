@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -160,7 +161,9 @@ class VoiceUiRobolectricTest {
     @Test
     fun micButtonShowsOnMarkets() {
         goToMarkets()
-        composeRule.onNodeWithContentDescription("Voice trading").assertIsDisplayed()
+        // v1.1.50: tab screens carry two voice entry points, the
+        // header mic and the raised centre mic in the tab bar.
+        composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -169,7 +172,7 @@ class VoiceUiRobolectricTest {
         switchToDark()
         composeRule.onNodeWithContentDescription("Markets").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Voice trading").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().assertIsDisplayed()
     }
 
     @Test
@@ -178,7 +181,40 @@ class VoiceUiRobolectricTest {
         // so it shows on every screen. The dashboard is the default
         // tab after sign-in, so no navigation is needed.
         signIn()
-        composeRule.onNodeWithContentDescription("Voice trading").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    fun centreMicShowsOnTabScreens() {
+        // v1.1.50: the tab bar carries the mic as a raised centre
+        // button between Markets and Portfolio, beside the header
+        // mic. Both entry points share the "Voice trading" label,
+        // so a tab screen shows two of them, and all four tabs
+        // stay in place with their labels.
+        signIn()
+        val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
+            .fetchSemanticsNodes()
+        assertEquals("Tab screens show the header mic and the centre mic", 2, mics.size)
+        for (tab in listOf("Dashboard", "Markets", "Portfolio", "Wallet")) {
+            composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun tappingCentreMicStartsListening() {
+        // v1.1.50: the centre mic opens the same voice sheet as
+        // the header mic. It is the lower of the two "Voice
+        // trading" nodes on a tab screen.
+        signIn()
+        val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
+        val nodes = mics.fetchSemanticsNodes()
+        assertEquals("Tab screens show the header mic and the centre mic", 2, nodes.size)
+        val centreIndex = nodes.indices.maxByOrNull { nodes[it].boundsInRoot.top } ?: 0
+        mics[centreIndex].performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Set up your voice first").fetchSemanticsNodes().let { found ->
+            assertEquals("No enroll gate may show when the centre mic is tapped", 0, found.size)
+        }
     }
 
     @Test
@@ -198,7 +234,7 @@ class VoiceUiRobolectricTest {
         // on to listen (or to the permission step), never to an
         // enroll gate.
         goToMarkets()
-        composeRule.onNodeWithContentDescription("Voice trading").performClick()
+        composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Set up your voice first").fetchSemanticsNodes().let { nodes ->
             assertEquals("No enroll gate may show when the mic is tapped", 0, nodes.size)
@@ -437,6 +473,6 @@ class VoiceUiRobolectricTest {
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
         setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        composeRule.onNodeWithText("No price yet").assertIsDisplayed()
+        composeRule.onNodeWithText("No price yet").performScrollTo().assertIsDisplayed()
     }
 }

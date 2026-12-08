@@ -263,6 +263,25 @@ fun registrationCompleteNotice(email: String, passwordPresent: Boolean): String 
     else "Registration complete. Log in to get your sign-in code."
 
 /**
+ * The line at the top of the code screen. A login code is only
+ * promised after the server confirms the send, so that line can
+ * say the code was sent. Verify and reset answers are generic by
+ * design: the server replies the same way whether or not the
+ * email has an account, so it never reveals which emails are
+ * registered. Those lines must stay conditional and name the way
+ * out, instead of claiming a code was sent to an address that may
+ * never receive one.
+ */
+fun otpScreenMessage(email: String, purpose: String): String = when (purpose) {
+    "login" -> "A 6-digit code was sent to $email. Enter it to sign in. " +
+        "No code after a minute? Check spam, then send a new code."
+    "reset" -> "If an account exists for $email, a 6-digit code is on its way. " +
+        "Enter it to reset your password. No code after a minute? Check spam, or create an account."
+    else -> "If $email needs verification, a 6-digit code is on its way. " +
+        "Enter it to verify your account. Already have an account? Log in below."
+}
+
+/**
  * Server auth against auth.php on prognoslabs.xyz (see AuthApi.kt for
  * the fixed contract). The token lives in TokenStore (encrypted when
  * the device allows it); no password is ever stored. Until the server
@@ -296,7 +315,7 @@ class AuthStore(
      * When the last code was sent (epoch ms). The OTP screen counts a
      * 60-second resend cooldown from this, so the "Send a new code" link
      * is never live right after a code went out. The server also caps
-     * sends at 3 per email per hour and stays silent past that, so the
+     * sends at 5 per email per hour and stays silent past that, so the
      * UI must not encourage rapid taps.
      */
     private val _lastCodeSentAt = MutableStateFlow(0L)
@@ -392,7 +411,7 @@ class AuthStore(
                 null
             }
             is AuthCall.ServerError -> r.message
-            AuthCall.NotReady -> AppConfig.ACCOUNTS_NOT_READY
+            AuthCall.NotReady -> AppConfig.SIGNUP_NOT_READY
         }
     }
 
@@ -412,20 +431,23 @@ class AuthStore(
                     )
                     null
                 } else {
-                    // The server already sent the login code with this
+                    // The server already sent the code with this
                     // response. Do NOT send another one here: the server
                     // invalidates all earlier unused codes for the email
                     // when a new code is issued, so a second send would
                     // kill the code the user just received and loop them
-                    // back to "send a new code".
+                    // back to "send a new code". An unverified account
+                    // gets a verify code (verify_email: true), so the
+                    // pending step must carry that purpose or the code
+                    // from the email can never match.
                     pendingPassword = password
                     _lastCodeSentAt.value = System.currentTimeMillis()
-                    _otpPending.value = OtpPending(email.trim(), "login")
+                    _otpPending.value = OtpPending(email.trim(), loginOtpPurpose(r.response.verifyEmail))
                     null
                 }
             }
-            is AuthCall.ServerError -> r.message
-            AuthCall.NotReady -> AppConfig.ACCOUNTS_NOT_READY
+            is AuthCall.ServerError -> userFacingLoginError(r.message)
+            AuthCall.NotReady -> AppConfig.AUTH_SEND_NOT_READY
         }
     }
 
@@ -505,7 +527,7 @@ class AuthStore(
                 null
             }
             is AuthCall.ServerError -> r.message
-            AuthCall.NotReady -> AppConfig.ACCOUNTS_NOT_READY
+            AuthCall.NotReady -> AppConfig.AUTH_SEND_NOT_READY
         }
     }
 
@@ -519,7 +541,7 @@ class AuthStore(
                 null
             }
             is AuthCall.ServerError -> r.message
-            AuthCall.NotReady -> AppConfig.ACCOUNTS_NOT_READY
+            AuthCall.NotReady -> AppConfig.AUTH_SEND_NOT_READY
         }
     }
 

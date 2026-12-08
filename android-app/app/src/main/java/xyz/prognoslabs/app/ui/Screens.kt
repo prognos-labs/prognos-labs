@@ -116,6 +116,7 @@ import xyz.prognoslabs.app.data.formatResendCountdown
 import xyz.prognoslabs.app.data.greetingForHour
 import xyz.prognoslabs.app.data.marketCountText
 import xyz.prognoslabs.app.data.notificationKindTitle
+import xyz.prognoslabs.app.data.otpScreenMessage
 import xyz.prognoslabs.app.data.pageMarkets
 import xyz.prognoslabs.app.data.remainingCount
 import xyz.prognoslabs.app.data.sanitizeAmountInput
@@ -277,11 +278,7 @@ fun AuthScreen(vm: AppViewModel) {
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    when (purpose) {
-                        "login" -> "A 6-digit code was sent to ${pending!!.email}. Enter it to sign in."
-                        "reset" -> "A 6-digit code was sent to ${pending!!.email}. Enter it to reset your password."
-                        else -> "A 6-digit code was sent to ${pending!!.email}. Enter it to verify your account."
-                    },
+                    otpScreenMessage(pending!!.email, purpose),
                     fontSize = 14.sp,
                     color = c.grey
                 )
@@ -324,7 +321,7 @@ fun AuthScreen(vm: AppViewModel) {
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 // Resend stays disabled for 60 seconds after a code was
-                // sent, and shows the wait. The server caps sends at 3
+                // sent, and shows the wait. The server caps sends at 5
                 // per email per hour and stays silent past that, so the
                 // screen must not invite rapid taps.
                 if (resendLeft > 0) {
@@ -347,6 +344,29 @@ fun AuthScreen(vm: AppViewModel) {
                     vm.cancelOtp()
                     vm.clearAuthError()
                 }, color = c.grey, bold = false, fillWidth = true)
+                // Verify and reset answers are generic: the server
+                // replies the same way whether or not the email has
+                // an account. Give the way out on the code screen
+                // itself, so nobody waits for a code that was never
+                // going to arrive.
+                if (purpose == "reset") {
+                    TextAction("No account yet? Create one", onClick = {
+                        otp = ""
+                        vm.cancelOtp()
+                        vm.hideForgotPassword()
+                        vm.clearAuthError()
+                        vm.clearAuthNotice()
+                        isSignup = true
+                    }, fillWidth = true)
+                } else if (purpose == "verify") {
+                    TextAction("Already have an account? Log in", onClick = {
+                        otp = ""
+                        vm.cancelOtp()
+                        vm.clearAuthError()
+                        vm.clearAuthNotice()
+                        isSignup = false
+                    }, fillWidth = true)
+                }
             } else if (showForgot) {
                 // Forgot password: enter the account email, get a code,
                 // then the OTP step (purpose "reset") and a new password.
@@ -358,7 +378,7 @@ fun AuthScreen(vm: AppViewModel) {
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "Enter the email for your account. We will send a 6-digit code.",
+                    "Enter the email for your account. If an account exists, we will send a 6-digit code.",
                     fontSize = 14.sp,
                     color = c.grey
                 )

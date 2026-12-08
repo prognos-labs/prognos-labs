@@ -2,6 +2,7 @@ package xyz.prognoslabs.app.data
 
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.HttpException
 import retrofit2.Retrofit
@@ -83,14 +84,33 @@ interface AuthApi {
     ): AuthResponse
 }
 
+/**
+ * Read timeout for one auth action, in seconds. Actions that make
+ * the server send a code email (signup, login, send_otp,
+ * reset_request) wait for the mail send before they answer, so they
+ * get 30 seconds: on a slow phone network the old 10-second limit
+ * gave up while the server was still sending, and the app reported
+ * failure for a code that was on its way. Every other auth action
+ * keeps the fast 10-second limit.
+ */
+fun authReadTimeoutSeconds(action: String?): Int =
+    if (action in setOf("signup", "login", "send_otp", "reset_request")) 30 else 10
+
 fun createAuthApi(baseUrl: String = AppConfig.AUTH_BASE_URL): AuthApi {
     // v1.1.2: 8s connect / 10s read (was 20s / 30s). A stalled auth
     // call used to hold the login screen for 30s; it now fails fast
-    // and the screen says accounts are not ready yet.
+    // and the screen says accounts are not ready yet. Code-sending
+    // actions are the exception: the interceptor below gives them
+    // the longer limit from authReadTimeoutSeconds.
     val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
+        .addInterceptor(Interceptor { chain ->
+            val action = chain.request().url.queryParameter("action")
+            chain.withReadTimeout(authReadTimeoutSeconds(action), TimeUnit.SECONDS)
+                .proceed(chain.request())
+        })
         .certificatePinner(CertificatePins.pinner())
         .build()
     // Retrofit needs a base URL ending in "/"; auth.php is the file, so
@@ -141,6 +161,30 @@ fun parseAuthResponse(raw: String?): AuthResponse? {
 fun userFacingVerifyOtpError(serverMessage: String): String =
     if (serverMessage == "That code is not correct. Please try again.") {
         AppConfig.WRONG_CODE
+    } else {
+        serverMessage
+    }
+
+/**
+ * The login step the app waits on after a correct password. When
+ * the account email is not verified yet, the server sends a verify
+ * code and answers verify_email: true; the app must then verify
+ * with purpose "verify", not "login", or the code from the email
+ * can never match. A verified account gets a login code.
+ */
+fun loginOtpPurpose(verifyEmail: Boolean?): String =
+    if (verifyEmail == true) "verify" else "login"
+
+/**
+ * The server answers a wrong password and an unknown email with
+ * the same words, so the reply cannot say whether the account
+ * exists. Keep those words, and add the way out for someone who
+ * has no account yet: create one. The added line is the same for
+ * every failed login, so it still reveals nothing.
+ */
+fun userFacingLoginError(serverMessage: String): String =
+    if (serverMessage == "Email or password is not correct.") {
+        "Email or password is not correct. If you do not have an account yet, create one."
     } else {
         serverMessage
     }

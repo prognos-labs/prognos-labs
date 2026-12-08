@@ -25,13 +25,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -177,9 +181,16 @@ class MainActivity : FragmentActivity() {
  * are grey. v8 used a 5dp lime dot under the active tab; a line was chosen instead (17 Nov, v9). v7 used Material3 NavigationBar,
  * whose pill indicator is not in the preview. Icons are home, bar
  * chart, pie, wallet, as the preview.
+ *
+ * v1.1.50: the voice mic also sits in the centre of the bar as a
+ * raised lime circle between Markets and Portfolio, the same lime
+ * circle and dark mic icon as the voice call view. The four tabs
+ * keep equal slots and unchanged labels; the centre slot is fixed
+ * width so no tab shifts. The header mic on every screen is
+ * unchanged and opens the same voice sheet.
  */
 @Composable
-private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (String) -> Unit) {
+private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (String) -> Unit, onMic: () -> Unit) {
     val c = appColors()
     Row(
         modifier = Modifier
@@ -188,7 +199,39 @@ private fun PrognosBottomBar(tabs: List<Tab>, selected: String, onSelect: (Strin
             .padding(top = 8.dp, bottom = 12.dp)
             .navigationBarsPadding()
     ) {
-        for (t in tabs) {
+        for ((index, t) in tabs.withIndex()) {
+            if (index == 2) {
+                // Centre voice button: a 56dp lime circle in a 64dp
+                // touch slot, raised above the bar line. The slot
+                // keeps the bar height and tab slots unchanged.
+                Box(
+                    modifier = Modifier
+                        .width(64.dp)
+                        .height(48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(y = (-12).dp)
+                            .size(56.dp)
+                            .background(Lime, CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Voice trading",
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { onMic() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Mic,
+                            contentDescription = "Voice trading",
+                            tint = Color(0xFF111111),
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+            }
             val sel = selected == t.route
             Column(
                 modifier = Modifier
@@ -296,13 +339,15 @@ fun MainScaffold(vm: AppViewModel) {
     // The voice sheet floats above everything, including
     // the bottom bar, so the mic works the same from every screen.
     // v1.1.15: the mic entry point is a small button in the header
-    // of every screen, never a floating button over content. The
-    // scaffold carries no mic button any more.
+    // of every screen, never a floating button over content.
+    // v1.1.50: the bottom bar also carries the mic as a raised
+    // centre button on the four tab screens. Both entry points
+    // open the same voice sheet through onMicTapped.
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         bottomBar = {
             if (showBar) {
-                PrognosBottomBar(tabs = tabs, selected = tab, onSelect = { goTab(it) })
+                PrognosBottomBar(tabs = tabs, selected = tab, onSelect = { goTab(it) }, onMic = { vm.onMicTapped() })
             }
         }
     ) { padding ->

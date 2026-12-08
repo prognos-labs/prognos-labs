@@ -37,6 +37,24 @@ object AppConfig {
     /** Shown when the account server cannot be reached at all. */
     const val ACCOUNTS_NOT_READY = "Accounts are not ready yet. Please try again later."
 
+    /**
+     * Shown when a code-sending step (log in, resend, password
+     * reset) cannot reach the account server. The server may still
+     * have sent a code before the connection dropped, so the words
+     * point at the newest code instead of claiming nothing was sent.
+     */
+    const val AUTH_SEND_NOT_READY =
+        "We could not reach the account server. Check your connection and try again. If a code arrives, use the newest code."
+
+    /**
+     * Shown when sign-up cannot reach the account server. The
+     * account may still have been created before the connection
+     * dropped, so the words give the way back in: log in with the
+     * same password and enter the code from the email.
+     */
+    const val SIGNUP_NOT_READY =
+        "We could not reach the account server. Check your connection and try again. If a code arrives, log in with the same password and enter it."
+
     /** Shown when the code the user typed does not match the one sent. */
     const val WRONG_CODE = "That code is wrong. Try again."
 

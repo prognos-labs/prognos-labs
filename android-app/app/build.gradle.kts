@@ -15,7 +15,7 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 59
+        versionCode = 60
         // v1.1.49: the UI audit fix build. Money truth: no fake
         // performance figures, real holdings and history, loading
         // states instead of dashes and false empty states, state
@@ -39,7 +39,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.49"
+        versionName = "1.1.50"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.
