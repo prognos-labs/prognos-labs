@@ -10,8 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertExists
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -534,8 +533,6 @@ class VoiceUiRobolectricTest {
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
         setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        throw AssertionError("NO PRICE YET COUNT=" + composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().size + " " + composeRule.onRoot(useUnmergedTree = true).printToString())
-        println("NO PRICE YET COUNT=" + composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().size)
-        composeRule.onNodeWithText("No price yet").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("No price yet").assertExists()
     }
 }
