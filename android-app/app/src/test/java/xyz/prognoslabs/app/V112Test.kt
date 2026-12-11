@@ -88,6 +88,11 @@ class V112Test {
             return marketsResponses[minOf(marketsCalls - 1, marketsResponses.size - 1)]
         }
 
+        override suspend fun sportsEvents(tag: String, limit: Int): xyz.prognoslabs.app.model.SportsEventsResponse =
+            xyz.prognoslabs.app.model.SportsEventsResponse(emptyList())
+        override suspend fun sportsMarkets(eventId: String): xyz.prognoslabs.app.model.SportsMarketsResponse =
+            xyz.prognoslabs.app.model.SportsMarketsResponse(emptyList())
+
         override suspend fun ticker(): TickerResponse {
             tickerCalls++
             if (tickerCalls > failTickerAfter) throw RuntimeException("network down")

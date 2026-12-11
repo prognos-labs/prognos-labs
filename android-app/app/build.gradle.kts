@@ -15,7 +15,7 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 62
+        versionCode = 63
         // v1.1.52: voice speed. Adaptive endpointing on the
         // speech span (400 ms short answers, 450/700/1000 ms by
         // turn length), speculative transcription on long turns,
@@ -56,7 +56,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.52"
+        versionName = "1.1.53"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.

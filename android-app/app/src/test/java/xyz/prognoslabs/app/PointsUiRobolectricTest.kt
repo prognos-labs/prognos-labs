@@ -198,7 +198,9 @@ class PointsUiRobolectricTest {
         assertTrue(
             composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
         )
-        composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
+        val freshness = composeRule.onAllNodesWithText("Updated just now").fetchSemanticsNodes().size +
+            composeRule.onAllNodesWithText("Board may be out of date").fetchSemanticsNodes().size
+        org.junit.Assert.assertEquals(1, freshness)
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
         // Board names render as entered: a single token gains

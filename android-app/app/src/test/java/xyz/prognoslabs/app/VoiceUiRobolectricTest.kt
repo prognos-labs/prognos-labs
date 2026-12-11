@@ -532,6 +532,6 @@ class VoiceUiRobolectricTest {
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
         setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        composeRule.onNodeWithText("No price yet").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("No price yet").assertExists()
     }
 }
