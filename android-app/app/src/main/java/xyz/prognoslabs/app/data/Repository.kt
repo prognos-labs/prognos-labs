@@ -22,6 +22,10 @@ import xyz.prognoslabs.app.model.ChartResponse
 import xyz.prognoslabs.app.model.Market
 import xyz.prognoslabs.app.model.MarketsResponse
 import xyz.prognoslabs.app.model.NewsFeed
+import xyz.prognoslabs.app.model.SportsEvent
+import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.toSportsEvent
+import xyz.prognoslabs.app.model.toSportsMarket
 import xyz.prognoslabs.app.model.TickerAsset
 import xyz.prognoslabs.app.model.TickerResponse
 import xyz.prognoslabs.app.model.WatchFlag
@@ -75,13 +79,27 @@ class Repository(
         if (!forceRefresh) memory.freshMarkets()?.let { return it }
         return try {
             val items = api.markets(100).items ?: emptyList()
-            val markets = withContext(Dispatchers.IO) {
-                items.mapNotNull { it.toMarket() }.also { parsed ->
+            val parsed = withContext(Dispatchers.IO) {
+                items.mapNotNull { it.toMarket() }
+            }
+            if (parsed.isEmpty()) {
+                // v1.1.53 cache guard. An empty reply is a server
+                // fault, not a real empty list. It must never
+                // overwrite the memory or disk cache, and it must
+                // never blank the screen. Serve the last real list
+                // instead, stale if that is all there is. Staleness
+                // is bounded by the next successful refresh, and
+                // the screen keeps its last updated time, so old
+                // data is never presented as fresh. Only when no
+                // cache exists anywhere is the empty list returned.
+                memory.staleMarkets() ?: cachedMarkets() ?: parsed
+            } else {
+                withContext(Dispatchers.IO) {
                     memory.putMarkets(parsed)
                     diskCache?.saveMarkets(parsed)
                 }
+                parsed
             }
-            markets
         } catch (e: Exception) {
             memory.staleMarkets() ?: cachedMarkets() ?: throw e
         }
@@ -104,6 +122,65 @@ class Repository(
             assets
         } catch (e: Exception) {
             memory.staleTicker() ?: cachedTicker() ?: throw e
+        }
+    }
+
+    // Sports caches live in memory only, separate from the crypto
+    // markets cache. Sports data is never written into the crypto
+    // disk cache.
+    private val sportsEventsCache = mutableMapOf<String, Pair<Long, List<SportsEvent>>>()
+    private val sportsMarketsCache = mutableMapOf<String, Pair<Long, List<SportsMarket>>>()
+
+    /**
+     * Sports events for one tag, sports or esports. Fresh memory
+     * first (30 seconds), then network, then the last real list on
+     * failure or on an empty reply. Throws only when no data exists
+     * anywhere, same rule as loadMarkets.
+     */
+    suspend fun loadSportsEvents(tag: String): List<SportsEvent> {
+        val now = System.currentTimeMillis()
+        sportsEventsCache[tag]?.let { (at, list) ->
+            if (now - at < 30_000 && list.isNotEmpty()) return list
+        }
+        return try {
+            val items = api.sportsEvents(tag, 20).items ?: emptyList()
+            val parsed = withContext(Dispatchers.IO) {
+                items.mapNotNull { it.toSportsEvent() }
+                    .filter { !it.ended }
+            }
+            if (parsed.isEmpty()) {
+                sportsEventsCache[tag]?.second ?: parsed
+            } else {
+                sportsEventsCache[tag] = System.currentTimeMillis() to parsed
+                parsed
+            }
+        } catch (e: Exception) {
+            sportsEventsCache[tag]?.second ?: throw e
+        }
+    }
+
+    /**
+     * Markets for one sports event. Moneyline, child moneyline and
+     * totals only. The mapper drops every other type.
+     */
+    suspend fun loadSportsMarkets(eventId: String): List<SportsMarket> {
+        val now = System.currentTimeMillis()
+        sportsMarketsCache[eventId]?.let { (at, list) ->
+            if (now - at < 30_000 && list.isNotEmpty()) return list
+        }
+        return try {
+            val items = api.sportsMarkets(eventId).items ?: emptyList()
+            val parsed = withContext(Dispatchers.IO) {
+                items.mapNotNull { it.toSportsMarket() }
+            }
+            if (parsed.isEmpty()) {
+                sportsMarketsCache[eventId]?.second ?: parsed
+            } else {
+                sportsMarketsCache[eventId] = System.currentTimeMillis() to parsed
+                parsed
+            }
+        } catch (e: Exception) {
+            sportsMarketsCache[eventId]?.second ?: throw e
         }
     }
 
@@ -705,3 +782,32 @@ class FxRatesStore(private val context: Context) {
  * the rule without a network call. */
 fun shouldRecordForecasts(lastRecordMs: Long, nowMs: Long): Boolean =
     nowMs - lastRecordMs >= 60_000
+
+/** Markets tab category. Crypto is the default, always. */
+enum class MarketCategory(val code: String, val label: String) {
+    CRYPTO("crypto", "Crypto"),
+    SPORTS("sports", "Sports");
+
+    companion object {
+        fun fromCode(code: String?): MarketCategory =
+            entries.firstOrNull { it.code == code } ?: CRYPTO
+    }
+}
+
+class MarketCategoryStore(private val context: Context) {
+    private val key = stringPreferencesKey("market_category")
+    val category: Flow<MarketCategory> =
+        context.dataStore.data.map { MarketCategory.fromCode(it[key]) }
+
+    suspend fun setCategory(category: MarketCategory) {
+        context.dataStore.edit { it[key] = category.code }
+    }
+}
+
+/**
+ * Cache guard rule as a pure function, so it can be unit tested.
+ * A non empty parsed list wins. An empty parsed list never replaces
+ * a cached list.
+ */
+fun <T> nonEmptyOrCached(parsed: List<T>, cached: List<T>?): List<T> =
+    if (parsed.isNotEmpty()) parsed else (cached ?: parsed)
