@@ -2,7 +2,7 @@ name: Android debug build
 
 on:
   push:
-    branches: [v1.1.23, voice-fix-v1144]
+    branches: [v1.1.23, voice-fix-v1144, sports-v1.1.53]
   workflow_dispatch:
 
 permissions:
