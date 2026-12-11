@@ -3161,8 +3161,6 @@ fun ChangePasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
 /**
  * Crypto and Sports toggle on the Markets tab. Mirrors the
  * microphone position picker in Settings: two options, picked one
@@ -3477,6 +3475,8 @@ fun SportsMarketCard(market: SportsMarket) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, onOpenWallet: () -> Unit = {}) {
     val c = appColors()
     val detail by vm.detail.collectAsState()
