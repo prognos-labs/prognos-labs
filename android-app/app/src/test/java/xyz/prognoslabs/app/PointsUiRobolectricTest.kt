@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import java.io.FileOutputStream
