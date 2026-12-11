@@ -71,6 +71,22 @@ fun fmtPct(p: Double?): String {
 /** The shared outcome-price formatter: a percent, everywhere. */
 fun fmtOutcomePrice(p: Double?): String = fmtPct(p)
 
+/**
+ * Sports multiplier for a shown price: 1 divided by the price, two
+ * decimals, x suffix. Null when there is no usable price, so the
+ * screen shows no number instead of an invented one.
+ */
+fun fmtMultiplier(price: Double?): String? {
+    if (price == null || price.isNaN() || price <= 0.0 || price > 1.0) return null
+    return String.format(Locale.US, "%.2fx", 1.0 / price)
+}
+
+/** Cents as chance for the small line under a sports multiplier. */
+fun fmtCents(price: Double?): String? {
+    if (price == null || price.isNaN() || price < 0.0 || price > 1.0) return null
+    return (price * 100).roundToLong().toString() + "c"
+}
+
 fun fmtPrice(p: Double?): String {
     if (p == null) return "-"
     return String.format(Locale.US, "%.2f", p)
