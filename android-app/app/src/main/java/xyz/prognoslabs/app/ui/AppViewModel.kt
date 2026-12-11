@@ -52,7 +52,12 @@ import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
 import xyz.prognoslabs.app.data.IGBO_CANNOT_HEAR_YET
 import xyz.prognoslabs.app.data.LeaderboardData
 import xyz.prognoslabs.app.data.LinkedReturn
+import xyz.prognoslabs.app.data.MarketCategory
+import xyz.prognoslabs.app.data.TradingLock
+import xyz.prognoslabs.app.data.MarketCategoryStore
 import xyz.prognoslabs.app.data.MarketDiskCache
+import xyz.prognoslabs.app.model.SportsEvent
+import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.OrderItem
 import xyz.prognoslabs.app.data.OtpPending
 import xyz.prognoslabs.app.data.PointsData
@@ -131,6 +136,16 @@ import xyz.prognoslabs.app.model.TickerAsset
 import xyz.prognoslabs.app.model.WatchFlag
 import xyz.prognoslabs.app.model.parseNum
 import java.util.Locale
+
+data class SportsState(
+    val loading: Boolean = false,
+    val error: Boolean = false,
+    val events: List<SportsEvent> = emptyList(),
+    val selected: SportsEvent? = null,
+    val markets: List<SportsMarket> = emptyList(),
+    val marketsLoading: Boolean = false,
+    val lastUpdatedMs: Long? = null
+)
 
 data class HomeState(
     val loading: Boolean = true,
@@ -341,6 +356,80 @@ fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: Lan
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
+    private val marketCategoryStore = MarketCategoryStore(app)
+
+    /** Crypto or Sports on the Markets tab. Default Crypto. */
+    val marketCategory: StateFlow<MarketCategory> = marketCategoryStore.category
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MarketCategory.CRYPTO)
+
+    private val _sports = MutableStateFlow(SportsState())
+    val sports: StateFlow<SportsState> = _sports.asStateFlow()
+
+    fun setMarketCategory(category: MarketCategory) {
+        viewModelScope.launch {
+            marketCategoryStore.setCategory(category)
+            if (category == MarketCategory.SPORTS) refreshSports()
+        }
+    }
+
+    /** Loads sports and esports events. Read only, no order calls. */
+    fun refreshSports() {
+        if (_sports.value.loading) return
+        _sports.value = _sports.value.copy(loading = true, error = false)
+        viewModelScope.launch {
+            try {
+                val sports = repo.loadSportsEvents("sports")
+                val esports = try {
+                    repo.loadSportsEvents("esports")
+                } catch (e: Exception) {
+                    emptyList()
+                }
+                val merged = (sports + esports)
+                    .distinctBy { it.id }
+                    .sortedWith(
+                        compareByDescending<SportsEvent> { it.live }
+                            .thenBy { if (it.startSec > 0) it.startSec else Long.MAX_VALUE }
+                    )
+                _sports.value = _sports.value.copy(
+                    loading = false,
+                    error = false,
+                    events = merged,
+                    lastUpdatedMs = System.currentTimeMillis()
+                )
+            } catch (e: Exception) {
+                _sports.value = _sports.value.copy(
+                    loading = false,
+                    error = _sports.value.events.isEmpty()
+                )
+            }
+        }
+    }
+
+    fun openSportsEvent(event: SportsEvent) {
+        _sports.value = _sports.value.copy(
+            selected = event,
+            markets = emptyList(),
+            marketsLoading = true
+        )
+        viewModelScope.launch {
+            try {
+                val markets = repo.loadSportsMarkets(event.id)
+                _sports.value = _sports.value.copy(
+                    markets = markets,
+                    marketsLoading = false
+                )
+            } catch (e: Exception) {
+                _sports.value = _sports.value.copy(
+                    markets = emptyList(),
+                    marketsLoading = false
+                )
+            }
+        }
+    }
+
+    fun closeSportsEvent() {
+        _sports.value = _sports.value.copy(selected = null, markets = emptyList())
+    }
     val watchlist = WatchlistStore(app)
     private val tokens = TokenStore(app)
     private val authStore = AuthStore(app)
