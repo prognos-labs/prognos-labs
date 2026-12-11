@@ -3192,7 +3192,7 @@ fun MarketCategoryToggle(
                         color = if (picked) c.ink else c.border,
                         shape = RoundedCornerShape(12.dp)
                     )
-                    .semantics { selected = picked }
+                    .semantics { this.selected = picked }
                     .clickable(
                         role = Role.Button,
                         onClickLabel = "Markets: " + option.label
