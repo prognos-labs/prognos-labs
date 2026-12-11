@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -198,6 +199,7 @@ class PointsUiRobolectricTest {
         assertTrue(
             composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
         )
+        println(composeRule.onRoot(useUnmergedTree = true).printToString())
         composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
