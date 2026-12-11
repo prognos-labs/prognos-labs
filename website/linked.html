@@ -29,12 +29,16 @@
 </div>
 <script>
 (function () {
-  var q = new URLSearchParams(window.location.search);
+  // The session arrives in the URL fragment. Fragments never reach
+  // server logs or referrers, unlike query strings.
+  var q = new URLSearchParams(window.location.hash.replace(/^#/, ""));
   var session = q.get("session") || "";
   var address = q.get("address") || "";
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) address = "";
+  if (!/^[0-9a-fA-F]{32,}$/.test(session)) session = "";
+  if (window.history && history.replaceState) history.replaceState(null, "", window.location.pathname);
   var short = "";
-  if (address && address.length > 12) short = address.slice(0, 6) + "..." + address.slice(-4);
-  else short = address;
+  if (address) short = address.slice(0, 6) + "..." + address.slice(-4);
   var addrEl = document.getElementById("addr");
   var msgEl = document.getElementById("msg");
   var titleEl = document.getElementById("title");
@@ -46,7 +50,12 @@
     openBtn.style.display = "none";
     return;
   }
-  addrEl.innerHTML = "Wallet <code>" + short + "</code> is linked to Prognos Labs.";
+  addrEl.textContent = "";
+  addrEl.appendChild(document.createTextNode("Wallet "));
+  var codeEl = document.createElement("code");
+  codeEl.textContent = short;
+  addrEl.appendChild(codeEl);
+  addrEl.appendChild(document.createTextNode(" is linked to Prognos Labs."));
   // Hand the session back to the app. The app only accepts it when the
   // wallet is one it asked to link (or already linked) and the server
   // confirms the session belongs to that wallet.
