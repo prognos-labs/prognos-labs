@@ -7,6 +7,13 @@ package xyz.prognoslabs.app.data
  * a hardcoded true.
  */
 object TradingLock {
+    /**
+     * Sports trading is off in this build. The sports screens are
+     * read only and the trade button stays disabled with the text
+     * Sports trading opens soon. Flip this only when sports orders
+     * are wired and approved.
+     */
+    val sportsTradingOpen: Boolean = false
     val tradingOpen: Boolean = true
     val depositsOpen: Boolean = true
     val withdrawalsOpen: Boolean = true
