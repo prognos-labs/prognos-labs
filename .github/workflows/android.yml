@@ -84,8 +84,8 @@ jobs:
       - name: Print test failures temporary diagnostics
         if: failure()
         run: |
-          grep -R -A 5 -B 5 "NO PRICE YET COUNT" android-app/app/build/test-results/ || true
-          grep -R -l "failure" android-app/app/build/test-results/testDebugUnitTest/*.xml | head -5 | xargs -I{} sh -c 'echo {}; cat {}' || true
+          cat android-app/app/build/test-results/testDebugUnitTest/TEST-xyz.prognoslabs.app.PointsUiRobolectricTest.xml || true
+          cat android-app/app/build/test-results/testDebugUnitTest/TEST-xyz.prognoslabs.app.VoiceUiRobolectricTest.xml || true
 
       - name: Build debug APK
         working-directory: android-app
