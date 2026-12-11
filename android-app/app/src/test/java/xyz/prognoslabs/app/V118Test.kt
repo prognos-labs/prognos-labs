@@ -233,6 +233,10 @@ class V118Test {
 
         override suspend fun ticker(): TickerResponse = TickerResponse(emptyList())
         override suspend fun markets(limit: Int): MarketsResponse = MarketsResponse(emptyList())
+        override suspend fun sportsEvents(tag: String, limit: Int): xyz.prognoslabs.app.model.SportsEventsResponse =
+            xyz.prognoslabs.app.model.SportsEventsResponse(emptyList())
+        override suspend fun sportsMarkets(eventId: String): xyz.prognoslabs.app.model.SportsMarketsResponse =
+            xyz.prognoslabs.app.model.SportsMarketsResponse(emptyList())
         override suspend fun market(id: String): MarketDto = throw UnsupportedOperationException()
         override suspend fun book(tokenId: String, depth: Int): BookResponse {
             bookCalls++
