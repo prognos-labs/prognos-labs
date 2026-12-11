@@ -200,7 +200,7 @@ class PointsUiRobolectricTest {
         assertTrue(
             composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
         )
-        println(composeRule.onRoot(useUnmergedTree = true).printToString())
+        throw AssertionError(composeRule.onRoot(useUnmergedTree = true).printToString())
         composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
