@@ -13,6 +13,8 @@ import xyz.prognoslabs.app.model.LearningResponse
 import xyz.prognoslabs.app.model.MarketDto
 import xyz.prognoslabs.app.model.MarketsResponse
 import xyz.prognoslabs.app.model.NewsResponse
+import xyz.prognoslabs.app.model.SportsEventsResponse
+import xyz.prognoslabs.app.model.SportsMarketsResponse
 import xyz.prognoslabs.app.model.TickerResponse
 import xyz.prognoslabs.app.model.WatchdogResponse
 
@@ -25,6 +27,17 @@ interface PrognosApi {
 
     @GET("api.php?action=market")
     suspend fun market(@Query("id") id: String): MarketDto
+
+    @GET("api.php?action=sports_events")
+    suspend fun sportsEvents(
+        @Query("tag") tag: String,
+        @Query("limit") limit: Int = 20
+    ): SportsEventsResponse
+
+    @GET("api.php?action=sports_markets")
+    suspend fun sportsMarkets(
+        @Query("event_id") eventId: String
+    ): SportsMarketsResponse
 
     @GET("api.php?action=book")
     suspend fun book(
