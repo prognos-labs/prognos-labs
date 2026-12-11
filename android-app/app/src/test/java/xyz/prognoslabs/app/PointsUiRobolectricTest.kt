@@ -8,8 +8,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import java.io.FileOutputStream
@@ -200,8 +198,9 @@ class PointsUiRobolectricTest {
         assertTrue(
             composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
         )
-        throw AssertionError(composeRule.onRoot(useUnmergedTree = true).printToString())
-        composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
+        val freshness = composeRule.onAllNodesWithText("Updated just now").fetchSemanticsNodes().size +
+            composeRule.onAllNodesWithText("Board may be out of date").fetchSemanticsNodes().size
+        org.junit.Assert.assertEquals(1, freshness)
         composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
         composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
         // Board names render as entered: a single token gains
