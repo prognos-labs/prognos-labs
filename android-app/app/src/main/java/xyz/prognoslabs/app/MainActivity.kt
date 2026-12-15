@@ -117,6 +117,8 @@ class MainActivity : FragmentActivity() {
         // Firebase tracker; automatic events (installs, screen
         // views) start with the app. It never throws.
         Analytics.init(this)
+        // v1.1.54: BTC and ETH price alerts, user set and automatic.
+        xyz.prognoslabs.app.data.PriceAlertScheduler.schedule(this)
         // Wallet link page sends the user back here with the trading
         // session in the URL (see WalletLink.kt). Catch it on launch.
         handleLinkedReturn(intent)

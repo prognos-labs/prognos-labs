@@ -1,96 +1,90 @@
 #!/usr/bin/env python3
-"""Regenerate the Prognos Labs launcher icon from the real logo v3.
+"""Prognos Labs launcher icon, v1.1.54 sample approved by Daniel.
 
-Choice (20 Nov): lime #C8F542 background with the
-black P mark. The old icon was a white background with a black logo,
-which was called boring. Lime is the app's own accent colour, so the
-icon stands out on a home screen and matches the app; the black P is
-the real logo v3, unchanged, not redrawn or AI-made.
-
-The logo file is black on a white square with no transparency, so the
-mark is recovered from luminance (white -> transparent, black ->
-opaque), which keeps the antialiased edges smooth on any background.
-
-Outputs (proper adaptive icon + legacy fallbacks):
-  mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher_foreground.png
-      108dp canvas, mark centred in the 66dp safe zone (60dp here).
-  mipmap-*/ic_launcher.png
-      48dp legacy icon: lime square, black P centred (~70% of canvas).
-  mipmap-*/ic_launcher_round.png
-      48dp round icon: lime circle on transparent, black P centred.
-The background layer stays in res/drawable/ic_launcher_background.xml
-(solid #C8F542); the anydpi-v26 XMLs already point at it.
+Black field, lime question P mark, cream dot, no words. The P stem
+stops short and the cream dot sits under it, so the mark reads as a
+P and as a question mark at once. Regenerates every density plus the
+adaptive foreground PNGs. The adaptive vector foreground lives in
+res/drawable/ic_launcher_foreground.xml and mirrors this geometry.
 """
+from PIL import Image, ImageDraw
+import math
 import os
-from PIL import Image
 
-SRC = "/home/hatch/workspace/prognos-labs/prognos-labs-logo-v3.png"
-RES = "/home/hatch/workspace/prognos-labs/android-app/app/src/main/res"
-LIME = (200, 245, 66, 255)   # #C8F542
-INK = (17, 17, 17, 255)      # #111111
-
-DENSITIES = {"mdpi": 1.0, "hdpi": 1.5, "xhdpi": 2.0, "xxhdpi": 3.0, "xxxhdpi": 4.0}
-
-im = Image.open(SRC).convert("RGB")
-gray = im.convert("L")
-# White becomes transparent, black opaque; grey edge pixels keep a
-# partial alpha, so the mark stays smooth on the lime background.
-alpha = gray.point(lambda v: 255 - v)
-black_layer = Image.new("RGBA", im.size, INK)
-mark_full = Image.composite(black_layer, Image.new("RGBA", im.size, (0, 0, 0, 0)), alpha)
-bbox = alpha.getbbox()
-assert bbox, "logo has no dark pixels"
-# Small breathing room around the mark, in source pixels.
-pad = int(max(bbox[2] - bbox[0], bbox[3] - bbox[1]) * 0.03)
-bbox = (max(0, bbox[0] - pad), max(0, bbox[1] - pad),
-        min(im.width, bbox[2] + pad), min(im.height, bbox[3] + pad))
-mark = mark_full.crop(bbox)
-print("mark bbox:", bbox, "cropped size:", mark.size)
+BLACK = (11, 11, 11, 255)
+LIME = (200, 245, 66, 255)
+CREAM = (247, 232, 195, 255)
+RES = os.path.join(os.path.dirname(__file__), "app/src/main/res")
+SS = 4  # supersampling
 
 
-def paste_centred(canvas, mark_img, target_max_px):
-    """Scale the mark so its longest side is target_max_px, centre it."""
-    mw, mh = mark_img.size
-    scale = target_max_px / max(mw, mh)
-    nw, nh = max(1, round(mw * scale)), max(1, round(mh * scale))
-    resized = mark_img.resize((nw, nh), Image.LANCZOS)
-    canvas.alpha_composite(resized, ((canvas.width - nw) // 2, (canvas.height - nh) // 2))
-    return canvas
+def draw_mark(draw, size, scale=1.0):
+    """Draw the mark centred on a square canvas of the given size."""
+    u = size / 108.0 * scale
+    cx = size / 2.0
+    cy = size / 2.0
+    # Geometry in the 108 unit adaptive icon space, centred on 51,51.
+    def x(v):
+        return cx + (v - 51) * u
+
+    def y(v):
+        return cy + (v - 51) * u
+
+    w = 12 * u
+    # Stem of the P.
+    draw.line([(x(34), y(24)), (x(34), y(68))], fill=LIME, width=int(w))
+    draw.ellipse([x(34) - w / 2, y(24) - w / 2, x(34) + w / 2, y(24) + w / 2], fill=LIME)
+    draw.ellipse([x(34) - w / 2, y(68) - w / 2, x(34) + w / 2, y(68) + w / 2], fill=LIME)
+    # Bowl of the P: straight joins to the stem and a semicircular arc,
+    # matching the vector foreground path. Pillow draws arc width
+    # inwards from the bounding box, hence the outer box here.
+    draw.line([(x(34), y(30)), (x(56), y(30))], fill=LIME, width=int(w))
+    draw.line([(x(34), y(54)), (x(56), y(54))], fill=LIME, width=int(w))
+    draw.arc([x(38), y(24), x(74), y(60)], start=-90, end=90, fill=LIME, width=int(w))
+    # Cream question dot under the stem.
+    r = 6 * u
+    draw.ellipse([x(34) - r, y(80) - r, x(34) + r, y(80) + r], fill=CREAM)
 
 
-for name, scale in DENSITIES.items():
-    # --- adaptive foreground: 108dp, mark inside the 66dp safe zone ---
-    fg_px = round(108 * scale)
-    fg = Image.new("RGBA", (fg_px, fg_px), (0, 0, 0, 0))
-    paste_centred(fg, mark, round(60 * scale))
-    fg.save(os.path.join(RES, f"mipmap-{name}", "ic_launcher_foreground.png"))
+def render(size, kind):
+    big = size * SS
+    if kind == "foreground":
+        img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        draw_mark(ImageDraw.Draw(img), big, scale=1.0)
+    elif kind == "round":
+        img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.ellipse([0, 0, big - 1, big - 1], fill=BLACK)
+        draw_mark(d, big, scale=1.12)
+    else:
+        img = Image.new("RGBA", (big, big), BLACK)
+        draw_mark(ImageDraw.Draw(img), big, scale=1.18)
+    return img.resize((size, size), Image.LANCZOS)
 
-    # --- legacy square icon: 48dp, lime square, mark ~70% of canvas ---
-    lg_px = round(48 * scale)
-    sq = Image.new("RGBA", (lg_px, lg_px), LIME)
-    paste_centred(sq, mark, round(34 * scale))
-    sq.save(os.path.join(RES, f"mipmap-{name}", "ic_launcher.png"))
 
-    # --- legacy round icon: 48dp, lime circle, mark inside it ---
-    circ = Image.new("RGBA", (lg_px, lg_px), (0, 0, 0, 0))
-    mask = Image.new("L", (lg_px, lg_px), 0)
-    from PIL import ImageDraw
-    ImageDraw.Draw(mask).ellipse([0, 0, lg_px - 1, lg_px - 1], fill=255)
-    lime_disc = Image.new("RGBA", (lg_px, lg_px), LIME)
-    circ.paste(lime_disc, (0, 0), mask)
-    paste_centred(circ, mark, round(31 * scale))
-    circ.save(os.path.join(RES, f"mipmap-{name}", "ic_launcher_round.png"))
+DENSITIES = {
+    "mdpi": (48, 108),
+    "hdpi": (72, 162),
+    "xhdpi": (96, 216),
+    "xxhdpi": (144, 324),
+    "xxxhdpi": (192, 432),
+}
 
-    print(f"{name}: foreground {fg_px}px, legacy {lg_px}px")
 
-# --- preview: adaptive (square + round mask) and legacy, at xxxhdpi ---
-prev = Image.new("RGBA", (432 * 3 + 40, 432 + 20), (255, 255, 255, 255))
-fg_big = Image.new("RGBA", (432, 432), LIME)
-fg_big.alpha_composite(Image.open(os.path.join(RES, "mipmap-xxxhdpi", "ic_launcher_foreground.png")))
-prev.alpha_composite(fg_big, (10, 10))
-round_prev = Image.open(os.path.join(RES, "mipmap-xxxhdpi", "ic_launcher_round.png")).resize((432, 432), Image.LANCZOS)
-prev.alpha_composite(round_prev, (452, 10))
-sq_prev = Image.open(os.path.join(RES, "mipmap-xxxhdpi", "ic_launcher.png")).resize((432, 432), Image.LANCZOS)
-prev.alpha_composite(sq_prev, (894, 10))
-prev.convert("RGB").save("/tmp/prognos-icon-preview.png")
-print("preview: /tmp/prognos-icon-preview.png")
+def main():
+    for density, (legacy, foreground) in DENSITIES.items():
+        folder = os.path.join(RES, "mipmap-" + density)
+        os.makedirs(folder, exist_ok=True)
+        render(legacy, "square").save(os.path.join(folder, "ic_launcher.png"))
+        render(legacy, "round").save(os.path.join(folder, "ic_launcher_round.png"))
+        render(foreground, "foreground").save(
+            os.path.join(folder, "ic_launcher_foreground.png")
+        )
+        print(density, legacy, foreground)
+    preview = render(512, "square")
+    preview.convert("RGB").save("/tmp/prognos-icon-preview.png")
+    print("preview: /tmp/prognos-icon-preview.png")
+
+
+if __name__ == "__main__":
+    main()

@@ -1835,7 +1835,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenMarket: (Str
     val alertsOn by vm.alertsEnabled.collectAsState()
     val flags = home.flags
 
-    Column(modifier = Modifier.fillMaxSize().background(c.background).padding(horizontal = ScreenPad)) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).background(c.background).padding(horizontal = ScreenPad)) {
         Spacer(modifier = Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
@@ -1845,6 +1845,12 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenMarket: (Str
             VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
         }
         Spacer(modifier = Modifier.height(16.dp))
+        // v1.1.54: user set BTC and ETH alerts plus automatic round
+        // level and big move alerts, inside this existing screen.
+        if (alertsOn) {
+            PriceAlertsSection()
+            Spacer(modifier = Modifier.height(24.dp))
+        }
         // The price-alerts toggle in Settings is real. When alerts
         // are off, this screen says so instead of showing old alerts.
         if (!alertsOn) {
@@ -1862,8 +1868,8 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenMarket: (Str
                 "Price alerts will appear here."
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(flags, key = { (it.marketId ?: "") + (it.kind ?: "") + (it.reason ?: "") }) { f ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+                flags.forEach { f ->
                     val market = home.markets.find { it.id == f.marketId }
                     Card(
                         onClick = { if (market != null) onOpenMarket(market.id) },
@@ -2962,7 +2968,7 @@ if (showLanguagePicker) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Price alerts", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text("Get alerted when a market moves.", fontSize = 13.sp, color = c.grey)
+                    Text("Bitcoin and Ethereum alerts, including automatic round level alerts.", fontSize = 13.sp, color = c.grey)
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(
