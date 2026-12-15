@@ -15,7 +15,7 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 63
+        versionCode = 64
         // v1.1.52: voice speed. Adaptive endpointing on the
         // speech span (400 ms short answers, 450/700/1000 ms by
         // turn length), speculative transcription on long turns,
@@ -56,7 +56,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.53"
+        versionName = "1.1.54"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.
@@ -173,6 +173,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.0")
     implementation("androidx.navigation:navigation-compose:2.7.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // v1.1.54: periodic BTC and ETH price alert checks.
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

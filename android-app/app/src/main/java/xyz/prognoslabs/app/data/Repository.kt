@@ -32,7 +32,9 @@ import xyz.prognoslabs.app.model.WatchFlag
 import xyz.prognoslabs.app.model.toDto
 import xyz.prognoslabs.app.model.toMarket
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "prognos")
+// v1.1.54: internal so PriceAlertStore reuses this one prognos
+// DataStore instead of creating a second store for the same file.
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "prognos")
 
 class Repository(
     private val api: PrognosApi = createApi(),
