@@ -371,7 +371,7 @@ class V112Test {
     }
 
     @Test
-    fun launcherIconIsLimeWithBlackMark() {
+    fun launcherIconIsBlackWithLimeQuestionPMark() {
         // (20 Nov): the old white background with a
         // black logo was boring. Chosen: lime #C8F542 background with
         // the black P from the real logo v3 (not redrawn, not AI).
@@ -380,7 +380,7 @@ class V112Test {
         assertFalse("Launcher background must not still be white", bg.contains("#FFFFFF"))
         val adaptive = readSource("res/mipmap-anydpi-v26/ic_launcher.xml")
         assertTrue(adaptive.contains("@drawable/ic_launcher_background"))
-        assertTrue(adaptive.contains("@mipmap/ic_launcher_foreground"))
+        assertTrue(adaptive.contains("@drawable/ic_launcher_foreground"))
         val round = readSource("res/mipmap-anydpi-v26/ic_launcher_round.xml")
         assertTrue(round.contains("@drawable/ic_launcher_background"))
         assertTrue(round.contains("@mipmap/ic_launcher_foreground"))
