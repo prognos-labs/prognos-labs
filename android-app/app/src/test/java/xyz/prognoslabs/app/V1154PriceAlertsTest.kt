@@ -153,15 +153,38 @@ class V1154PriceAlertsTest {
     }
 
     @Test
-    fun launcherIconIsBlackLimeQuestionPWithCreamDot() {
+    fun launcherIconIsExactLogoMarkOnLime() {
         val background = readSource("app/src/main/res/drawable/ic_launcher_background.xml")
-        assertTrue(background.contains("#0B0B0B"))
-        val foreground = readSource("app/src/main/res/drawable/ic_launcher_foreground.xml")
-        assertTrue(foreground.contains("#C8F542"))
-        assertTrue(foreground.contains("#F7E8C3"))
+        assertTrue(background.contains("#C8F542"))
         val adaptive = readSource("app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml")
-        assertTrue(adaptive.contains("@drawable/ic_launcher_foreground"))
+        assertTrue(adaptive.contains("@mipmap/ic_launcher_foreground"))
         assertTrue(adaptive.contains("@drawable/ic_launcher_background"))
+        val round = readSource("app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml")
+        assertTrue(round.contains("@mipmap/ic_launcher_foreground"))
+        // The mark comes from the existing logo pixels, never redrawn.
+        val script = readSource("make-launcher-icon.py")
+        assertTrue(script.contains("prognos_logo.png"))
+        assertTrue(script.contains("C8F542"))
+    }
+
+    @Test
+    fun gateChecksRearmDayCapTickerFailureAndPermissionFallback() {
+        val store = readSource("app/src/main/java/xyz/prognoslabs/app/data/PriceAlerts.kt")
+        // Rearm re-enables and clears the triggered stamp.
+        assertTrue(store.contains("enabled = true, triggeredAtMs = null"))
+        // The day cap is persisted in DataStore, not held in memory.
+        assertTrue(store.contains("price_alerts_auto_notified"))
+        assertTrue(store.contains("recordAutoNotified"))
+        val worker = readSource("app/src/main/java/xyz/prognoslabs/app/data/PriceAlertWorker.kt")
+        // A ticker failure retries before any cap key is recorded.
+        assertTrue(worker.indexOf("createApi().ticker()") < worker.indexOf("recordAutoNotified"))
+        assertTrue(worker.contains("Result.retry()"))
+        // Permission fallback: caps and user alerts are only consumed
+        // when the notification actually posts.
+        assertTrue(worker.contains("key !in notified && notifyRoundLevel"))
+        assertTrue(worker.contains("key !in notified && notifyBigMove"))
+        assertTrue(worker.contains("notifyUserAlert(context, alert, price)"))
+        assertTrue(worker.contains("areNotificationsEnabled"))
     }
 
     private fun readSource(relative: String): String {

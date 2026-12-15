@@ -89,9 +89,12 @@ class PriceAlertWorker(
                 .filter { it.enabled }
                 .forEach { alert ->
                     val price = prices[alert.assetEnum.symbol] ?: return@forEach
-                    if (PriceAlertLogic.isTriggered(alert, price)) {
+                    if (PriceAlertLogic.isTriggered(alert, price) &&
                         notifyUserAlert(context, alert, price)
-                        // Trigger once, then disabled until rearmed.
+                    ) {
+                        // Trigger once, then disabled until rearmed. If
+                        // notifications are not allowed yet, the alert
+                        // stays armed instead of being silently consumed.
                         store.markTriggered(alert.id, price, nowMs)
                     }
                 }
