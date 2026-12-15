@@ -73,7 +73,8 @@ class PriceAlertWorker(
             val prices = createApi().ticker().assets.orEmpty()
                 .mapNotNull { asset ->
                     val symbol = asset.asset?.uppercase() ?: return@mapNotNull null
-                    if (asset.price > 0.0) symbol to asset.price else null
+                    val price = asset.price ?: return@mapNotNull null
+                    if (price > 0.0) symbol to price else null
                 }
                 .toMap()
             if (prices.isEmpty()) return Result.retry()
