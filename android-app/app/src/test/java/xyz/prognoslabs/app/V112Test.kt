@@ -383,7 +383,7 @@ class V112Test {
         assertTrue(adaptive.contains("@drawable/ic_launcher_foreground"))
         val round = readSource("res/mipmap-anydpi-v26/ic_launcher_round.xml")
         assertTrue(round.contains("@drawable/ic_launcher_background"))
-        assertTrue(round.contains("@mipmap/ic_launcher_foreground"))
+        assertTrue(round.contains("@drawable/ic_launcher_foreground"))
     }
 
     @Test
