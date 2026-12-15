@@ -13,6 +13,12 @@ from PIL import Image, ImageDraw
 import os
 
 LIME = (200, 245, 66, 255)  # C8F542
+
+# v1.1.55 icon size fix: exact logo smaller, safe-zone padding on the
+# lime field. Mark height is 42% of every canvas (legacy launcher, round
+# and adaptive foreground, all densities), centred, so neither a circular
+# nor a squircle launcher mask can crop the mark.
+MARK_HEIGHT_FRACTION = 0.42
 BLACK = (17, 17, 17, 255)  # the mark colour in prognos_logo.png
 HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(HERE, "app/src/main/res")
@@ -37,14 +43,14 @@ MARK = logo_mark()
 def render(size, kind):
     if kind == "foreground":
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        target_h = round(size * 0.58)
+        target_h = round(size * MARK_HEIGHT_FRACTION)
     elif kind == "round":
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         ImageDraw.Draw(img).ellipse([0, 0, size - 1, size - 1], fill=LIME)
-        target_h = round(size * 0.64)
+        target_h = round(size * MARK_HEIGHT_FRACTION)
     else:
         img = Image.new("RGBA", (size, size), LIME)
-        target_h = round(size * 0.68)
+        target_h = round(size * MARK_HEIGHT_FRACTION)
     scale = target_h / MARK.height
     target_w = round(MARK.width * scale)
     resized = MARK.resize((target_w, target_h), Image.LANCZOS)
