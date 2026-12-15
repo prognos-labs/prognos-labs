@@ -36,13 +36,11 @@ def draw_mark(draw, size, scale=1.0):
     draw.ellipse([x(34) - w / 2, y(24) - w / 2, x(34) + w / 2, y(24) + w / 2], fill=LIME)
     draw.ellipse([x(34) - w / 2, y(68) - w / 2, x(34) + w / 2, y(68) + w / 2], fill=LIME)
     # Bowl of the P: straight joins to the stem and a semicircular arc,
-    # matching the vector foreground path.
-    points = [(x(34), y(30)), (x(56), y(30))]
-    for step in range(1, 36):
-        angle = -math.pi / 2 + math.pi * step / 36
-        points.append((x(56 + 12 * math.cos(angle)), y(42 + 12 * math.sin(angle))))
-    points.append((x(34), y(54)))
-    draw.line(points, fill=LIME, width=int(w), joint="curve")
+    # matching the vector foreground path. Pillow draws arc width
+    # inwards from the bounding box, hence the outer box here.
+    draw.line([(x(34), y(30)), (x(56), y(30))], fill=LIME, width=int(w))
+    draw.line([(x(34), y(54)), (x(56), y(54))], fill=LIME, width=int(w))
+    draw.arc([x(38), y(24), x(74), y(60)], start=-90, end=90, fill=LIME, width=int(w))
     # Cream question dot under the stem.
     r = 6 * u
     draw.ellipse([x(34) - r, y(80) - r, x(34) + r, y(80) + r], fill=CREAM)
