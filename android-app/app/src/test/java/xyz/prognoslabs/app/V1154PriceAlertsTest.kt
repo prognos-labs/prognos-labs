@@ -152,6 +152,18 @@ class V1154PriceAlertsTest {
         assertTrue(manifest.contains("android.permission.POST_NOTIFICATIONS"))
     }
 
+    @Test
+    fun launcherIconIsBlackLimeQuestionPWithCreamDot() {
+        val background = readSource("app/src/main/res/drawable/ic_launcher_background.xml")
+        assertTrue(background.contains("#0B0B0B"))
+        val foreground = readSource("app/src/main/res/drawable/ic_launcher_foreground.xml")
+        assertTrue(foreground.contains("#C8F542"))
+        assertTrue(foreground.contains("#F7E8C3"))
+        val adaptive = readSource("app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml")
+        assertTrue(adaptive.contains("@drawable/ic_launcher_foreground"))
+        assertTrue(adaptive.contains("@drawable/ic_launcher_background"))
+    }
+
     private fun readSource(relative: String): String {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null) {

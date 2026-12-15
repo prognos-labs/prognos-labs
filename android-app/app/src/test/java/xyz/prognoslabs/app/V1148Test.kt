@@ -86,7 +86,7 @@ class V1148Test {
 
     @Test
     fun versionIs1148() {
-        assertEquals(63, BuildConfig.VERSION_CODE)
+        assertEquals(64, BuildConfig.VERSION_CODE)
         assertEquals("1.1.54", BuildConfig.VERSION_NAME)
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 64"))

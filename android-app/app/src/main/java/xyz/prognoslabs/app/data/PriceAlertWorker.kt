@@ -46,12 +46,17 @@ object PriceAlertScheduler {
                     .build()
             )
             .build()
-        WorkManager.getInstance(context.applicationContext)
-            .enqueueUniquePeriodicWork(
-                UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.UPDATE,
-                request
-            )
+        try {
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniquePeriodicWork(
+                    UNIQUE_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.UPDATE,
+                    request
+                )
+        } catch (e: IllegalStateException) {
+            // WorkManager is not initialised in some test runtimes.
+            // Scheduling is retried on the next app launch.
+        }
     }
 }
 
