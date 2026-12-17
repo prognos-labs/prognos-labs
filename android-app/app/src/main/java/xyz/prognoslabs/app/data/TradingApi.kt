@@ -945,7 +945,7 @@ data class ClaimsData(
 fun claimsDataFromJson(root: JsonObject?): ClaimsData {
     if (root == null) return ClaimsData(emptyList(), "0")
     if (jsonBoolean(root, "ok") == false) return ClaimsData(emptyList(), "0")
-    val data = jsonObject(root, "data") ?: root
+    val data = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
     val items = jsonObjectList(data, "events", "claims", "items")
     val claims = items.mapNotNull { row ->
         val id = jsonString(row, "event_id", "claim_id", "id") ?: return@mapNotNull null
@@ -979,7 +979,7 @@ data class FeeQuote(
 fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
     if (root == null) return null
     if (jsonBoolean(root, "ok") == false) return null
-    val data = jsonObject(root, "data") ?: root
+    val data = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
     val fee = moneyString(data, "fee", "fee_amount", "fee_usdt")
     val payout = moneyString(
         data, "payout_before_fee", "payout_before_fees", "gross_payout", "payout"
@@ -1512,7 +1512,7 @@ class TradingRepository(
             return MoneyActionResult(false, "That order cannot be cancelled here.")
         }
         return try {
-            val r = api.cancelOrder(body = buildCancelOrderBody(address, session, orderId))
+            val r = api.cancelOrder(session = session, body = buildCancelOrderBody(address, session, orderId))
             if (r.code() == 403) {
                 MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
             } else if (!r.isSuccessful) {
@@ -1557,7 +1557,7 @@ class TradingRepository(
             return MoneyActionResult(false, "Those winnings cannot be claimed here.")
         }
         return try {
-            val r = api.claim(body = buildClaimBody(address, session, eventId))
+            val r = api.claim(session = session, body = buildClaimBody(address, session, eventId))
             if (r.code() == 403) {
                 MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
             } else if (!r.isSuccessful) {
