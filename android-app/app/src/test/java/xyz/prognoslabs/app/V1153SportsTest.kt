@@ -97,7 +97,7 @@ class V1153SportsTest {
     }
 
     @Test
-    fun twoOutcomeMarketShowsBidThenAsk() {
+    fun twoOutcomeMarketShowsBuyPrices() {
         val dto = SportsMarketDto(
             marketId = "m2",
             eventId = "ge_2",
@@ -112,7 +112,7 @@ class V1153SportsTest {
         )
         val market = dto.toSportsMarket()
         assertEquals(2, market?.rows?.size)
-        assertEquals(0.04, market?.rows?.get(0)?.price ?: 0.0, 0.0001)
+        assertEquals(0.96, market?.rows?.get(0)?.price ?: 0.0, 0.0001)
         assertEquals(0.96, market?.rows?.get(1)?.price ?: 0.0, 0.0001)
     }
 

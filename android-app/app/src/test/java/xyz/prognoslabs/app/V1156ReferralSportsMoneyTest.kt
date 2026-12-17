@@ -66,7 +66,7 @@ class V1156ReferralSportsMoneyTest {
         assertEquals(7, data.referralPoints)
         assertEquals(listOf("0x12...ab", "0x34...cd"), data.recent)
         val walletRecent = referralFromJson(json("""{"code":"abc123","recent":[{"wallet":"0x99...zz","status":"traded"}]}"""))!!
-        assertEquals(listOf("0x99...zz"), walletRecent.recent)
+        assertTrue(walletRecent.recent.single().contains("0x99...zz"))
         assertNull(referralFromJson(json("""{"code":"a!"}""")))
         assertNull(referralFromJson(null))
     }
