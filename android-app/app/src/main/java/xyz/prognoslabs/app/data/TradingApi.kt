@@ -66,7 +66,8 @@ import java.util.UUID
  *   A processing status is polled until the event is gone
  *   or total_claimable_amount is 0.
  * fee_quote (POST {address, session, token_id, amount,
- *   market_id}) -> {ok, fee, payout_before_fee, net_shares}.
+ *   market_id}) -> {ok, fee, price, shares, max_price,
+ *   fillable_shares}.
  * profile_link (POST {address, auth_token}, X-Prognos-Session
  *   header) -> {ok, name}. Ties the signed-in account name to
  *   the linked wallet so the board can name the trader.
@@ -902,7 +903,10 @@ fun referralFromJson(root: JsonObject?): ReferralData? {
                     val who = jsonString(row, "wallet", "masked_wallet", "wallet_masked", "masked", "name", "address", "label")
                     val detail = listOfNotNull(
                         jsonString(row, "status"),
-                        jsonString(row, "traded", "volume")?.let { "traded " + it },
+                        if (jsonBoolean(row, "traded") == true) "traded" else null,
+                        moneyString(row, "volume", "referred_volume", "traded_volume")
+                            .takeIf { it != "0" }
+                            ?.let { "volume " + it + " USDT" },
                         jsonNumber(row, "points", "referral_points")
                             ?.let { it.toInt().toString() + " pts" }
                     ).joinToString(" · ")
@@ -968,27 +972,41 @@ fun claimsDataFromJson(root: JsonObject?): ClaimsData {
 /** Claimable winnings from a claims_available reply. */
 fun claimsFromJson(root: JsonObject?): List<ClaimItem> = claimsDataFromJson(root).claims
 
-/** Fee quote for one sports order, as the server states it. */
+/** Fee quote for one sports order, in the live reply shape. */
 data class FeeQuote(
     val fee: String,
-    val payoutBeforeFee: String,
-    val netShares: String
-)
+    val price: String,
+    val shares: String,
+    val maxPrice: String,
+    val fillableShares: String
+) {
+    /** True when the full quoted shares can fill now. */
+    val fillable: Boolean
+        get() {
+            val want = shares.toDoubleOrNull() ?: return false
+            val can = fillableShares.toDoubleOrNull() ?: return false
+            return want > 0.0 && can >= want
+        }
+}
 
-/** Parses a fee_quote reply. Null when the reply carries no quote. */
+/**
+ * Parses a fee_quote reply: fee, price, shares, max_price and
+ * fillable_shares. Null when the reply carries no quote.
+ */
 fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
     if (root == null) return null
     if (jsonBoolean(root, "ok") == false) return null
     val data = root.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
-    val fee = moneyString(data, "fee", "fee_amount", "fee_usdt")
-    val payout = moneyString(
-        data, "payout_before_fee", "payout_before_fees", "gross_payout", "payout"
+    val quote = FeeQuote(
+        fee = moneyString(data, "fee"),
+        price = moneyString(data, "price"),
+        shares = moneyString(data, "shares"),
+        maxPrice = moneyString(data, "max_price"),
+        fillableShares = moneyString(data, "fillable_shares")
     )
-    val shares = moneyString(
-        data, "net_shares", "shares_after_fee", "shares", "net_amount"
-    )
-    if (fee == "0" && payout == "0" && shares == "0") return null
-    return FeeQuote(fee, payout, shares)
+    if ((quote.shares.toDoubleOrNull() ?: 0.0) <= 0.0) return null
+    if ((quote.price.toDoubleOrNull() ?: 0.0) <= 0.0) return null
+    return quote
 }
 
 /** Plain words for a session the server no longer accepts. */

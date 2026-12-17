@@ -167,10 +167,11 @@ fun sportsEndSec(vararg values: Any?): Long {
  */
 fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Boolean =
     sportsAllowedType(market.type) &&
+        market.enableOrderBook == true &&
         !market.closed &&
         market.id.isNotBlank() &&
         !row.tokenId.isNullOrBlank() &&
-        sportsValidPrice(row.price) &&
+        (row.price == null || sportsValidPrice(row.price)) &&
         market.endSec > nowSec + 180
 
 /** A tradeable price sits strictly between 0 and 1. */
@@ -232,11 +233,14 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
     } else {
         heading = group.ifBlank { questionText }
         val derived = sportsDerivedPrices(bid, ask)
-            val prices = listOf(derived.first, derived.second)
-        rows = labels.take(2).mapIndexed { i, label ->
+            rows = labels.mapIndexed { i, label ->
             SportsPriceRow(
                 label = label.ifBlank { "Outcome" },
-                price = prices.getOrNull(i),
+                price = when {
+                    i == 0 -> derived.first
+                    i == 1 && labels.size == 2 -> derived.second
+                    else -> null
+                },
                 tokenId = tokens.getOrNull(i),
                 outcome = label.ifBlank { "Outcome" }
             )

@@ -190,19 +190,26 @@ fun SportsDetail(
                 }
                 when {
                     quoteReady != null -> {
+                        val quote = quoteReady.quote
                         Text(
-                            "Fee " + fmtUsdWhole(quoteReady.quote.fee) + " USDT",
+                            "Fee " + fmtUsdWhole(quote.fee) + " USDT",
                             fontSize = 14.sp, color = c.grey
                         )
                         Text(
-                            "Pays before fee " +
-                                fmtUsdWhole(quoteReady.quote.payoutBeforeFee) + " USDT",
+                            "You get " + quote.shares + " shares",
                             fontSize = 14.sp, color = c.grey
                         )
                         Text(
-                            "You get " + quoteReady.quote.netShares + " shares",
+                            "Pays " + fmtUsdWhole(quote.shares) + " USDT if it wins.",
                             fontSize = 14.sp, color = c.grey
                         )
+                        if (!quote.fillable) {
+                            Text(
+                                "Only " + quote.fillableShares +
+                                    " shares can fill now. Tap refresh price.",
+                                fontSize = 13.sp, color = c.ask
+                            )
+                        }
                     }
                     feeQuote is FeeQuoteState.Error -> Text(
                         "Fee quote unavailable. Tap refresh price.",
@@ -240,9 +247,13 @@ fun SportsDetail(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 val ready = tradingState is TradingState.Ready
+                val quoteUsable = quoteReady != null && quoteReady.quote.fillable &&
+                    ((quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0) <= 0.0 ||
+                        (bookReady?.bestAsk ?: Double.MAX_VALUE) <=
+                        (quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0))
                 val tradeable = TradingLock.sportsTradingOpen &&
                     sportsTradeable(chosen.market, chosen.row, nowSec) &&
-                    bookFresh && quoteReady != null
+                    bookFresh && quoteUsable
                 Button(
                     onClick = {
                         vm.requestTappedOrder(
@@ -266,7 +277,9 @@ fun SportsDetail(
                     Text(
                         when {
                             tradeBusy -> "Placing order."
-                            !tradeable -> if (!bookFresh || quoteReady == null) {
+                            !tradeable -> if (quoteReady != null && !quoteReady.quote.fillable) {
+                                "Not enough shares to fill"
+                            } else if (!bookFresh || quoteReady == null) {
                                 "Refresh price to trade"
                             } else {
                                 "Trading is closed for this outcome."
