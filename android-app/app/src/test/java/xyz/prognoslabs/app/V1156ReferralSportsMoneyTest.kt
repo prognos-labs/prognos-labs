@@ -6,6 +6,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.buildCancelOrderBody
 import xyz.prognoslabs.app.data.buildClaimBody
 import xyz.prognoslabs.app.data.buildPlaceOrderBody
@@ -69,7 +70,7 @@ class V1156ReferralSportsMoneyTest {
         fun market(
             type: String = "moneyline", closed: Boolean = false,
             accepting: Boolean = true, end: Long = now + 3600, id: String = "m1"
-        ) = SportsMarket(id, "Match", type, closed, listOf(row), accepting, end)
+        ) = SportsMarket(id, "e1", "Match", type, closed, listOf(row), accepting, end)
         assertTrue(sportsTradeable(market(), row, now))
         assertTrue(sportsTradeable(market("child_moneyline"), row, now))
         assertTrue(sportsTradeable(market("totals"), row, now))
@@ -90,9 +91,9 @@ class V1156ReferralSportsMoneyTest {
     }
 
     @Test fun placeOrderBodyMarketIdOnlyWhenSent() {
-        val plain = buildPlaceOrderBody("0xabc", "sess", "tok1", 10.0, "cid1")
+        val plain = buildPlaceOrderBody("0xabc", "sess", "tok1", TradeSide.UP, "10", "cid1")
         assertFalse(plain.containsKey("market_id"))
-        val sports = buildPlaceOrderBody("0xabc", "sess", "tok1", 10.0, "cid2", "m1")
+        val sports = buildPlaceOrderBody("0xabc", "sess", "tok1", TradeSide.UP, "10", "cid2", "m1")
         assertEquals("m1", sports["market_id"])
         assertEquals("BUY", sports["side"])
     }
