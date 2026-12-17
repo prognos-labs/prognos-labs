@@ -8,12 +8,12 @@ package xyz.prognoslabs.app.data
  */
 object TradingLock {
     /**
-     * Sports trading is off in this build. The sports screens are
-     * read only and the trade button stays disabled with the text
-     * Sports trading opens soon. Flip this only when sports orders
-     * are wired and approved.
+     * Sports trading is live in v1.1.56. Outcome buttons place
+     * orders through place_order with market_id added. The server
+     * rechecks the token, market type, closed state, book and end
+     * time before any order is accepted.
      */
-    val sportsTradingOpen: Boolean = false
+    val sportsTradingOpen: Boolean = true
     val tradingOpen: Boolean = true
     val depositsOpen: Boolean = true
     val withdrawalsOpen: Boolean = true

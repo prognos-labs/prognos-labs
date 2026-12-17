@@ -100,6 +100,7 @@ import xyz.prognoslabs.app.data.AppConfig
 import xyz.prognoslabs.app.data.BoardRow
 import xyz.prognoslabs.app.data.DisplayCurrency
 import xyz.prognoslabs.app.data.PointsData
+import xyz.prognoslabs.app.data.isOpenOrderStatus
 import xyz.prognoslabs.app.data.RecentPoint
 import xyz.prognoslabs.app.data.assetCodeForMarketTitle
 import xyz.prognoslabs.app.data.fmtUsdWhole
@@ -1646,6 +1647,11 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val positions by vm.positions.collectAsState()
     val orders by vm.orders.collectAsState()
     val tradingDataError by vm.tradingDataError.collectAsState()
+    val claims by vm.claims.collectAsState()
+    val claimsTotal by vm.claimsTotal.collectAsState()
+    val moneyMessage by vm.moneyMessage.collectAsState()
+    val moneyIsError by vm.moneyMessageIsError.collectAsState()
+    val moneyBusy by vm.moneyBusy.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
@@ -1805,12 +1811,20 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
             )
         }
         Spacer(modifier = Modifier.height(SectionGap))
+        if (moneyMessage != null) {
+            Text(moneyMessage!!, fontSize = 14.sp, color = if (moneyIsError) c.ask else c.bid)
+            Spacer(modifier = Modifier.height(SectionGap))
+        }
+        ClaimsSection(claims, moneyBusy, claimsTotal) { vm.claimWinnings(it) }
+        Spacer(modifier = Modifier.height(SectionGap))
+        OpenOrdersSection(orders, moneyBusy) { vm.cancelOrder(it) }
+        Spacer(modifier = Modifier.height(SectionGap))
         SectionHeader("History")
         Spacer(modifier = Modifier.height(8.dp))
         if (!tradingDataLoaded) {
             LoadingRow("Loading history")
-        } else if (orders.isNotEmpty()) {
-            for (order in orders) {
+        } else if (orders.any { !isOpenOrderStatus(it.status) }) {
+            for (order in orders.filter { !isOpenOrderStatus(it.status) }) {
                 OrderRow(order, home.markets.find { m -> m.outcomes.any { it.tokenId == order.tokenId } })
                 HorizontalDivider(color = c.border)
             }
@@ -2370,6 +2384,7 @@ fun SettingsScreen(
     val micPosition by vm.micPosition.collectAsState()
     val crashReport by vm.lastCrashReport.collectAsState()
     val points by vm.points.collectAsState()
+    val referral by vm.referral.collectAsState()
     val tradingSince by vm.tradingSinceEpochSec.collectAsState()
     // v1.1.51: points refresh on entry, then ride the home cadence.
     LaunchedEffect(Unit) { vm.onProfileEntered() }
@@ -2451,6 +2466,8 @@ fun SettingsScreen(
             state = points,
             onRetry = { vm.retryLeaderboardAndPoints() }
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() })
         Spacer(modifier = Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -3226,6 +3243,7 @@ fun SportsSection(vm: AppViewModel) {
     val selected = sports.selected
     if (selected != null) {
         SportsDetail(
+            vm = vm,
             event = selected,
             markets = sports.markets,
             loading = sports.marketsLoading,
@@ -3327,155 +3345,6 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
             if (sub.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(sub, fontSize = 13.sp, color = c.grey, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-fun SportsDetail(
-    event: SportsEvent,
-    markets: List<SportsMarket>,
-    loading: Boolean,
-    onBack: () -> Unit
-) {
-    val c = appColors()
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPad)
-                .padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Back",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.ink,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Back to sports") { onBack() }
-                    .padding(vertical = 12.dp)
-            )
-        }
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPad),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Text(
-                    event.teamsLine,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = c.ink
-                )
-                if (event.title.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(event.title, fontSize = 14.sp, color = c.grey)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-            }
-            when {
-                loading -> item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(color = c.ink)
-                    }
-                }
-                markets.isEmpty() -> item {
-                    Text("No markets for this match yet.", fontSize = 15.sp, color = c.grey)
-                }
-                else -> items(markets, key = { it.id + it.heading }) { market ->
-                    SportsMarketCard(market)
-                }
-            }
-            item { Spacer(modifier = Modifier.height(16.dp)) }
-        }
-        Button(
-            onClick = {},
-            enabled = TradingLock.sportsTradingOpen,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPad)
-                .padding(vertical = 12.dp)
-                .heightIn(min = 52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = c.primary,
-                contentColor = c.onPrimary,
-                disabledContainerColor = c.surface2,
-                disabledContentColor = c.grey
-            )
-        ) {
-            Text(
-                "Sports trading opens soon.",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-@Composable
-fun SportsMarketCard(market: SportsMarket) {
-    val c = appColors()
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = c.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            if (market.heading.isNotBlank()) {
-                Text(
-                    market.heading,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.ink,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-            market.rows.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        row.label,
-                        fontSize = 15.sp,
-                        color = c.ink,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Column(horizontalAlignment = Alignment.End) {
-                        val multiplier = fmtMultiplier(row.price)
-                        if (multiplier != null) {
-                            Text(
-                                multiplier,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = c.ink
-                            )
-                            val cents = fmtCents(row.price)
-                            if (cents != null) {
-                                Text(cents, fontSize = 12.sp, color = c.grey)
-                            }
-                        } else {
-                            Text("No price yet", fontSize = 14.sp, color = c.grey)
-                        }
-                    }
-                }
             }
         }
     }

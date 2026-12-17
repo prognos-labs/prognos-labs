@@ -39,6 +39,13 @@
                  of asking which app to use. The site must serve
                  /.well-known/assetlinks.json with this app's signing
                  certificate fingerprint. -->
+            <!-- Referral links open the home page with a ref code. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="prognoslabs.xyz" android:path="/" />
+            </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

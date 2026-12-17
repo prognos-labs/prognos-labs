@@ -110,8 +110,8 @@ class V1154PriceAlertsTest {
     @Test
     fun versionIs1154Code64() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue("versionCode must be 65", gradle.contains("versionCode = 65"))
-        assertTrue(gradle.contains("versionName = \"1.1.55\""))
+        assertTrue("versionCode must be 66", gradle.contains("versionCode = 66"))
+        assertTrue(gradle.contains("versionName = \"1.1.56\""))
         assertTrue(gradle.contains("androidx.work:work-runtime-ktx"))
     }
 
