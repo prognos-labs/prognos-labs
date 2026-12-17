@@ -1035,6 +1035,8 @@ fun cancelResultFromJson(root: JsonObject?): MoneyActionResult {
             )
         status in setOf("processing", "pending", "cancelling", "canceling") ->
             MoneyActionResult(true, "Cancelling your order.", "processing")
+        status in setOf("failed", "failure", "error", "rejected", "denied") ->
+            MoneyActionResult(false, "The order could not be cancelled. Try again.", status)
         jsonBoolean(root, "ok") == false || error != null ->
             MoneyActionResult(false, "The order could not be cancelled. Try again.", status)
         else -> MoneyActionResult(true, "Order cancelled.", status)
