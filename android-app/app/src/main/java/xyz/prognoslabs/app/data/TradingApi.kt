@@ -1512,7 +1512,7 @@ class TradingRepository(
             return MoneyActionResult(false, "That order cannot be cancelled here.")
         }
         return try {
-            val r = api.cancelOrder(session = session, body = buildCancelOrderBody(address, session, orderId))
+            val r = api.cancelOrder(body = buildCancelOrderBody(address, session, orderId))
             if (r.code() == 403) {
                 MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
             } else if (!r.isSuccessful) {
