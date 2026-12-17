@@ -25,6 +25,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,13 +43,16 @@ import java.util.Locale
 import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.TradingState
+import kotlinx.coroutines.delay
 import xyz.prognoslabs.app.data.fmtCents
+import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.fmtMultiplier
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
 import xyz.prognoslabs.app.data.sanitizeAmountInput
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
+import xyz.prognoslabs.app.model.sportsBookFresh
 import xyz.prognoslabs.app.model.sportsPayout
 import xyz.prognoslabs.app.model.sportsTradeable
 
@@ -75,6 +79,8 @@ fun SportsDetail(
     val tradeMessage by vm.tradeMessage.collectAsState()
     val tradeIsError by vm.tradeMessageIsError.collectAsState()
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
+    val sportsBook by vm.sportsBook.collectAsState()
+    val feeQuote by vm.feeQuote.collectAsState()
     var pick by remember(event.id) { mutableStateOf<SportsPick?>(null) }
     var amount by remember(defaultAmount) { mutableStateOf(defaultAmount) }
     val nowSec = System.currentTimeMillis() / 1000
@@ -128,7 +134,10 @@ fun SportsDetail(
                         selected = pick?.market?.id == market.id,
                         selectedLabel = pick?.row?.label,
                         nowSec = nowSec,
-                        onPick = { row -> pick = SportsPick(market, row) }
+                        onPick = { row ->
+                            pick = SportsPick(market, row)
+                            row.tokenId?.let { vm.loadSportsBook(it) }
+                        }
                     )
                 }
             }
@@ -146,14 +155,28 @@ fun SportsDetail(
                 )
             } else {
                 val amountError = orderAmountErrorForBalance(amount, balance)
-                val payout = sportsPayout(amount.toDoubleOrNull(), chosen.row.price)
+                val tokenId = chosen.row.tokenId.orEmpty()
+                LaunchedEffect(tokenId, amount) {
+                    if (amountError == null && tokenId.isNotBlank()) {
+                        delay(400)
+                        vm.loadFeeQuote(chosen.market.id, tokenId, amount)
+                    }
+                }
+                val bookReady = (sportsBook as? SportsBookState.Ready)
+                    ?.takeIf { it.tokenId == tokenId }
+                val bookFresh = bookReady != null &&
+                    sportsBookFresh(bookReady.fetchedAtMs, System.currentTimeMillis())
+                val livePrice = bookReady?.bestAsk ?: chosen.row.price
+                val payout = sportsPayout(amount.toDoubleOrNull(), livePrice)
+                val quoteReady = (feeQuote as? FeeQuoteState.Ready)
+                    ?.takeIf { it.tokenId == tokenId && it.amount == amount }
                 Text(
                     "Buy " + chosen.row.label,
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 val priceText = listOfNotNull(
-                    fmtMultiplier(chosen.row.price), fmtCents(chosen.row.price)
+                    fmtMultiplier(livePrice), fmtCents(livePrice)
                 ).joinToString(" \u00b7 ")
                 if (priceText.isNotEmpty()) {
                     Text(priceText, fontSize = 14.sp, color = c.grey)
@@ -165,10 +188,43 @@ fun SportsDetail(
                         fontSize = 14.sp, color = c.grey
                     )
                 }
-                Text(
-                    "A small fee applies. You pay the amount you confirm.",
-                    fontSize = 13.sp, color = c.grey
-                )
+                when {
+                    quoteReady != null -> {
+                        Text(
+                            "Fee " + fmtUsdWhole(quoteReady.quote.fee) + " USDT",
+                            fontSize = 14.sp, color = c.grey
+                        )
+                        Text(
+                            "Pays before fee " +
+                                fmtUsdWhole(quoteReady.quote.payoutBeforeFee) + " USDT",
+                            fontSize = 14.sp, color = c.grey
+                        )
+                        Text(
+                            "You get " + quoteReady.quote.netShares + " shares",
+                            fontSize = 14.sp, color = c.grey
+                        )
+                    }
+                    feeQuote is FeeQuoteState.Error -> Text(
+                        "Fee quote unavailable. Tap refresh price.",
+                        fontSize = 13.sp, color = c.ask
+                    )
+                    else -> Text(
+                        "Getting your fee quote.",
+                        fontSize = 13.sp, color = c.grey
+                    )
+                }
+                if (!bookFresh) {
+                    Text(
+                        "Live price needs a refresh before you can trade.",
+                        fontSize = 13.sp, color = c.grey
+                    )
+                }
+                TextAction(text = "Refresh price", onClick = {
+                    vm.loadSportsBook(tokenId)
+                    if (amountError == null) {
+                        vm.loadFeeQuote(chosen.market.id, tokenId, amount)
+                    }
+                })
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = amount,
@@ -185,7 +241,8 @@ fun SportsDetail(
                 Spacer(modifier = Modifier.height(10.dp))
                 val ready = tradingState is TradingState.Ready
                 val tradeable = TradingLock.sportsTradingOpen &&
-                    sportsTradeable(chosen.market, chosen.row, nowSec)
+                    sportsTradeable(chosen.market, chosen.row, nowSec) &&
+                    bookFresh && quoteReady != null
                 Button(
                     onClick = {
                         vm.requestTappedOrder(
@@ -209,7 +266,11 @@ fun SportsDetail(
                     Text(
                         when {
                             tradeBusy -> "Placing order."
-                            !tradeable -> "Trading is closed for this outcome."
+                            !tradeable -> if (!bookFresh || quoteReady == null) {
+                                "Refresh price to trade"
+                            } else {
+                                "Trading is closed for this outcome."
+                            }
                             !ready -> "Link wallet to trade"
                             else -> "Buy " + chosen.row.label + " for " + amount + " USDT"
                         },

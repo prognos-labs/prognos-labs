@@ -57,8 +57,11 @@ import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.MarketCategoryStore
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.model.SportsEvent
+import xyz.prognoslabs.app.model.sportsBestAsk
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.ClaimItem
+import xyz.prognoslabs.app.data.FeeQuote
+import xyz.prognoslabs.app.data.SESSION_EXPIRED_MESSAGE
 import xyz.prognoslabs.app.data.OrderItem
 import xyz.prognoslabs.app.data.ReferralData
 import xyz.prognoslabs.app.data.ReferralRefStore
@@ -367,6 +370,20 @@ fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: Lan
     return answer + " " + fill(vocab.updatedAgoSeconds, "seconds" to age.toString())
 }
 
+/** Live per token book state for a sports outcome. */
+sealed interface SportsBookState {
+    data object Idle : SportsBookState
+    data class Loading(val tokenId: String) : SportsBookState
+    data class Ready(val tokenId: String, val bestAsk: Double, val fetchedAtMs: Long) : SportsBookState
+    data class Unavailable(val tokenId: String) : SportsBookState
+}
+/** Fee quote state for the sports panel. */
+sealed interface FeeQuoteState {
+    data object Idle : FeeQuoteState
+    data class Loading(val tokenId: String, val amount: String) : FeeQuoteState
+    data class Ready(val tokenId: String, val amount: String, val quote: FeeQuote) : FeeQuoteState
+    data class Error(val tokenId: String, val amount: String) : FeeQuoteState
+}
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
     private val marketCategoryStore = MarketCategoryStore(app)
@@ -606,6 +623,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val referral: StateFlow<ReferralUiState> = _referral.asStateFlow()
 
     private val _claims = MutableStateFlow<List<ClaimItem>>(emptyList())
+    private val _claimsTotal = MutableStateFlow("0")
+    val claimsTotal: StateFlow<String> = _claimsTotal
+    private val _sportsBook = MutableStateFlow<SportsBookState>(SportsBookState.Idle)
+    val sportsBook: StateFlow<SportsBookState> = _sportsBook
+    private val _feeQuote = MutableStateFlow<FeeQuoteState>(FeeQuoteState.Idle)
+    val feeQuote: StateFlow<FeeQuoteState> = _feeQuote
     val claims: StateFlow<List<ClaimItem>> = _claims.asStateFlow()
 
     private val _moneyMessage = MutableStateFlow<String?>(null)
@@ -1415,7 +1438,15 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _orders.value = orders
             // Claims load beside the rest. A failed claims load
             // keeps the last list and never blanks the account.
-            claimsJob.await()?.let { _claims.value = it }
+            claimsJob.await()?.let { data ->
+                if (data.sessionExpired) {
+                    _moneyMessage.value = SESSION_EXPIRED_MESSAGE
+                    _moneyMessageIsError.value = true
+                } else {
+                    _claims.value = data.claims
+                    _claimsTotal.value = data.totalClaimableAmount
+                }
+            }
             _tradingDataLoaded.value = true
         }
     }
@@ -1524,6 +1555,40 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         }
     }
 
+    /** Loads the live book for one sports token and keeps the best ask. */
+    fun loadSportsBook(tokenId: String) {
+        if (tokenId.isBlank()) return
+        _sportsBook.value = SportsBookState.Loading(tokenId)
+        viewModelScope.launch {
+            val book = runCatching { repo.loadBook(tokenId) }.getOrNull()
+            val bestAsk = book?.asks?.let { asks ->
+                sportsBestAsk(asks.map { it.price?.toDoubleOrNull() })
+            }
+            _sportsBook.value = if (bestAsk == null) {
+                SportsBookState.Unavailable(tokenId)
+            } else {
+                SportsBookState.Ready(tokenId, bestAsk, System.currentTimeMillis())
+            }
+        }
+    }
+    /** Loads the server fee quote for one sports outcome and amount. */
+    fun loadFeeQuote(marketId: String, tokenId: String, amount: String) {
+        val state = _tradingState.value
+        val session = tokens.tradingSession
+        if (state !is TradingState.Ready || session.isNullOrBlank() || tokenId.isBlank()) {
+            _feeQuote.value = FeeQuoteState.Error(tokenId, amount)
+            return
+        }
+        _feeQuote.value = FeeQuoteState.Loading(tokenId, amount)
+        viewModelScope.launch {
+            val quote = tradingRepo.loadFeeQuote(state.address, session, tokenId, amount, marketId)
+            _feeQuote.value = if (quote == null) {
+                FeeQuoteState.Error(tokenId, amount)
+            } else {
+                FeeQuoteState.Ready(tokenId, amount, quote)
+            }
+        }
+    }
     /** Cancels one open order after the user taps confirm. */
     fun cancelOrder(order: OrderItem) {
         val orderId = order.orderId?.takeIf { it.isNotBlank() } ?: return
@@ -1539,8 +1604,40 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         viewModelScope.launch {
             try {
                 val result = tradingRepo.cancelOrder(state.address, session, orderId)
-                _moneyMessage.value = result.message
-                _moneyMessageIsError.value = !result.ok
+                if (result.ok && result.status == "processing") {
+                    _moneyMessage.value = "Cancelling your order."
+                    _moneyMessageIsError.value = false
+                    var settled = false
+                    repeat(6) {
+                        if (settled) return@repeat
+                        delay(2_000)
+                        val fresh = tradingRepo.loadOrders(state.address, session) ?: return@repeat
+                        _orders.value = fresh
+                        val row = fresh.firstOrNull { it.orderId == orderId }
+                        val status = row?.status?.trim()?.lowercase()
+                        when {
+                            row == null || status in setOf("canceled", "cancelled") -> {
+                                _moneyMessage.value = "Order cancelled."
+                                _moneyMessageIsError.value = false
+                                settled = true
+                            }
+                            status in setOf("matched", "filled", "already_filled") -> {
+                                _moneyMessage.value =
+                                    "This order already filled. It cannot be cancelled."
+                                _moneyMessageIsError.value = true
+                                settled = true
+                            }
+                        }
+                    }
+                    if (!settled) {
+                        _moneyMessage.value =
+                            "Cancelling is still processing. Check again soon."
+                        _moneyMessageIsError.value = false
+                    }
+                } else {
+                    _moneyMessage.value = result.message
+                    _moneyMessageIsError.value = !result.ok
+                }
                 loadTradingData(state.address, session)
             } finally {
                 _moneyBusy.value = false
@@ -1576,9 +1673,15 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                         delay(2000)
                         val fresh = tradingRepo.loadClaims(state.address, session)
                         if (fresh != null) {
-                            _claims.value = fresh
-                            val still = fresh.find { it.id == claim.id }
-                            if (still == null || !still.claimable &&
+                            if (fresh.sessionExpired) {
+                                _moneyMessage.value = SESSION_EXPIRED_MESSAGE
+                                _moneyMessageIsError.value = true
+                                return@launch
+                            }
+                            _claims.value = fresh.claims
+                            _claimsTotal.value = fresh.totalClaimableAmount
+                            val still = fresh.claims.find { it.id == claim.id }
+                            if (fresh.settled || still == null || !still.claimable &&
                                 still.status?.trim()?.lowercase() != "processing"
                             ) {
                                 _moneyMessage.value = "Winnings claimed."

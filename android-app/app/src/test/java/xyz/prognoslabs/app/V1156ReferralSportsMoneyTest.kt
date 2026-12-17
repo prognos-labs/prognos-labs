@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.TradeSide
 import xyz.prognoslabs.app.data.buildCancelOrderBody
+import xyz.prognoslabs.app.data.buildFeeQuoteBody
+import xyz.prognoslabs.app.data.cancelResultFromJson
+import xyz.prognoslabs.app.data.claimResultFromJson
+import xyz.prognoslabs.app.data.claimsDataFromJson
+import xyz.prognoslabs.app.data.feeQuoteFromJson
 import xyz.prognoslabs.app.data.buildClaimBody
 import xyz.prognoslabs.app.data.buildPlaceOrderBody
 import xyz.prognoslabs.app.data.buildReferralClickBody
@@ -23,7 +28,13 @@ import xyz.prognoslabs.app.data.referralFromJson
 import xyz.prognoslabs.app.data.referralShareLink
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
+import xyz.prognoslabs.app.model.SportsMarketDto
+import xyz.prognoslabs.app.model.sportsBestAsk
+import xyz.prognoslabs.app.model.sportsBookFresh
+import xyz.prognoslabs.app.model.sportsDerivedPrices
 import xyz.prognoslabs.app.model.sportsPayout
+import xyz.prognoslabs.app.model.sportsValidPrice
+import com.google.gson.Gson
 import xyz.prognoslabs.app.model.sportsTradeable
 
 class V1156ReferralSportsMoneyTest {
@@ -49,10 +60,12 @@ class V1156ReferralSportsMoneyTest {
         assertEquals(9, data.clicks)
         assertEquals(4, data.registered)
         assertEquals(3, data.joined)
-        assertTrue(data.traded.contains("2"))
+        assertEquals(2, data.traded)
         assertTrue(data.referredVolume.contains("250"))
         assertEquals(7, data.referralPoints)
         assertEquals(listOf("0x12...ab", "0x34...cd"), data.recent)
+        val walletRecent = referralFromJson(json("""{"code":"abc123","recent":[{"wallet":"0x99...zz","status":"traded"}]}"""))!!
+        assertEquals(listOf("0x99...zz"), walletRecent.recent)
         assertNull(referralFromJson(json("""{"code":"a!"}""")))
         assertNull(referralFromJson(null))
     }
@@ -76,7 +89,11 @@ class V1156ReferralSportsMoneyTest {
         assertTrue(sportsTradeable(market("totals"), row, now))
         assertFalse(sportsTradeable(market("spreads"), row, now))
         assertFalse(sportsTradeable(market(closed = true), row, now))
-        assertFalse(sportsTradeable(market(accepting = false), row, now))
+        assertTrue(sportsTradeable(market(accepting = false), row, now))
+        assertFalse(sportsTradeable(market(), row.copy(price = 0.0), now))
+        assertFalse(sportsTradeable(market(), row.copy(price = 1.0), now))
+        assertFalse(sportsTradeable(market(), row.copy(price = 1.2), now))
+        assertFalse(sportsTradeable(market(), row.copy(price = null), now))
         assertFalse(sportsTradeable(market(end = now + 179), row, now))
         assertFalse(sportsTradeable(market(end = 0), row, now))
         assertFalse(sportsTradeable(market(id = ""), row, now))
@@ -88,6 +105,7 @@ class V1156ReferralSportsMoneyTest {
         assertNull(sportsPayout(10.0, 0.0))
         assertNull(sportsPayout(null, 0.5))
         assertNull(sportsPayout(10.0, 1.5))
+        assertNull(sportsPayout(10.0, 1.0))
     }
 
     @Test fun placeOrderBodyMarketIdOnlyWhenSent() {
@@ -100,7 +118,10 @@ class V1156ReferralSportsMoneyTest {
 
     @Test fun moneyBodies() {
         assertEquals("o1", buildCancelOrderBody("0xabc", "sess", "o1")["order_id"])
-        assertEquals("c1", buildClaimBody("0xabc", "sess", "c1")["claim_id"])
+        assertEquals("e1", buildClaimBody("0xabc", "sess", "e1")["event_id"])
+        val quoteBody = buildFeeQuoteBody("0xabc", "sess", "tok1", "10", "m1")
+        assertEquals("tok1", quoteBody["token_id"])
+        assertEquals("m1", quoteBody["market_id"])
         assertEquals("abc123", buildReferralClickBody("abc123")["code"])
     }
 
@@ -116,11 +137,63 @@ class V1156ReferralSportsMoneyTest {
     }
 
     @Test fun claimsParsing() {
-        val claims = claimsFromJson(json("""{"claims":[{"claim_id":"c1","title":"Home win","amount":12.5,"status":"available"},{"id":"c2","amount":3,"status":"processing"}]}"""))
-        assertEquals(2, claims.size)
-        assertTrue(claims[0].claimable)
-        assertTrue(claims[0].amount.contains("12"))
-        assertFalse(claims[1].claimable)
+        val data = claimsDataFromJson(json("""{"ok":true,"total_claimable_amount":"15.50","events":[{"event_id":"e1","event_title":"Home win","claimable_amount":"12.50"},{"event_id":"e2","claimable_amount":"3.00","status":"processing"}]}"""))
+        assertEquals(2, data.claims.size)
+        assertEquals("e1", data.claims[0].id)
+        assertTrue(data.claims[0].claimable)
+        assertTrue(data.claims[0].amount.contains("12"))
+        assertFalse(data.claims[1].claimable)
+        assertEquals("15.50", data.totalClaimableAmount)
+        assertFalse(data.settled)
+        val settled = claimsDataFromJson(json("""{"ok":true,"total_claimable_amount":"0","events":[]}"""))
+        assertTrue(settled.settled)
+    }
+
+    @Test fun cancelAndClaimResults() {
+        assertTrue(cancelResultFromJson(json("""{"ok":true,"status":"canceled"}""")).ok)
+        val filled = cancelResultFromJson(json("""{"ok":false,"status":"matched"}"""))
+        assertFalse(filled.ok)
+        assertTrue(filled.message.contains("already filled"))
+        val processing = cancelResultFromJson(json("""{"ok":true,"status":"processing"}"""))
+        assertTrue(processing.ok)
+        assertEquals("processing", processing.status)
+        assertEquals("processing", claimResultFromJson(json("""{"ok":true,"status":"processing"}""")).status)
+        assertTrue(claimResultFromJson(json("""{"ok":true,"status":"claimed"}""")).ok)
+    }
+
+    @Test fun feeQuoteParsing() {
+        val quote = feeQuoteFromJson(json("""{"ok":true,"fee":"0.20","payout_before_fee":"20.00","net_shares":"19.60"}"""))!!
+        assertTrue(quote.fee.contains("0.2"))
+        assertTrue(quote.payoutBeforeFee.contains("20"))
+        assertTrue(quote.netShares.contains("19.6"))
+        assertNull(feeQuoteFromJson(json("""{"ok":false}""")))
+    }
+
+    @Test fun sportsBookAndDerivation() {
+        val derived = sportsDerivedPrices(0.40, 0.45)
+        assertEquals(0.45, derived.first!!, 0.001)
+        assertEquals(0.60, derived.second!!, 0.001)
+        assertNull(sportsDerivedPrices(1.2, 0.45).second)
+        assertNull(sportsDerivedPrices(0.40, 1.0).first)
+        assertEquals(0.45, sportsBestAsk(listOf(0.60, 0.45, 1.5, null))!!, 0.001)
+        assertNull(sportsBestAsk(listOf(0.0, 1.0)))
+        assertTrue(sportsBookFresh(1_000_000L, 1_100_000L))
+        assertFalse(sportsBookFresh(1_000_000L, 1_200_001L))
+        assertTrue(sportsValidPrice(0.5))
+        assertFalse(sportsValidPrice(1.0))
+    }
+
+    @Test fun sportsDtoEnableOrderBook() {
+        val dto = Gson().fromJson(
+            """{"id":"m1","sports_market_type":"moneyline","enable_order_book":true,"accepting_orders":false,"best_bid":0.40,"best_ask":0.45,"outcomes":[{"name":"Home","token_id":"tok1"},{"name":"Away","token_id":"tok2"}]}""",
+            SportsMarketDto::class.java
+        )
+        assertEquals(true, dto.enableOrderBook)
+        val market = dto.toSportsMarket("e1")
+        assertEquals(true, market.enableOrderBook)
+        assertEquals(0.45, market.rows[0].price!!, 0.001)
+        assertEquals(0.60, market.rows[1].price!!, 0.001)
+        assertEquals("tok2", market.rows[1].tokenId)
     }
 
     @Test fun moneyActionResults() {

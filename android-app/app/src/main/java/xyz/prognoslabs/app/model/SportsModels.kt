@@ -63,6 +63,7 @@ data class SportsMarketDto(
     @SerializedName("best_ask") val bestAsk: Any? = null,
     val outcomes: List<SportsOutcomeDto>? = null,
     @SerializedName("accepting_orders") val acceptingOrders: Boolean? = null,
+    @SerializedName("enable_order_book") val enableOrderBook: Boolean? = null,
     @SerializedName("end_date") val endDate: Any? = null,
     @SerializedName("end_time") val endTime: Any? = null,
     @SerializedName("close_time") val closeTime: Any? = null,
@@ -131,7 +132,8 @@ data class SportsMarket(
     val closed: Boolean,
     val rows: List<SportsPriceRow>,
     val acceptingOrders: Boolean = true,
-    val endSec: Long = 0L
+    val endSec: Long = 0L,
+    val enableOrderBook: Boolean? = null
 )
 
 /** Market end in epoch seconds from a number or an ISO time. */
@@ -164,15 +166,43 @@ fun sportsEndSec(vararg values: Any?): Long {
  * this before it accepts the order.
  */
 fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Boolean =
-    sportsAllowedType(market.type) && !market.closed && market.acceptingOrders &&
-        market.id.isNotBlank() && !row.tokenId.isNullOrBlank() &&
+    sportsAllowedType(market.type) &&
+        !market.closed &&
+        market.id.isNotBlank() &&
+        !row.tokenId.isNullOrBlank() &&
+        sportsValidPrice(row.price) &&
         market.endSec > nowSec + 180
+
+/** A tradeable price sits strictly between 0 and 1. */
+fun sportsValidPrice(price: Double?): Boolean =
+    price != null && price.isFinite() && price > 0.0 && price < 1.0
+
+/**
+ * Buy prices derived from the market level bid and ask, which
+ * quote the first outcome. The first outcome buys at the ask.
+ * The second outcome buys at 1 minus the bid. Prices outside
+ * 0 to 1 are dropped. The live per token book ask is checked
+ * again before any order is placed.
+ */
+fun sportsDerivedPrices(bid: Double?, ask: Double?): Pair<Double?, Double?> {
+    val first = ask?.takeIf { sportsValidPrice(it) }
+    val second = bid?.let { 1.0 - it }?.takeIf { sportsValidPrice(it) }
+    return first to second
+}
+
+/** Lowest ask in a per token book that can be traded. */
+fun sportsBestAsk(prices: List<Double?>): Double? =
+    prices.filterNotNull().filter { sportsValidPrice(it) }.minOrNull()
+
+/** True when a book read is younger than 180 seconds. */
+fun sportsBookFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
+    fetchedAtMs > 0 && nowMs - fetchedAtMs in 0..180_000
 
 /** What a winning sports buy pays back, before any fee. */
 fun sportsPayout(amountUsdt: Double?, price: Double?): Double? {
     if (amountUsdt == null || price == null) return null
     if (!amountUsdt.isFinite() || !price.isFinite()) return null
-    if (amountUsdt <= 0 || price <= 0 || price > 1) return null
+    if (amountUsdt <= 0 || !sportsValidPrice(price)) return null
     return amountUsdt / price
 }
 
@@ -194,14 +224,15 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         rows = listOf(
             SportsPriceRow(
                 label = group.ifBlank { "Yes" },
-                price = ask,
+                price = ask?.takeIf { sportsValidPrice(it) },
                 tokenId = tokens.getOrNull(0),
                 outcome = "Yes"
             )
         )
     } else {
         heading = group.ifBlank { questionText }
-        val prices = listOf(bid, ask)
+        val derived = sportsDerivedPrices(bid, ask)
+            val prices = listOf(derived.first, derived.second)
         rows = labels.take(2).mapIndexed { i, label ->
             SportsPriceRow(
                 label = label.ifBlank { "Outcome" },
@@ -220,6 +251,7 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         closed = closed == true,
         rows = rows,
         acceptingOrders = acceptingOrders != false,
-        endSec = sportsEndSec(endDate, endTime, closeTime, gameEndTime, expiresAt)
+        endSec = sportsEndSec(endDate, endTime, closeTime, gameEndTime, expiresAt),
+        enableOrderBook = enableOrderBook
     )
 }

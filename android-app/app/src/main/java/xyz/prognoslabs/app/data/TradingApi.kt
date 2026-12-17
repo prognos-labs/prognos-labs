@@ -51,16 +51,22 @@ import java.util.UUID
  *   point for every $10 traded, part amounts carry over.
  * referral_status (GET ?address=, X-Prognos-Session header) ->
  *   {ok, code, link, clicks, registered, joined, traded,
- *   referred_volume, referral_points, recent}. Recent rows are
+ *   referred_volume, referral_points, recent}. Traded is a count of referrals who traded, not money. Recent rows carry a masked wallet field and are
  *   masked by the server. The app never unmasks them.
  * referral_click (POST {code}) -> {ok}. Counts one link open.
  * cancel_order (POST {address, session, order_id}) -> {ok,
- *   status}. Only open orders can be cancelled.
+ *   status}. Status canceled means done. Matched or already
+ *   filled means it cannot be cancelled. Processing is
+ *   polled with orders by order_id.
  * claims_available (GET ?address=, X-Prognos-Session header)
- *   -> {ok, claims}. Each claim: {claim_id, title, amount,
- *   status}.
- * claim (POST {address, session, claim_id}) -> {ok, status}.
- *   A processing status is polled with claims_available.
+ *   -> {ok, total_claimable_amount, events}. Each event:
+ *   {event_id, claimable_amount, status}. A 403 means the
+ *   session is stale and the wallet must link again.
+ * claim (POST {address, session, event_id}) -> {ok, status}.
+ *   A processing status is polled until the event is gone
+ *   or total_claimable_amount is 0.
+ * fee_quote (POST {address, session, token_id, amount,
+ *   market_id}) -> {ok, fee, payout_before_fee, net_shares}.
  * profile_link (POST {address, auth_token}, X-Prognos-Session
  *   header) -> {ok, name}. Ties the signed-in account name to
  *   the linked wallet so the board can name the trader.
@@ -172,6 +178,14 @@ interface TradingApi {
     @POST("api.php")
     suspend fun claim(
         @Query("action") action: String = "claim",
+        @Header("X-Prognos-Session") session: String,
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun feeQuote(
+        @Query("action") action: String = "fee_quote",
+        @Header("X-Prognos-Session") session: String,
         @Body body: Map<String, String>
     ): Response<JsonObject>
 
@@ -327,16 +341,34 @@ fun buildCancelOrderBody(
     "order_id" to orderId
 )
 
-/** Body for claiming one set of winnings. */
+/** Body for claiming one set of winnings. The server names it by event. */
 fun buildClaimBody(
     address: String,
     session: String,
-    claimId: String
+    eventId: String
 ): Map<String, String> = mapOf(
     "address" to address,
     "session" to session,
-    "claim_id" to claimId
+    "event_id" to eventId
 )
+
+/** Body for a fee quote for one outcome and amount. */
+fun buildFeeQuoteBody(
+    address: String,
+    session: String,
+    tokenId: String,
+    amount: String,
+    marketId: String? = null
+): Map<String, String> {
+    val body = mutableMapOf(
+        "address" to address,
+        "session" to session,
+        "token_id" to tokenId,
+        "amount" to amount
+    )
+    if (!marketId.isNullOrBlank()) body["market_id"] = marketId
+    return body
+}
 
 /** Body for counting one referral link open. */
 fun buildReferralClickBody(code: String): Map<String, String> =
@@ -703,7 +735,7 @@ data class ReferralData(
     val clicks: Int,
     val registered: Int,
     val joined: Int,
-    val traded: String,
+    val traded: Int,
     val referredVolume: String,
     val referralPoints: Int,
     val recent: List<String>
@@ -867,7 +899,7 @@ fun referralFromJson(root: JsonObject?): ReferralData? {
                 item.isJsonPrimitive -> item.asString.trim().takeIf { it.isNotEmpty() }
                 item.isJsonObject -> {
                     val row = item.asJsonObject
-                    val who = jsonString(row, "masked", "name", "address", "label")
+                    val who = jsonString(row, "wallet", "masked_wallet", "wallet_masked", "masked", "name", "address", "label")
                     val detail = listOfNotNull(
                         jsonString(row, "status"),
                         jsonString(row, "traded", "volume")?.let { "traded " + it },
@@ -887,27 +919,124 @@ fun referralFromJson(root: JsonObject?): ReferralData? {
         clicks = jsonNumber(data, "clicks", "link_opens", "opens")?.toInt() ?: 0,
         registered = jsonNumber(data, "registered", "signups")?.toInt() ?: 0,
         joined = jsonNumber(data, "joined", "linked_wallets", "linked")?.toInt() ?: 0,
-        traded = moneyString(data, "traded", "traded_total"),
+        traded = jsonNumber(data, "traded", "traded_count", "referrals_traded", "traded_referrals")?.toInt() ?: 0,
         referredVolume = moneyString(data, "referred_volume", "volume"),
         referralPoints = jsonNumber(data, "referral_points", "points")?.toInt() ?: 0,
         recent = recent
     )
 }
 
-/** Claimable winnings from a claims_available reply. */
-fun claimsFromJson(root: JsonObject?): List<ClaimItem> {
-    if (root == null) return emptyList()
-    if (jsonBoolean(root, "ok") == false) return emptyList()
-    val items = jsonObjectList(root, "claims", "items", "data")
-    return items.mapNotNull { row ->
-        val id = jsonString(row, "claim_id", "id") ?: return@mapNotNull null
+/** Claimable winnings reply: the events and the total still to claim. */
+data class ClaimsData(
+    val claims: List<ClaimItem>,
+    val totalClaimableAmount: String,
+    val sessionExpired: Boolean = false
+) {
+    /** True when nothing is left to claim. */
+    val settled: Boolean
+        get() = claims.isEmpty() || (totalClaimableAmount.toDoubleOrNull() ?: 0.0) <= 0.0
+}
+
+/**
+ * Parses a claims_available reply in its live shape: an events
+ * list, each with event_id and claimable_amount, plus
+ * total_claimable_amount. Older list names still parse.
+ */
+fun claimsDataFromJson(root: JsonObject?): ClaimsData {
+    if (root == null) return ClaimsData(emptyList(), "0")
+    if (jsonBoolean(root, "ok") == false) return ClaimsData(emptyList(), "0")
+    val data = jsonObject(root, "data") ?: root
+    val items = jsonObjectList(data, "events", "claims", "items")
+    val claims = items.mapNotNull { row ->
+        val id = jsonString(row, "event_id", "claim_id", "id") ?: return@mapNotNull null
         ClaimItem(
             id = id,
-            title = jsonString(row, "market_title", "title", "question", "outcome")
+            title = jsonString(row, "event_title", "market_title", "title", "question", "outcome", "name")
                 ?: "Winnings",
-            amount = moneyString(row, "amount", "payout", "value"),
+            amount = moneyString(row, "claimable_amount", "amount", "payout", "value"),
             status = jsonString(row, "status")
         )
+    }
+    val total = moneyString(data, "total_claimable_amount", "total_amount", "total")
+    val totalText = if (total == "0" && claims.isNotEmpty()) {
+        val sum = claims.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
+        String.format(java.util.Locale.US, "%.2f", sum)
+    } else total
+    return ClaimsData(claims, totalText)
+}
+
+/** Claimable winnings from a claims_available reply. */
+fun claimsFromJson(root: JsonObject?): List<ClaimItem> = claimsDataFromJson(root).claims
+
+/** Fee quote for one sports order, as the server states it. */
+data class FeeQuote(
+    val fee: String,
+    val payoutBeforeFee: String,
+    val netShares: String
+)
+
+/** Parses a fee_quote reply. Null when the reply carries no quote. */
+fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
+    if (root == null) return null
+    if (jsonBoolean(root, "ok") == false) return null
+    val data = jsonObject(root, "data") ?: root
+    val fee = moneyString(data, "fee", "fee_amount", "fee_usdt")
+    val payout = moneyString(
+        data, "payout_before_fee", "payout_before_fees", "gross_payout", "payout"
+    )
+    val shares = moneyString(
+        data, "net_shares", "shares_after_fee", "shares", "net_amount"
+    )
+    if (fee == "0" && payout == "0" && shares == "0") return null
+    return FeeQuote(fee, payout, shares)
+}
+
+/** Plain words for a session the server no longer accepts. */
+const val SESSION_EXPIRED_MESSAGE = "Your session has expired. Link your wallet again."
+
+/**
+ * Reads a cancel_order reply. Canceled is success. Matched or
+ * already filled is a failure. Processing means keep checking.
+ */
+fun cancelResultFromJson(root: JsonObject?): MoneyActionResult {
+    if (root == null) {
+        return MoneyActionResult(false, "The order could not be cancelled. Try again.")
+    }
+    val status = jsonString(root, "status")?.trim()?.lowercase()
+    val error = jsonString(root, "error", "message")
+    val filledText = (error ?: "").lowercase()
+    return when {
+        status in setOf("canceled", "cancelled") ->
+            MoneyActionResult(true, "Order cancelled.", status)
+        status in setOf("matched", "filled", "already_filled") ||
+            "filled" in filledText || "matched" in filledText ->
+            MoneyActionResult(
+                false,
+                "This order already filled. It cannot be cancelled.",
+                status
+            )
+        status in setOf("processing", "pending", "cancelling", "canceling") ->
+            MoneyActionResult(true, "Cancelling your order.", "processing")
+        jsonBoolean(root, "ok") == false || error != null ->
+            MoneyActionResult(false, "The order could not be cancelled. Try again.", status)
+        else -> MoneyActionResult(true, "Order cancelled.", status)
+    }
+}
+
+/** Reads a claim reply. Processing means keep checking. */
+fun claimResultFromJson(root: JsonObject?): MoneyActionResult {
+    if (root == null) {
+        return MoneyActionResult(false, "The claim could not be sent. Try again.")
+    }
+    val status = jsonString(root, "status")?.trim()?.lowercase()
+    return when {
+        status in setOf("processing", "pending", "claiming") ->
+            MoneyActionResult(true, "Claim is processing.", "processing")
+        status in setOf("claimed", "paid", "complete", "completed", "done") ->
+            MoneyActionResult(true, "Winnings claimed.", status)
+        jsonBoolean(root, "ok") == false ->
+            MoneyActionResult(false, "The claim could not be sent. Try again.", status)
+        else -> MoneyActionResult(true, "Claim is processing.", "processing")
     }
 }
 
@@ -1249,7 +1378,9 @@ class TradingRepository(
                     clientOrderId, marketId
                 )
             )
-            if (!r.isSuccessful) {
+            if (r.code() == 403) {
+                MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
+            } else if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 val msg = when {
                     r.code() == 401 || r.code() == 403 -> "Please link your wallet to Prognos Labs first."
@@ -1285,7 +1416,9 @@ class TradingRepository(
         if (tokenId.isBlank()) return OrderResult(null, "This position has no tradeable token.")
         return try {
             val r = api.placeOrder(body = buildCloseOrderBody(address, session, tokenId, quantity, clientOrderId))
-            if (!r.isSuccessful) {
+            if (r.code() == 403) {
+                MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
+            } else if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 val msg = when {
                     r.code() == 401 || r.code() == 403 -> "Please link your wallet to Prognos Labs first."
@@ -1350,6 +1483,25 @@ class TradingRepository(
         }
     }
 
+    /** Fee quote for one outcome and amount. Null on trouble. */
+    suspend fun loadFeeQuote(
+        address: String,
+        session: String,
+        tokenId: String,
+        amount: String,
+        marketId: String? = null
+    ): FeeQuote? {
+        return try {
+            val r = api.feeQuote(
+                session = session,
+                body = buildFeeQuoteBody(address, session, tokenId, amount, marketId)
+            )
+            if (!r.isSuccessful) null else feeQuoteFromJson(r.body())
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     /** Cancels one open order. The server is the judge. */
     suspend fun cancelOrder(
         address: String,
@@ -1361,7 +1513,9 @@ class TradingRepository(
         }
         return try {
             val r = api.cancelOrder(body = buildCancelOrderBody(address, session, orderId))
-            if (!r.isSuccessful) {
+            if (r.code() == 403) {
+                MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
+            } else if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 MoneyActionResult(
                     false,
@@ -1369,7 +1523,7 @@ class TradingRepository(
                         ?: "That order could not be cancelled. Try again in a moment."
                 )
             } else {
-                moneyActionFromJson(r.body(), "Order cancelled.")
+                cancelResultFromJson(r.body())
             }
         } catch (e: Exception) {
             MoneyActionResult(
@@ -1380,10 +1534,14 @@ class TradingRepository(
     }
 
     /** Winnings that may be claimable. Null on trouble. */
-    suspend fun loadClaims(address: String, session: String): List<ClaimItem>? {
+    suspend fun loadClaims(address: String, session: String): ClaimsData? {
         return try {
             val r = api.claimsAvailable(address = address, session = session)
-            if (!r.isSuccessful) null else claimsFromJson(r.body())
+            when {
+                r.code() == 403 -> ClaimsData(emptyList(), "0", sessionExpired = true)
+                r.isSuccessful -> claimsDataFromJson(r.body())
+                else -> null
+            }
         } catch (e: Exception) {
             null
         }
@@ -1393,14 +1551,16 @@ class TradingRepository(
     suspend fun claim(
         address: String,
         session: String,
-        claimId: String
+        eventId: String
     ): MoneyActionResult {
-        if (claimId.isBlank()) {
+        if (eventId.isBlank()) {
             return MoneyActionResult(false, "Those winnings cannot be claimed here.")
         }
         return try {
-            val r = api.claim(body = buildClaimBody(address, session, claimId))
-            if (!r.isSuccessful) {
+            val r = api.claim(body = buildClaimBody(address, session, eventId))
+            if (r.code() == 403) {
+                MoneyActionResult(false, SESSION_EXPIRED_MESSAGE)
+            } else if (!r.isSuccessful) {
                 val serverMsg = r.errorBody()?.string()?.let { authErrorFromJson(it) }
                 MoneyActionResult(
                     false,
@@ -1408,7 +1568,7 @@ class TradingRepository(
                         ?: "Those winnings could not be claimed. Try again in a moment."
                 )
             } else {
-                moneyActionFromJson(r.body(), "Winnings claimed.")
+                claimResultFromJson(r.body())
             }
         } catch (e: Exception) {
             MoneyActionResult(

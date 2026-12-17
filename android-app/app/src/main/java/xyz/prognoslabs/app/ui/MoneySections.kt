@@ -108,12 +108,20 @@ fun OpenOrdersSection(
 fun ClaimsSection(
     claims: List<ClaimItem>,
     busy: Boolean,
+    totalClaimable: String = "0",
     onClaim: (ClaimItem) -> Unit
 ) {
     val c = appColors()
     var pending by remember { mutableStateOf<ClaimItem?>(null) }
     SectionHeader("Claimable winnings")
     Spacer(modifier = Modifier.height(8.dp))
+    if ((totalClaimable.toDoubleOrNull() ?: 0.0) > 0.0) {
+        Text(
+            "Total to claim " + fmtUsdWhole(totalClaimable) + " USDT",
+            fontSize = 14.sp, color = c.grey
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+    }
     if (claims.isEmpty()) {
         Text("No winnings to claim.", fontSize = 14.sp, color = c.grey)
     } else {

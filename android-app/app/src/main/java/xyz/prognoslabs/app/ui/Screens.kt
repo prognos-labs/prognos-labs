@@ -1648,6 +1648,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val orders by vm.orders.collectAsState()
     val tradingDataError by vm.tradingDataError.collectAsState()
     val claims by vm.claims.collectAsState()
+    val claimsTotal by vm.claimsTotal.collectAsState()
     val moneyMessage by vm.moneyMessage.collectAsState()
     val moneyIsError by vm.moneyMessageIsError.collectAsState()
     val moneyBusy by vm.moneyBusy.collectAsState()
@@ -1814,7 +1815,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
             Text(moneyMessage!!, fontSize = 14.sp, color = if (moneyIsError) c.ask else c.bid)
             Spacer(modifier = Modifier.height(SectionGap))
         }
-        ClaimsSection(claims, moneyBusy) { vm.claimWinnings(it) }
+        ClaimsSection(claims, moneyBusy, claimsTotal) { vm.claimWinnings(it) }
         Spacer(modifier = Modifier.height(SectionGap))
         OpenOrdersSection(orders, moneyBusy) { vm.cancelOrder(it) }
         Spacer(modifier = Modifier.height(SectionGap))

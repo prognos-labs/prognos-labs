@@ -135,7 +135,7 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit) {
                     )
                     ReferralStatRow(
                         "Linked wallets", data.joined.toString(),
-                        "Traded", fmtUsdWhole(data.traded)
+                        "Traded", data.traded.toString()
                     )
                     ReferralStatRow(
                         "Referral volume", fmtUsdWhole(data.referredVolume),
