@@ -3264,7 +3264,7 @@ fun SportsSection(vm: AppViewModel) {
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    "Sports could not be loaded. Check your connection and try again.",
+                    "Sports could not be loaded.",
                     textAlign = TextAlign.Center,
                     color = c.ink
                 )

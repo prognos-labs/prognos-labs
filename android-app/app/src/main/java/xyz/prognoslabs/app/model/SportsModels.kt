@@ -185,7 +185,13 @@ fun sportsValidPrice(price: Double?): Boolean =
  * 0 to 1 are dropped. The live per token book ask is checked
  * again before any order is placed.
  */
+/** v1.1.57: a 3c bid / 97c ask is the placeholder book, not a traded price.
+ * Deriving both sides from it showed a 97c / 97c pair; show no price instead. */
+internal fun sportsPlaceholderBook(bestBid: Double?, bestAsk: Double?): Boolean =
+    bestBid != null && bestAsk != null && bestBid <= 0.03 && bestAsk >= 0.97
+
 fun sportsDerivedPrices(bid: Double?, ask: Double?): Pair<Double?, Double?> {
+    if (sportsPlaceholderBook(bid, ask)) return null to null
     val first = ask?.takeIf { sportsValidPrice(it) }
     val second = bid?.let { 1.0 - it }?.takeIf { sportsValidPrice(it) }
     return first to second
@@ -225,7 +231,7 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         rows = listOf(
             SportsPriceRow(
                 label = group.ifBlank { "Yes" },
-                price = ask?.takeIf { sportsValidPrice(it) },
+                price = ask?.takeIf { sportsValidPrice(it) && !sportsPlaceholderBook(bid, ask) },
                 tokenId = tokens.getOrNull(0),
                 outcome = "Yes"
             )

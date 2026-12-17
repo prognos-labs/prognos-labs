@@ -108,15 +108,10 @@ fun SportsDetail(
                     event.teamsLine, fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold, color = c.ink
                 )
-                if (event.title.isNotBlank()) {
+                if (event.title.isNotBlank() && event.title != event.teamsLine) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(event.title, fontSize = 14.sp, color = c.grey)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Sports trading is live.",
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.bid
-                )
             }
             when {
                 loading -> item {
@@ -126,7 +121,7 @@ fun SportsDetail(
                     ) { CircularProgressIndicator(color = c.ink) }
                 }
                 markets.isEmpty() -> item {
-                    Text("No markets for this match yet.", fontSize = 15.sp, color = c.grey)
+                    Text("No markets yet.", fontSize = 15.sp, color = c.grey)
                 }
                 else -> items(markets, key = { it.id + it.heading }) { market ->
                     SportsMarketCard(
@@ -374,7 +369,7 @@ fun SportsMarketCard(
             }
             if (market.closed) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("This market is closed.", fontSize = 13.sp, color = c.grey)
+                Text("Market closed.", fontSize = 13.sp, color = c.grey)
             }
         }
     }

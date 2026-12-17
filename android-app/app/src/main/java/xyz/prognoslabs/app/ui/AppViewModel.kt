@@ -409,12 +409,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _sports.value = _sports.value.copy(loading = true, error = false)
         viewModelScope.launch {
             try {
-                val sports = repo.loadSportsEvents("sports")
-                val esports = try {
-                    repo.loadSportsEvents("esports")
-                } catch (e: Exception) {
-                    emptyList()
+                // v1.1.57 first paint: fetch both tags in parallel and publish
+                // sports as soon as it lands, instead of waiting for esports.
+                val sportsDeferred = async { repo.loadSportsEvents("sports") }
+                val esportsDeferred = async {
+                    try {
+                        repo.loadSportsEvents("esports")
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
                 }
+                val sports = sportsDeferred.await()
+                if (sports.isNotEmpty()) {
+                    _sports.value = _sports.value.copy(
+                        loading = false,
+                        error = false,
+                        events = sports,
+                        lastUpdatedMs = System.currentTimeMillis()
+                    )
+                }
+                val esports = esportsDeferred.await()
                 val merged = (sports + esports)
                     .distinctBy { it.id }
                     .sortedWith(
