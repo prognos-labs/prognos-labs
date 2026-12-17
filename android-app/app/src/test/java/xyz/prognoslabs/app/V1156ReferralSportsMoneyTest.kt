@@ -29,6 +29,7 @@ import xyz.prognoslabs.app.data.referralShareLink
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.SportsMarketDto
+import xyz.prognoslabs.app.model.toSportsMarket
 import xyz.prognoslabs.app.model.sportsBestAsk
 import xyz.prognoslabs.app.model.sportsBookFresh
 import xyz.prognoslabs.app.model.sportsDerivedPrices
@@ -189,7 +190,7 @@ class V1156ReferralSportsMoneyTest {
             SportsMarketDto::class.java
         )
         assertEquals(true, dto.enableOrderBook)
-        val market = dto.toSportsMarket("e1")
+        val market = dto.toSportsMarket()!!
         assertEquals(true, market.enableOrderBook)
         assertEquals(0.45, market.rows[0].price!!, 0.001)
         assertEquals(0.60, market.rows[1].price!!, 0.001)
