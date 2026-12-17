@@ -62,8 +62,8 @@ class V1153SportsTest {
     }
 
     @Test
-    fun sportsTradingIsOff() {
-        assertEquals(false, TradingLock.sportsTradingOpen)
+    fun sportsTradingIsOn() {
+        assertEquals(true, TradingLock.sportsTradingOpen)
     }
 
     @Test

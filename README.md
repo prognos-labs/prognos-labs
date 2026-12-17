@@ -7,7 +7,7 @@ Live site: https://prognoslabs.xyz
 ## What is in this repo
 
 - `website/` - the prediction market website. It shows live markets, the forecast on every market, price alerts, market news, and a watchlist.
-- `android-app/` - the native Android app (Kotlin, Jetpack Compose), currently v1.1.55. It signs up and signs in against the website auth backend, shows live markets with the forecast, and links a wallet by signature.
+- `android-app/` - the native Android app (Kotlin, Jetpack Compose), currently v1.1.56. It signs up and signs in against the website auth backend, shows live markets with the forecast, and links a wallet by signature.
 
 ## Running the website
 

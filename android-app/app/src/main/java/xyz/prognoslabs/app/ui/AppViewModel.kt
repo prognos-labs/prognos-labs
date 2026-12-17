@@ -58,7 +58,11 @@ import xyz.prognoslabs.app.data.MarketCategoryStore
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.OrderItem
+import xyz.prognoslabs.app.data.ReferralData
+import xyz.prognoslabs.app.data.ReferralRefStore
+import xyz.prognoslabs.app.data.referralCodeFromUrl
 import xyz.prognoslabs.app.data.OtpPending
 import xyz.prognoslabs.app.data.PointsData
 import xyz.prognoslabs.app.data.PositionItem
@@ -206,6 +210,15 @@ sealed class PointsUiState {
     object NotLinked : PointsUiState()
     data class Content(val data: PointsData) : PointsUiState()
     object Error : PointsUiState()
+}
+
+/** The referral card on the profile (v1.1.56). Same shape as
+ * points: a linked wallet is needed before a link exists. */
+sealed class ReferralUiState {
+    object Loading : ReferralUiState()
+    object NotLinked : ReferralUiState()
+    data class Content(val data: ReferralData) : ReferralUiState()
+    object Error : ReferralUiState()
 }
 
 /**
@@ -357,6 +370,7 @@ fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: Lan
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
     private val marketCategoryStore = MarketCategoryStore(app)
+    private val referralRefStore = ReferralRefStore(app)
 
     /** Crypto or Sports on the Markets tab. Default Crypto. */
     val marketCategory: StateFlow<MarketCategory> = marketCategoryStore.category
@@ -587,6 +601,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Prognos Points (v1.1.51). */
     private val _points = MutableStateFlow<PointsUiState>(PointsUiState.Loading)
     val points: StateFlow<PointsUiState> = _points.asStateFlow()
+
+    private val _referral = MutableStateFlow<ReferralUiState>(ReferralUiState.Loading)
+    val referral: StateFlow<ReferralUiState> = _referral.asStateFlow()
+
+    private val _claims = MutableStateFlow<List<ClaimItem>>(emptyList())
+    val claims: StateFlow<List<ClaimItem>> = _claims.asStateFlow()
+
+    private val _moneyMessage = MutableStateFlow<String?>(null)
+    val moneyMessage: StateFlow<String?> = _moneyMessage.asStateFlow()
+    private val _moneyMessageIsError = MutableStateFlow(false)
+    val moneyMessageIsError: StateFlow<Boolean> = _moneyMessageIsError.asStateFlow()
+    private val _moneyBusy = MutableStateFlow(false)
+    val moneyBusy: StateFlow<Boolean> = _moneyBusy.asStateFlow()
 
     /** The account creation time from profile_link, when the
      * auth state does not carry one. Feeds "Trading since". */
@@ -1370,6 +1397,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             val balanceJob = async { tradingRepo.loadBalances(address, session) }
             val positionsJob = async { tradingRepo.loadPositions(address, session) }
             val ordersJob = async { tradingRepo.loadOrders(address, session) }
+            val claimsJob = async { tradingRepo.loadClaims(address, session) }
             val balances = balanceJob.await()
             val positions = positionsJob.await()
             val orders = ordersJob.await()
@@ -1385,6 +1413,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _vaultBalance.value = balances.vault
             _positions.value = positions
             _orders.value = orders
+            // Claims load beside the rest. A failed claims load
+            // keeps the last list and never blanks the account.
+            claimsJob.await()?.let { _claims.value = it }
             _tradingDataLoaded.value = true
         }
     }
@@ -1415,6 +1446,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                         tradingRepo.loadPoints(address, session)
                     } else null
                 }
+                val referralJob = async {
+                    if (address != null && session != null) {
+                        tradingRepo.loadReferral(address, session)
+                    } else null
+                }
                 val board = boardJob.await()
                 if (board != null) {
                     _leaderboard.value = LeaderboardUiState.Content(board)
@@ -1425,12 +1461,21 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     if (_points.value !is PointsUiState.Content) {
                         _points.value = PointsUiState.NotLinked
                     }
+                    if (_referral.value !is ReferralUiState.Content) {
+                        _referral.value = ReferralUiState.NotLinked
+                    }
                 } else {
                     val pts = pointsJob.await()
                     if (pts != null) {
                         _points.value = PointsUiState.Content(pts)
                     } else if (_points.value !is PointsUiState.Content) {
                         _points.value = PointsUiState.Error
+                    }
+                    val ref = referralJob.await()
+                    if (ref != null) {
+                        _referral.value = ReferralUiState.Content(ref)
+                    } else if (_referral.value !is ReferralUiState.Content) {
+                        _referral.value = ReferralUiState.Error
                     }
                 }
             }
@@ -1460,7 +1505,99 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         if (_points.value is PointsUiState.Error) {
             _points.value = PointsUiState.Loading
         }
+        if (_referral.value is ReferralUiState.Error) {
+            _referral.value = ReferralUiState.Loading
+        }
         viewModelScope.launch { refreshLeaderboardAndPoints() }
+    }
+
+    /**
+     * A referral link opened the app. The code is kept on this
+     * phone and one link open is counted. The wallet link page
+     * later sends the code in the link_wallet body.
+     */
+    fun captureReferralRef(url: String) {
+        val code = referralCodeFromUrl(url) ?: return
+        viewModelScope.launch {
+            referralRefStore.save(code)
+            tradingRepo.referralClick(code)
+        }
+    }
+
+    /** Cancels one open order after the user taps confirm. */
+    fun cancelOrder(order: OrderItem) {
+        val orderId = order.orderId?.takeIf { it.isNotBlank() } ?: return
+        if (_moneyBusy.value) return
+        val state = _tradingState.value
+        val session = tokens.tradingSession
+        if (state !is TradingState.Ready || session.isNullOrBlank()) {
+            _moneyMessage.value = "Link your wallet to Prognos Labs first."
+            _moneyMessageIsError.value = true
+            return
+        }
+        _moneyBusy.value = true
+        viewModelScope.launch {
+            try {
+                val result = tradingRepo.cancelOrder(state.address, session, orderId)
+                _moneyMessage.value = result.message
+                _moneyMessageIsError.value = !result.ok
+                loadTradingData(state.address, session)
+            } finally {
+                _moneyBusy.value = false
+            }
+        }
+    }
+
+    /** Claims winnings after the user taps confirm. A
+     * processing reply is polled until the claim settles or
+     * the checks run out. The words stay plain either way. */
+    fun claimWinnings(claim: ClaimItem) {
+        if (_moneyBusy.value) return
+        val state = _tradingState.value
+        val session = tokens.tradingSession
+        if (state !is TradingState.Ready || session.isNullOrBlank()) {
+            _moneyMessage.value = "Link your wallet to Prognos Labs first."
+            _moneyMessageIsError.value = true
+            return
+        }
+        _moneyBusy.value = true
+        viewModelScope.launch {
+            try {
+                val result = tradingRepo.claim(state.address, session, claim.id)
+                if (!result.ok) {
+                    _moneyMessage.value = result.message
+                    _moneyMessageIsError.value = true
+                    return@launch
+                }
+                if (result.status?.trim()?.lowercase() == "processing") {
+                    _moneyMessage.value = "Claim is processing."
+                    _moneyMessageIsError.value = false
+                    repeat(6) {
+                        delay(2000)
+                        val fresh = tradingRepo.loadClaims(state.address, session)
+                        if (fresh != null) {
+                            _claims.value = fresh
+                            val still = fresh.find { it.id == claim.id }
+                            if (still == null || !still.claimable &&
+                                still.status?.trim()?.lowercase() != "processing"
+                            ) {
+                                _moneyMessage.value = "Winnings claimed."
+                                loadTradingData(state.address, session)
+                                return@launch
+                            }
+                        }
+                    }
+                    _moneyMessage.value =
+                        "Claim is still processing. Check again in a moment."
+                } else {
+                    _moneyMessage.value = result.message
+                    _moneyMessageIsError.value = false
+                    loadTradingData(state.address, session)
+                }
+            } finally {
+                _moneyBusy.value = false
+            }
+        }
     }
 
     /**
@@ -1538,7 +1675,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         _tradeMessage.value = null
     }
 
-    fun placeOrder(marketId: String, tokenId: String, side: TradeSide, amount: String, onDone: (Boolean) -> Unit = {}) {
+    fun placeOrder(
+        marketId: String,
+        tokenId: String,
+        side: TradeSide,
+        amount: String,
+        onDone: (Boolean) -> Unit = {},
+        sendMarketId: Boolean = false
+    ) {
         // A double tap within the same frame could otherwise launch
         // two order coroutines before the busy flag landed, placing
         // two orders. The guard is checked first, before any work,
@@ -1578,7 +1722,8 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 // failure cannot become two orders.
                 val clientOrderId = clientOrderIds.idFor("$marketId|$tokenId|$side|$amount")
                 val result = tradingRepo.placeOrder(
-                    state.address, session, tokenId, side, amount, clientOrderId
+                    state.address, session, tokenId, side, amount, clientOrderId,
+                    marketId = if (sendMarketId) marketId else null
                 )
                 if (result.orderId != null || (result.error != null && !result.ambiguous)) {
                     clientOrderIds.clear()
@@ -2736,7 +2881,8 @@ private fun restartListening() {
             val tokenId: String,
             val side: TradeSide,
             val amount: String,
-            val onDone: (Boolean) -> Unit
+            val onDone: (Boolean) -> Unit,
+            val sendMarketId: Boolean = false
         ) : PendingBiometricTrade()
     }
 
@@ -2852,7 +2998,8 @@ private fun restartListening() {
         tokenId: String,
         side: TradeSide,
         amount: String,
-        onDone: (Boolean) -> Unit = {}
+        onDone: (Boolean) -> Unit = {},
+        sendMarketId: Boolean = false
     ) {
         if (_tradingState.value !is TradingState.Ready) {
             onDone(false)
@@ -2875,7 +3022,8 @@ private fun restartListening() {
                 tokenId = tokenId,
                 side = side,
                 amount = amount,
-                onDone = onDone
+                onDone = onDone,
+                sendMarketId = sendMarketId
             )
         )
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
@@ -2938,7 +3086,8 @@ private fun restartListening() {
                     pending.tokenId,
                     pending.side,
                     pending.amount,
-                    pending.onDone
+                    pending.onDone,
+                    sendMarketId = pending.sendMarketId
                 )
             }
         }
@@ -3310,7 +3459,12 @@ private fun restartListening() {
             // Remember which wallet this device asked to link, so the
             // return from the browser can only ever complete this link.
             tokens.pendingLinkAddress = address
-            val url = linkPageUrl(nonce)
+            val referralRef = try {
+                referralRefStore.ref.first()
+            } catch (e: Exception) {
+                null
+            }
+            val url = linkPageUrl(nonce, referralRef)
             _link.value = _link.value.copy(
                 linkUrl = url,
                 pendingAddress = normalizedWalletAddress(address),

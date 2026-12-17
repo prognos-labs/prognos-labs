@@ -796,6 +796,18 @@ enum class MarketCategory(val code: String, val label: String) {
     }
 }
 
+/** The referral code this phone arrived with, if any. It is
+ * kept until the wallet link sends it to the server, so a
+ * link opened before sign up still counts for the referrer. */
+class ReferralRefStore(private val context: Context) {
+    private val key = stringPreferencesKey("referral_ref")
+    val ref: Flow<String?> = context.dataStore.data.map { it[key] }
+
+    suspend fun save(code: String) {
+        context.dataStore.edit { it[key] = code }
+    }
+}
+
 class MarketCategoryStore(private val context: Context) {
     private val key = stringPreferencesKey("market_category")
     val category: Flow<MarketCategory> =

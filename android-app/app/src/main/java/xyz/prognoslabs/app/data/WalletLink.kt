@@ -49,11 +49,18 @@ fun walletAddressType(address: String): String =
     if (address.trim().startsWith("0x", ignoreCase = true)) "evm" else "solana"
 
 /** The browser URL that starts the link, carrying the fresh nonce. */
-fun linkPageUrl(nonce: String?): String {
+fun linkPageUrl(nonce: String?, referralRef: String? = null): String {
     val base = AppConfig.LINK_PAGE_URL
     if (nonce.isNullOrBlank()) return base
     val sep = if (base.contains("?")) "&" else "?"
-    return base + sep + "app_link_nonce=" + nonce.lowercase()
+    var url = base + sep + "app_link_nonce=" + nonce.lowercase()
+    val ref = cleanReferralCode(referralRef)
+    if (ref != null) {
+        // The link page sends ref in the link_wallet body, so
+        // the referral is tied to the wallet that signs.
+        url += "&ref=" + ref
+    }
+    return url
 }
 
 /** Parses the redirect the link page sends back: session + address. */

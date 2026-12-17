@@ -173,6 +173,9 @@ class MainActivity : FragmentActivity() {
 
     private fun handleLinkedReturn(intent: Intent?) {
         val url = intent?.dataString ?: return
+        // A referral link carries ref. Keep the code and count
+        // the open, whatever screen the link was aimed at.
+        vm.captureReferralRef(url)
         if (isLinkedReturnUrl(url)) vm.handleLinkedReturn(url)
     }
 }

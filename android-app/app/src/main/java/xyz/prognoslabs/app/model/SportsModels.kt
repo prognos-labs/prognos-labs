@@ -62,7 +62,12 @@ data class SportsMarketDto(
     @SerializedName("best_bid") val bestBid: Any? = null,
     @SerializedName("best_ask") val bestAsk: Any? = null,
     val outcomes: List<SportsOutcomeDto>? = null,
-    @SerializedName("accepting_orders") val acceptingOrders: Boolean? = null
+    @SerializedName("accepting_orders") val acceptingOrders: Boolean? = null,
+    @SerializedName("end_date") val endDate: Any? = null,
+    @SerializedName("end_time") val endTime: Any? = null,
+    @SerializedName("close_time") val closeTime: Any? = null,
+    @SerializedName("game_end_time") val gameEndTime: Any? = null,
+    @SerializedName("expires_at") val expiresAt: Any? = null
 )
 
 data class SportsMarketsResponse(val items: List<SportsMarketDto>? = null)
@@ -102,8 +107,14 @@ fun SportsEventDto.toSportsEvent(): SportsEvent? {
     )
 }
 
-/** One priced row inside a sports market card. */
-data class SportsPriceRow(val label: String, val price: Double?)
+/** One priced row inside a sports market card. The token id is
+ * the outcome token a buy order spends on. It stays off screen. */
+data class SportsPriceRow(
+    val label: String,
+    val price: Double?,
+    val tokenId: String? = null,
+    val outcome: String = label
+)
 
 /**
  * One sports market, ready to render. Rows already carry the shown
@@ -118,8 +129,52 @@ data class SportsMarket(
     val heading: String,
     val type: String,
     val closed: Boolean,
-    val rows: List<SportsPriceRow>
+    val rows: List<SportsPriceRow>,
+    val acceptingOrders: Boolean = true,
+    val endSec: Long = 0L
 )
+
+/** Market end in epoch seconds from a number or an ISO time. */
+fun sportsEndSec(vararg values: Any?): Long {
+    for (value in values) {
+        val number = parseNum(value)
+        if (number != null && number > 1000000000) {
+            return if (number > 100000000000) (number / 1000).toLong() else number.toLong()
+        }
+        val text = sportsText(value).trim()
+        if (text.isNotEmpty()) {
+            try {
+                return java.time.Instant.parse(text).epochSecond
+            } catch (e: Exception) {
+            }
+            try {
+                return java.time.OffsetDateTime.parse(text).toEpochSecond()
+            } catch (e: Exception) {
+            }
+        }
+    }
+    return 0L
+}
+
+/**
+ * Whether one sports outcome button may trade now. Only
+ * moneyline, child moneyline and totals markets trade. The
+ * market must be open, taking orders, carry a token, and end
+ * more than 180 seconds from now. The server rechecks all of
+ * this before it accepts the order.
+ */
+fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Boolean =
+    sportsAllowedType(market.type) && !market.closed && market.acceptingOrders &&
+        market.id.isNotBlank() && !row.tokenId.isNullOrBlank() &&
+        market.endSec > nowSec + 180
+
+/** What a winning sports buy pays back, before any fee. */
+fun sportsPayout(amountUsdt: Double?, price: Double?): Double? {
+    if (amountUsdt == null || price == null) return null
+    if (!amountUsdt.isFinite() || !price.isFinite()) return null
+    if (amountUsdt <= 0 || price <= 0 || price > 1) return null
+    return amountUsdt / price
+}
 
 fun sportsAllowedType(type: String?): Boolean =
     type == "moneyline" || type == "child_moneyline" || type == "totals"
@@ -133,14 +188,27 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
     val questionText = sportsText(question)
     val rows: List<SportsPriceRow>
     val heading: String
+    val tokens = (outcomes ?: emptyList()).map { it.tokenId?.takeIf { t -> t.isNotBlank() } }
     if (labels.firstOrNull() == "Yes") {
         heading = questionText.ifBlank { group }
-        rows = listOf(SportsPriceRow(group.ifBlank { "Yes" }, ask))
+        rows = listOf(
+            SportsPriceRow(
+                label = group.ifBlank { "Yes" },
+                price = ask,
+                tokenId = tokens.getOrNull(0),
+                outcome = "Yes"
+            )
+        )
     } else {
         heading = group.ifBlank { questionText }
         val prices = listOf(bid, ask)
         rows = labels.take(2).mapIndexed { i, label ->
-            SportsPriceRow(label.ifBlank { "Outcome" }, prices.getOrNull(i))
+            SportsPriceRow(
+                label = label.ifBlank { "Outcome" },
+                price = prices.getOrNull(i),
+                tokenId = tokens.getOrNull(i),
+                outcome = label.ifBlank { "Outcome" }
+            )
         }
     }
     if (rows.isEmpty()) return null
@@ -150,6 +218,8 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         heading = heading,
         type = sportsMarketType ?: "",
         closed = closed == true,
-        rows = rows
+        rows = rows,
+        acceptingOrders = acceptingOrders != false,
+        endSec = sportsEndSec(endDate, endTime, closeTime, gameEndTime, expiresAt)
     )
 }
