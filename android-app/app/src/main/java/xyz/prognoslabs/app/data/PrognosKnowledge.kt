@@ -173,7 +173,7 @@ fun platformAnswer(lowerText: String, language: VoiceLanguage = VoiceLanguage.EN
                 "You receive at least the amount minus the fee."
         // "How do I deposit?"
         t.contains("deposit") ->
-            "Deposits are USDT on BSC, onchain, through your own wallet. You sign the deposit " +
+            "Minimum deposit is 3 USDT. Deposits are USDT on BSC, onchain, through your own wallet. You sign the deposit " +
                 "from your wallet, and the funds stay yours."
         // "When is the launch?" / "When do wallet submissions close?"
         t.contains("launch") || t.contains("go live") || t.contains("submission") ->

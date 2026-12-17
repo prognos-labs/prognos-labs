@@ -296,7 +296,7 @@ class V1148Test {
 
     @Test
     fun amountValidationChecksMinimumAndBalance() {
-        assertEquals("Minimum trade is 5 USDT.", orderAmountErrorForBalance("4", 100.0))
+        assertEquals("Minimum trade is 3 USDT.", orderAmountErrorForBalance("4", 100.0))
         assertEquals(
             "That amount is above your trading balance.",
             orderAmountErrorForBalance("50", 20.0)

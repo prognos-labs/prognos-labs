@@ -22,6 +22,12 @@ import xyz.prognoslabs.app.model.sportsEventsToJson
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsPairSane
 import xyz.prognoslabs.app.model.sportsPlaceholderBook
+import xyz.prognoslabs.app.data.MIN_BUY_USDT
+import xyz.prognoslabs.app.data.MIN_DEPOSIT_USDT
+import xyz.prognoslabs.app.data.depositAmountError
+import xyz.prognoslabs.app.data.estimatedShares
+import xyz.prognoslabs.app.data.orderAmountError
+import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
 import xyz.prognoslabs.app.model.sportsTradeable
 
 /** v1.1.57 parity gate: placeholder guard, pair sanity, book, cache, copy. */
@@ -126,5 +132,25 @@ class V1157ParityTest {
         assertFalse(footer.contains("@prognos_labs"))
         assertFalse(footer.contains(">Markets</button>"))
         assertFalse(footer.contains(">News</button>"))
+    }
+
+    @Test fun minimumDepositAndTradeAre3Usdt() {
+        assertEquals(3.0, MIN_BUY_USDT, 0.0001)
+        assertEquals(3.0, MIN_DEPOSIT_USDT, 0.0001)
+        assertEquals("Minimum deposit is 3 USDT.", depositAmountError(2.99))
+        assertNull(depositAmountError(3.0))
+        assertEquals("Minimum trade is 3 USDT.", orderAmountError("2.99"))
+        assertNull(orderAmountError("3"))
+        assertNull(orderAmountError("3.00"))
+    }
+
+    @Test fun exactMinimumAtHighPriceFromQuote() {
+        // 3 USDT at 99c quotes 3 whole shares costing 2.97 USDT; the exact
+        // entered minimum still passes, it is not rechecked against quote cost.
+        assertEquals(3L, estimatedShares(3.0, 0.99))
+        assertTrue(tradeAmountMeetsMinimum(3.0, price = 0.99))
+        assertTrue(tradeAmountMeetsMinimum(3.0, price = 0.97))
+        assertFalse(tradeAmountMeetsMinimum(2.99, price = 0.99))
+        assertNull(orderAmountError("3"))
     }
 }

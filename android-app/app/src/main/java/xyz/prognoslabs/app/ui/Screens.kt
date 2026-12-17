@@ -796,7 +796,7 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 BalanceCard(
                     title = "Trading balance",
-                    note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
+                    note = if (TradingLock.depositsOpen) "Minimum deposit 3 USDT. Minimum trade 3 USDT." else "Deposits open with trading.",
                     balanceText = balanceText,
                     balanceLoading = !tradingDataLoaded,
                     balanceFallback = balanceFallback,
@@ -3670,7 +3670,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             )
         }
         // The amount is validated here, before the button can fire:
-        // shape, the 5 USDT minimum, and the trading balance. An
+        // shape, the 3 USDT minimum, and the trading balance. An
         // amount that cannot trade shows why and the button stays
         // off, so it never costs a fingerprint.
         val amountError = orderAmountErrorForBalance(amount, balance)

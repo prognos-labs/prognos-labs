@@ -247,10 +247,23 @@ fun orderAmountError(amount: String): String? {
 }
 
 /** The minimum buy, in USDT. Sells are exempt. */
-const val MIN_BUY_USDT = 5.0
+const val MIN_BUY_USDT = 3.0
+const val MIN_DEPOSIT_USDT = 3.0
+
+/** v1.1.57: exact minimum counts. At a high quote price the whole-share
+ * quote can cost under 3 USDT (3 USDT at 99c = 3 shares = 2.97 USDT);
+ * the entered amount is what the minimum checks, not the quoted cost. */
+fun tradeAmountMeetsMinimum(amountUsd: Double, price: Double? = null): Boolean =
+    amountUsd >= MIN_BUY_USDT - 1e-9
+
+fun depositAmountError(amountUsd: Double?): String? = when {
+    amountUsd == null || amountUsd.isNaN() -> "Enter a deposit amount."
+    amountUsd < MIN_DEPOSIT_USDT - 1e-9 -> "Minimum deposit is 3 USDT."
+    else -> null
+}
 
 /**
- * The full pre-trade amount check: shape, the 5 USDT minimum for
+ * The full pre-trade amount check: shape, the 3 USDT minimum for
  * buys, and the trading balance when it is known. Runs before the
  * biometric prompt, so an amount that cannot trade never costs
  * the user a fingerprint. Close orders sell shares, so the
@@ -264,7 +277,7 @@ fun orderAmountErrorForBalance(
     orderAmountError(amount)?.let { return it }
     if (isClose) return null
     val v = amount.trim().toDouble()
-    if (v < MIN_BUY_USDT) return "Minimum trade is 5 USDT."
+    if (tradeAmountMeetsMinimum(v) == false) return "Minimum trade is 3 USDT."
     if (tradingBalance != null && tradingBalance.isFinite() && v > tradingBalance) {
         return "That amount is above your trading balance."
     }
