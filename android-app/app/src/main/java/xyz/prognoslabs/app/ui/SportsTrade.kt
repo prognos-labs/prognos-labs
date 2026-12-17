@@ -230,7 +230,7 @@ fun SportsDetail(
                 })
                 Spacer(modifier = Modifier.height(10.dp))
                 val liveBookUsable = bookReady?.let { sportsLiveBookUsable(it.bestBid, it.bestAsk) } == true
-            OrderBookTable(book = bookReady?.book, outcomeLabel = chosen.row.label, loading = sportsBook is SportsBookState.Loading, error = sportsBook is SportsBookState.Error)
+            OrderBookTable(book = bookReady?.book, outcomeLabel = chosen.row.label, loading = sportsBook is SportsBookState.Loading, error = sportsBook is SportsBookState.Unavailable)
                 if (bookReady != null && liveBookUsable == false) { Text("No price yet.", fontSize = 13.sp, color = c.grey) }
                 OutlinedTextField(
                     value = amount,

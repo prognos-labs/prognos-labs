@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import xyz.prognoslabs.app.data.fmtPct
 import xyz.prognoslabs.app.model.BookResponse
 import xyz.prognoslabs.app.model.OrderBookSide
 import xyz.prognoslabs.app.model.OrderBookState
