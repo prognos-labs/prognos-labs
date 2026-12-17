@@ -3531,11 +3531,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Order book")
         Spacer(modifier = Modifier.height(12.dp))
-        OrderBookTable(
-            detail.bookUp,
-            detail.bookDown,
-            loading = detail.loading && detail.bookUp == null && detail.bookDown == null
-        )
+        OrderBookTable(book = if (selectedSide == TradeSide.UP) detail.bookUp else detail.bookDown, outcomeLabel = if (selectedSide == TradeSide.UP) "Up" else "Down", loading = detail.loading)
         Spacer(modifier = Modifier.height(24.dp))
         // Buy Up GREEN / Buy Down RED segmented control, inline.
         // Both sides buy the chosen outcome token for the amount;

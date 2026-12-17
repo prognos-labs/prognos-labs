@@ -54,6 +54,7 @@ import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.sportsBookFresh
 import xyz.prognoslabs.app.model.sportsPayout
+import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsTradeable
 
 private data class SportsPick(val market: SportsMarket, val row: SportsPriceRow)
@@ -228,6 +229,9 @@ fun SportsDetail(
                     }
                 })
                 Spacer(modifier = Modifier.height(10.dp))
+                val liveBookUsable = bookReady?.let { sportsLiveBookUsable(it.bestBid, it.bestAsk) } == true
+            OrderBookTable(book = bookReady?.book, outcomeLabel = chosen.row.label, loading = sportsBook is SportsBookState.Loading, error = sportsBook is SportsBookState.Error)
+                if (bookReady != null && liveBookUsable == false) { Text("No price yet.", fontSize = 13.sp, color = c.grey) }
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = sanitizeAmountInput(it) },
@@ -246,7 +250,8 @@ fun SportsDetail(
                     ((quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0) <= 0.0 ||
                         (bookReady?.bestAsk ?: Double.MAX_VALUE) <=
                         (quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0))
-                val tradeable = TradingLock.sportsTradingOpen &&
+
+                val tradeable = TradingLock.sportsTradingOpen && liveBookUsable &&
                     sportsTradeable(chosen.market, chosen.row, nowSec) &&
                     bookFresh && quoteUsable
                 Button(

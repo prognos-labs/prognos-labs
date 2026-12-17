@@ -24,6 +24,8 @@ import xyz.prognoslabs.app.model.MarketsResponse
 import xyz.prognoslabs.app.model.NewsFeed
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.sportsEventsFromJson
+import xyz.prognoslabs.app.model.sportsEventsToJson
 import xyz.prognoslabs.app.model.toSportsEvent
 import xyz.prognoslabs.app.model.toSportsMarket
 import xyz.prognoslabs.app.model.TickerAsset
@@ -127,9 +129,8 @@ class Repository(
         }
     }
 
-    // Sports caches live in memory only, separate from the crypto
-    // markets cache. Sports data is never written into the crypto
-    // disk cache.
+    // Sports has its own disk-cache keys for cold-start paint,
+    // separate from the crypto markets cache.
     private val sportsEventsCache = mutableMapOf<String, Pair<Long, List<SportsEvent>>>()
     private val sportsMarketsCache = mutableMapOf<String, Pair<Long, List<SportsMarket>>>()
 
@@ -139,6 +140,10 @@ class Repository(
      * failure or on an empty reply. Throws only when no data exists
      * anywhere, same rule as loadMarkets.
      */
+    /** Last sports list from disk, for cold-start paint. Empty if none. */
+    suspend fun cachedSportsEvents(tag: String): List<SportsEvent> =
+        try { diskCache?.loadSports(tag).orEmpty() } catch (e: Exception) { emptyList() }
+
     suspend fun loadSportsEvents(tag: String): List<SportsEvent> {
         val now = System.currentTimeMillis()
         sportsEventsCache[tag]?.let { (at, list) ->
@@ -154,6 +159,7 @@ class Repository(
                 sportsEventsCache[tag]?.second ?: parsed
             } else {
                 sportsEventsCache[tag] = System.currentTimeMillis() to parsed
+                try { diskCache?.saveSports(tag, parsed) } catch (e: Exception) { }
                 parsed
             }
         } catch (e: Exception) {
@@ -284,6 +290,7 @@ class MarketDiskCache(private val context: Context) {
     private val marketsAtKey = longPreferencesKey("cached_markets_at_ms")
     private val tickerJsonKey = stringPreferencesKey("cached_ticker_json")
     private val tickerAtKey = longPreferencesKey("cached_ticker_at_ms")
+    private fun sportsJsonKey(tag: String) = stringPreferencesKey("cached_sports_" + tag + "_json")
 
     suspend fun saveMarkets(markets: List<Market>) = withContext(Dispatchers.IO) {
         val json = marketsResponseToJson(MarketsResponse(markets.map { it.toDto() }))
@@ -294,6 +301,15 @@ class MarketDiskCache(private val context: Context) {
         val prefs = context.dataStore.data.first()
         val items = marketsResponseFromJson(prefs[marketsJsonKey])?.items ?: return@withContext null
         items.mapNotNull { it.toMarket() }.ifEmpty { null }
+    }
+
+    suspend fun saveSports(tag: String, events: List<SportsEvent>) = withContext(Dispatchers.IO) {
+        context.dataStore.edit { it[sportsJsonKey(tag)] = sportsEventsToJson(events) }
+    }
+
+    suspend fun loadSports(tag: String): List<SportsEvent> = withContext(Dispatchers.IO) {
+        val prefs = context.dataStore.data.first()
+        sportsEventsFromJson(prefs[sportsJsonKey(tag)])
     }
 
     suspend fun saveTicker(ticker: List<TickerAsset>) = withContext(Dispatchers.IO) {

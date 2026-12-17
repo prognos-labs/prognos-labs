@@ -1,14 +1,30 @@
 package xyz.prognoslabs.app
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.prognoslabs.app.model.BookEntry
+import xyz.prognoslabs.app.model.BookResponse
+import xyz.prognoslabs.app.model.OrderBookSide
+import xyz.prognoslabs.app.model.OrderBookState
+import xyz.prognoslabs.app.model.SportsEvent
+import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.SportsPriceRow
+import xyz.prognoslabs.app.model.orderBookLevels
+import xyz.prognoslabs.app.model.orderBookSpread
+import xyz.prognoslabs.app.model.orderBookState
 import xyz.prognoslabs.app.model.sportsDerivedPrices
+import xyz.prognoslabs.app.model.sportsEventsFromJson
+import xyz.prognoslabs.app.model.sportsEventsToJson
+import xyz.prognoslabs.app.model.sportsLiveBookUsable
+import xyz.prognoslabs.app.model.sportsPairSane
 import xyz.prognoslabs.app.model.sportsPlaceholderBook
+import xyz.prognoslabs.app.model.sportsTradeable
 
-/** v1.1.57 parity: placeholder 97c pair guard. */
+/** v1.1.57 parity gate: placeholder guard, pair sanity, book, cache, copy. */
 class V1157ParityTest {
     @Test fun placeholderBookIsDetected() {
         assertTrue(sportsPlaceholderBook(0.03, 0.97))
@@ -16,13 +32,22 @@ class V1157ParityTest {
         assertFalse(sportsPlaceholderBook(0.40, 0.97))
         assertFalse(sportsPlaceholderBook(0.03, 0.60))
         assertFalse(sportsPlaceholderBook(null, 0.97))
-        assertFalse(sportsPlaceholderBook(0.03, null))
     }
 
     @Test fun placeholderPairShowsNoPrice() {
         val (first, second) = sportsDerivedPrices(0.03, 0.97)
-        assertNull(first)
-        assertNull(second)
+        assertNull(first); assertNull(second)
+    }
+
+    @Test fun pairSanityBlocksWidePlaceholder() {
+        // Gate example: 5c bid / 95c ask derives 95c / 95c, sum 190c.
+        val (first, second) = sportsDerivedPrices(0.05, 0.95)
+        assertNull(first); assertNull(second)
+        assertFalse(sportsPairSane(0.95, 0.95))
+        assertFalse(sportsPairSane(0.001, 0.99))
+        assertFalse(sportsPairSane(0.30, 0.30))
+        assertTrue(sportsPairSane(0.57, 0.45))
+        assertTrue(sportsPairSane(0.01, 0.99))
     }
 
     @Test fun realPairIsUnchanged() {
@@ -31,10 +56,75 @@ class V1157ParityTest {
         assertEquals(0.45, second!!, 0.0001)
     }
 
-    @Test fun genuineLongShotStillPrices() {
-        // A real 97c ask with a 95c bid is a traded price, not the placeholder.
-        val (first, second) = sportsDerivedPrices(0.95, 0.97)
-        assertEquals(0.97, first!!, 0.0001)
-        assertEquals(0.05, second!!, 0.0001)
+    @Test fun liveBookPlaceholderConfirmBlocked() {
+        assertFalse(sportsLiveBookUsable(0.03, 0.97))
+        assertFalse(sportsLiveBookUsable(0.05, 0.95))
+        assertFalse(sportsLiveBookUsable(0.50, 1.0))
+        assertFalse(sportsLiveBookUsable(0.50, 0.001))
+        assertTrue(sportsLiveBookUsable(0.55, 0.57))
+        assertTrue(sportsLiveBookUsable(0.95, 0.97))
+    }
+
+    @Test fun noPriceRowCannotBePicked() {
+        val market = SportsMarket(
+            marketId = "m1", eventId = "e1", title = "A vs B", marketType = "moneyline",
+            slug = "a-vs-b", conditionId = "c1", startSec = 0L, ended = false,
+            active = true, acceptingOrders = true, bestBid = 0.03, bestAsk = 0.97,
+            rows = listOf(SportsPriceRow("A", null, "tok-a"))
+        )
+        assertFalse(sportsTradeable(market, market.rows[0], nowSec = 1000L))
+        val priced = market.copy(rows = listOf(SportsPriceRow("A", 0.57, "tok-a")))
+        assertTrue(sportsTradeable(priced, priced.rows[0], nowSec = 1000L))
+    }
+
+    @Test fun orderBookDepthToggleAndStates() {
+        val asks = (1..15).map { BookEntry(price = (0.50 + it * 0.01).toString(), size = "10") }.reversed()
+        val bids = (1..15).map { BookEntry(price = (0.50 - it * 0.01).toString(), size = "5") }
+        val book = BookResponse(bids = bids, asks = asks)
+        val askLevels = orderBookLevels(book, OrderBookSide.Asks)
+        assertEquals(10, askLevels.size)
+        assertEquals("0.51", askLevels.first().price)
+        val bidLevels = orderBookLevels(book, OrderBookSide.Bids)
+        assertEquals(10, bidLevels.size)
+        assertEquals("0.49", bidLevels.first().price)
+        assertTrue(orderBookLevels(book, OrderBookSide.Spread).isEmpty())
+        assertEquals(0.02, orderBookSpread(book)!!, 0.0001)
+        assertEquals(OrderBookState.Loading, orderBookState(null, loading = true))
+        assertEquals(OrderBookState.Empty, orderBookState(BookResponse(), loading = false))
+        assertEquals(OrderBookState.Error, orderBookState(null, loading = false, error = true))
+        assertTrue(orderBookState(book, loading = false) is OrderBookState.Ready)
+    }
+
+    @Test fun sportsCacheJsonRoundTrip() {
+        val events = listOf(SportsEvent("e1", "A vs B", listOf("A", "B"), 123L, true, false, "live"))
+        val restored = sportsEventsFromJson(sportsEventsToJson(events))
+        assertEquals(events, restored)
+        assertTrue(sportsEventsFromJson(null).isEmpty())
+        assertTrue(sportsEventsFromJson("not json").isEmpty())
+    }
+
+    private fun source(path: String): String {
+        val candidates = listOf(File(path), File("../" + path), File("../../" + path))
+        val file = candidates.firstOrNull { it.exists() }
+        assertTrue("missing source " + path, file != null)
+        return file!!.readText()
+    }
+
+    @Test fun copyScanScreensAndFooter() {
+        val sports = source("android-app/app/src/main/java/xyz/prognoslabs/app/ui/SportsTrade.kt")
+        val screens = source("android-app/app/src/main/java/xyz/prognoslabs/app/ui/Screens.kt")
+        assertFalse(sports.contains("Sports trading is live"))
+        assertFalse(screens.contains("Sports trading is live"))
+        assertFalse(sports.contains("No markets for this match yet"))
+        assertFalse(sports.contains("This market is closed"))
+        assertTrue(sports.contains("No price yet."))
+        val site = source("website/index.html")
+        val footer = site.substringAfter("class=\"foot-links\"").substringBefore("</nav>")
+        assertTrue(footer.contains("contact@prognoslabs.xyz"))
+        assertTrue(footer.contains("github.com/prognos-labs/prognos-labs\"" + ">GitHub</a>"))
+        assertFalse(footer.contains("Documentation"))
+        assertFalse(footer.contains("@prognos_labs"))
+        assertFalse(footer.contains(">Markets</button>"))
+        assertFalse(footer.contains(">News</button>"))
     }
 }

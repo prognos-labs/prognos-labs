@@ -1,5 +1,8 @@
 package xyz.prognoslabs.app.model
 
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+
 import com.google.gson.annotations.SerializedName
 
 /**
@@ -171,7 +174,7 @@ fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Bo
         !market.closed &&
         market.id.isNotBlank() &&
         !row.tokenId.isNullOrBlank() &&
-        (row.price == null || sportsValidPrice(row.price)) &&
+        row.price != null && row.price in 0.01..0.99 &&
         market.endSec > nowSec + 180
 
 /** A tradeable price sits strictly between 0 and 1. */
@@ -190,16 +193,35 @@ fun sportsValidPrice(price: Double?): Boolean =
 internal fun sportsPlaceholderBook(bestBid: Double?, bestAsk: Double?): Boolean =
     bestBid != null && bestAsk != null && bestBid <= 0.03 && bestAsk >= 0.97
 
+/** v1.1.57 pair sanity: each side 1c..99c and the pair sums to 80c..125c.
+ * A 5c bid / 95c ask derives 95c / 95c (sum 190c) and is blocked. */
+internal fun sportsPairSane(first: Double?, second: Double?): Boolean =
+    first != null && second != null &&
+        first in 0.01..0.99 && second in 0.01..0.99 &&
+        (first + second) in 0.8..1.25
+
+internal fun sportsLiveBookUsable(bestBid: Double?, bestAsk: Double?): Boolean {
+    if (bestAsk == null || bestAsk !in 0.01..0.99) return false
+    if (sportsPlaceholderBook(bestBid, bestAsk)) return false
+    val second = bestBid?.takeIf { it > 0.0 && it < 1.0 }?.let { 1.0 - it }
+    return second == null || sportsPairSane(bestAsk, second)
+}
+
 fun sportsDerivedPrices(bid: Double?, ask: Double?): Pair<Double?, Double?> {
     if (sportsPlaceholderBook(bid, ask)) return null to null
-    val first = ask?.takeIf { sportsValidPrice(it) }
-    val second = bid?.let { 1.0 - it }?.takeIf { sportsValidPrice(it) }
+    val first = ask?.takeIf { it in 0.01..0.99 }
+    val second = bid?.let { 1.0 - it }?.takeIf { it in 0.01..0.99 }
+    if (first != null && second != null && sportsPairSane(first, second) == false) return null to null
     return first to second
 }
 
 /** Lowest ask in a per token book that can be traded. */
 fun sportsBestAsk(prices: List<Double?>): Double? =
     prices.filterNotNull().filter { sportsValidPrice(it) }.minOrNull()
+
+/** Highest bid in a per token book that can be traded. */
+fun sportsBestBid(prices: List<Double?>): Double? =
+    prices.filterNotNull().filter { sportsValidPrice(it) }.maxOrNull()
 
 /** True when a book read is younger than 180 seconds. */
 fun sportsBookFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
@@ -231,7 +253,7 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         rows = listOf(
             SportsPriceRow(
                 label = group.ifBlank { "Yes" },
-                price = ask?.takeIf { sportsValidPrice(it) && !sportsPlaceholderBook(bid, ask) },
+                price = ask?.takeIf { sportsLiveBookUsable(bid, ask) },
                 tokenId = tokens.getOrNull(0),
                 outcome = "Yes"
             )
@@ -264,4 +286,19 @@ fun SportsMarketDto.toSportsMarket(): SportsMarket? {
         endSec = sportsEndSec(endDate, endTime, closeTime, gameEndTime, expiresAt),
         enableOrderBook = enableOrderBook
     )
+}
+
+
+/** v1.1.57 cold-start paint: sports events as JSON for the disk cache. */
+fun sportsEventsToJson(events: List<SportsEvent>): String = Gson().toJson(events)
+
+fun sportsEventsFromJson(json: String?): List<SportsEvent> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+        val type = object : TypeToken<List<SportsEvent>>() {}.type
+        val parsed: List<SportsEvent>? = Gson().fromJson(json, type)
+        parsed.orEmpty().filter { it.id.isNotBlank() && it.title.isNotBlank() }
+    } catch (e: Exception) {
+        emptyList()
+    }
 }

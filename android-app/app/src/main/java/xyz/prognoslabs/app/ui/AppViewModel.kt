@@ -58,6 +58,7 @@ import xyz.prognoslabs.app.data.MarketCategoryStore
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.sportsBestAsk
+import xyz.prognoslabs.app.model.sportsBestBid
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
@@ -374,7 +375,7 @@ fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: Lan
 sealed interface SportsBookState {
     data object Idle : SportsBookState
     data class Loading(val tokenId: String) : SportsBookState
-    data class Ready(val tokenId: String, val bestAsk: Double, val fetchedAtMs: Long) : SportsBookState
+    data class Ready(val tokenId: String, val bestAsk: Double, val fetchedAtMs: Long, val bestBid: Double? = null, val book: BookResponse? = null) : SportsBookState
     data class Unavailable(val tokenId: String) : SportsBookState
 }
 /** Fee quote state for the sports panel. */
@@ -409,6 +410,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _sports.value = _sports.value.copy(loading = true, error = false)
         viewModelScope.launch {
             try {
+                // v1.1.57 cold-start paint: show the disk-cached sports list
+                // immediately, then replace it with the network result below.
+                if (_sports.value.events.isEmpty()) {
+                    val cached = repo.cachedSportsEvents("sports") + repo.cachedSportsEvents("esports")
+                    if (cached.isNotEmpty()) {
+                        _sports.value = _sports.value.copy(loading = false, error = false, events = cached.distinctBy { it.id })
+                    }
+                }
                 // v1.1.57 first paint: fetch both tags in parallel and publish
                 // sports as soon as it lands, instead of waiting for esports.
                 val sportsDeferred = async { repo.loadSportsEvents("sports") }
@@ -1581,7 +1590,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _sportsBook.value = if (bestAsk == null) {
                 SportsBookState.Unavailable(tokenId)
             } else {
-                SportsBookState.Ready(tokenId, bestAsk, System.currentTimeMillis())
+                SportsBookState.Ready(tokenId, bestAsk, System.currentTimeMillis(), sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() }), book)
             }
         }
     }
