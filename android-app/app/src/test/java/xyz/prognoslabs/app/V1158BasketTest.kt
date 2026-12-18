@@ -29,6 +29,11 @@ class V1158BasketTest {
         price = 0.5
     )
 
+    @Test fun versionIs1158() {
+        assertEquals(68, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.58", BuildConfig.VERSION_NAME)
+    }
+
     @Test fun basketHoldsManyPicks() {
         var picks = emptyList<BasketPick>()
         for (i in 1..3) {
