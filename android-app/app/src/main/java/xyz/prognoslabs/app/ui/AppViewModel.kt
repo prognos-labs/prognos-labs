@@ -64,6 +64,7 @@ import xyz.prognoslabs.app.model.BasketAddOutcome
 import xyz.prognoslabs.app.model.BasketPick
 import xyz.prognoslabs.app.model.basketAdd
 import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipQuoteFillable
 import xyz.prognoslabs.app.model.basketPickTradeable
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.BasketQuoteBlock
@@ -399,13 +400,17 @@ sealed interface FeeQuoteState {
     data class Ready(val tokenId: String, val amount: String, val quote: FeeQuote) : FeeQuoteState
     data class Error(val tokenId: String, val amount: String) : FeeQuoteState
 }
-/** One slip pick's fee quote: the shares it fills and when it was read. */
+/**
+ * One slip pick's fee quote: the shares it fills, what it
+ * costs, and when it was read.
+ */
 data class SlipQuote(
     val tokenId: String,
     val amount: String,
     val shares: Double?,
     val fillable: Boolean,
-    val fetchedAtMs: Long
+    val fetchedAtMs: Long,
+    val cost: Double? = null
 )
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
@@ -563,12 +568,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             state.address, session, pick.tokenId, amount, pick.marketId
                         )
                     }
+                    val shares = quote?.shares?.toDoubleOrNull()
+                    val cost = quote?.cost?.toDoubleOrNull()
                     SlipQuote(
                         tokenId = pick.tokenId,
                         amount = amount,
-                        shares = quote?.shares?.toDoubleOrNull(),
-                        fillable = quote?.fillable == true,
-                        fetchedAtMs = System.currentTimeMillis()
+                        shares = shares,
+                        fillable = basketSlipQuoteFillable(
+                            quote?.fullyFillable,
+                            shares,
+                            quote?.fillableShares?.toDoubleOrNull(),
+                            cost,
+                            amount.toDoubleOrNull()
+                        ),
+                        fetchedAtMs = System.currentTimeMillis(),
+                        cost = cost
                     )
                 }
             }.map { it.await() }
@@ -645,8 +659,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             state.address, session, pick.tokenId, amountEach, pick.marketId
         ) ?: return failed
         val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
-        if (!quote.fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return failed
         val amountValue = amountEach.trim().toDoubleOrNull() ?: return failed
+        val fillable = basketSlipQuoteFillable(
+            quote.fullyFillable,
+            quote.shares.toDoubleOrNull(),
+            quote.fillableShares.toDoubleOrNull(),
+            quote.cost.toDoubleOrNull(),
+            amountValue
+        )
+        if (!fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return failed
         if (!tradeAmountMeetsMinimum(amountValue, quote.price.toDoubleOrNull())) {
             return BasketQuoteResult(BasketQuoteBlock.BELOW_MINIMUM, quote, bestAsk)
         }
