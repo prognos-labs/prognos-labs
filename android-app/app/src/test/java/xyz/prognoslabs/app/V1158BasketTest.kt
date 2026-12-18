@@ -191,6 +191,21 @@ class V1158BasketTest {
         assertNull(basketTotalWinningUsdt(emptyList()))
         // One unavailable pick turns the total into a dash.
         assertNull(basketTotalWinningUsdt(listOf(8.0, null)))
+        // Wins round down to whole cents so the total matches the rows.
+        assertEquals(10.0, basketSlipWinUsdt(shares = 10.005, fillable = true, fresh = true)!!, 0.0001)
+        assertEquals(10.99, basketSlipWinUsdt(shares = 10.999, fillable = true, fresh = true)!!, 0.0001)
+        assertEquals(10.29, basketSlipWinUsdt(shares = 10.29, fillable = true, fresh = true)!!, 0.0001)
+        // A quote is fresh only under 15 seconds old.
+        val now = 1_000_000L
+        assertTrue(basketSlipQuoteFresh(now - 14_999, now))
+        assertFalse(basketSlipQuoteFresh(now - 15_000, now))
+        assertFalse(basketSlipQuoteFresh(now - 20_000, now))
+        assertFalse(basketSlipQuoteFresh(0, now))
+        assertEquals(15, basketSlipQuoteSecondsLeft(now, now))
+        assertEquals(1, basketSlipQuoteSecondsLeft(now - 14_100, now))
+        assertEquals(0, basketSlipQuoteSecondsLeft(now - 15_000, now))
+        assertEquals(0, basketSlipQuoteSecondsLeft(now - 30_000, now))
+        assertEquals(15, basketSlipQuoteSecondsLeft(now + 1_000, now))
     }
 
     @Test fun quoteBlockAbortsEveryPick() {
