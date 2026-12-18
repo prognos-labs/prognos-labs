@@ -246,11 +246,11 @@ fun SportsBasketPanel(
                 color = slipInk, modifier = Modifier.weight(1f)
             )
             if (basket.isNotEmpty()) {
-                TextAction(text = "Clear", color = slipGrey) { vm.clearBasket() }
+                TextAction(text = "Clear", color = slipGrey, onClick = { vm.clearBasket() })
             }
-            TextAction(text = if (expanded) "Hide" else "Show", color = slipGrey) {
+            TextAction(text = if (expanded) "Hide" else "Show", color = slipGrey, onClick = {
                 expanded = !expanded
-            }
+            })
         }
         if (expanded && basket.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
@@ -395,12 +395,12 @@ fun SportsBasketPanel(
                         fontSize = 13.sp, color = slipGrey
                     )
                 }
-                TextAction(text = "Refresh price", color = slipGrey, center = false) {
+                TextAction(text = "Refresh price", color = slipGrey, center = false, onClick = {
                     vm.loadSportsBook(activePick.tokenId)
                     if (amountError == null) {
                         vm.loadFeeQuote(activePick.marketId, activePick.tokenId, amount)
                     }
-                }
+                })
                 Spacer(modifier = Modifier.height(8.dp))
                 if (activeMarket != null) {
                     OrderBookTable(
