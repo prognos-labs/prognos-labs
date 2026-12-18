@@ -60,6 +60,13 @@ import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.sportsBestAsk
 import xyz.prognoslabs.app.model.sportsBestBid
 import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.BasketAddOutcome
+import xyz.prognoslabs.app.model.BasketPick
+import xyz.prognoslabs.app.model.basketAdd
+import xyz.prognoslabs.app.model.basketAmountError
+import xyz.prognoslabs.app.model.basketPickTradeable
+import xyz.prognoslabs.app.model.basketRemove
+import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
 import xyz.prognoslabs.app.data.SESSION_EXPIRED_MESSAGE
@@ -483,6 +490,129 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeSportsEvent() {
         _sports.value = _sports.value.copy(selected = null, markets = emptyList())
+    }
+
+    // v1.1.58 sports basket: picks from several events, one per
+    // event, placed as separate trades. No combined odds.
+    private val _sportsBasket = MutableStateFlow<List<BasketPick>>(emptyList())
+    val sportsBasket: StateFlow<List<BasketPick>> = _sportsBasket.asStateFlow()
+
+    fun addBasketPick(pick: BasketPick): BasketAddOutcome {
+        val result = basketAdd(_sportsBasket.value, pick)
+        _sportsBasket.value = result.picks
+        return result.outcome
+    }
+
+    fun removeBasketPick(eventId: String) {
+        _sportsBasket.value = basketRemove(_sportsBasket.value, eventId)
+    }
+
+    fun clearBasket() {
+        _sportsBasket.value = emptyList()
+    }
+
+    /**
+     * Places the basket after one biometric confirmation. Every
+     * pick then trades on its own: its own book check, fee quote
+     * and order, at the amount each. Nothing is combined.
+     */
+    fun requestBasketOrders(amountEach: String) {
+        if (_tradeBusy.value) return
+        if (_tradingState.value !is TradingState.Ready) {
+            _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
+            _tradeMessageIsError.value = true
+            return
+        }
+        if (!TradingLock.sportsTradingOpen) {
+            _tradeMessage.value = "Sports trading is closed."
+            _tradeMessageIsError.value = true
+            return
+        }
+        val picks = _sportsBasket.value
+        val amountError = basketAmountError(amountEach, picks.size, _balance.value)
+        if (amountError != null) {
+            _tradeMessage.value = amountError
+            _tradeMessageIsError.value = true
+            return
+        }
+        val requestId = ++pendingBiometricRequestId
+        setPendingBiometricTrade(
+            PendingBiometricTrade.Basket(picks = picks, amountEach = amountEach)
+        )
+        _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
+    }
+
+    private fun executeBasketOrders(picks: List<BasketPick>, amountEach: String) {
+        if (_tradeBusy.value) return
+        _tradeBusy.value = true
+        viewModelScope.launch {
+            try {
+                var placed = 0
+                val failed = mutableListOf<String>()
+                for (pick in picks) {
+                    if (placeBasketPick(pick, amountEach)) {
+                        placed++
+                        _sportsBasket.value = basketRemove(_sportsBasket.value, pick.eventId)
+                    } else {
+                        failed += pick.outcomeLabel
+                    }
+                }
+                _tradeMessage.value = when {
+                    failed.isEmpty() -> "Basket placed: $placed separate trades. Check your positions for fills."
+                    placed == 0 -> "No basket trades placed. Check the prices and try again."
+                    else -> "Basket placed $placed of ${picks.size} trades. Not placed: ${failed.joinToString()}"
+                }
+                _tradeMessageIsError.value = failed.isNotEmpty()
+            } finally {
+                _tradeBusy.value = false
+            }
+        }
+    }
+
+    /**
+     * One basket pick as one trade, with the same live book and
+     * fee quote gates as the single sports trade. A pick that
+     * cannot trade now returns false and stays in the basket;
+     * an accepted order is never retried, so it cannot double.
+     */
+    private suspend fun placeBasketPick(pick: BasketPick, amountEach: String): Boolean {
+        val state = _tradingState.value
+        if (state !is TradingState.Ready) return false
+        val session = tokens.tradingSession
+        if (session.isNullOrBlank()) return false
+        if (!TradingLock.sportsTradingOpen) return false
+        if (!basketPickTradeable(pick, System.currentTimeMillis() / 1000)) return false
+        if (orderAmountErrorForBalance(amountEach, _balance.value) != null) return false
+        val book = runCatching { repo.loadBook(pick.tokenId) }.getOrNull() ?: return false
+        val bestAsk = book.asks?.let { asks ->
+            sportsBestAsk(asks.map { it.price?.toDoubleOrNull() })
+        } ?: return false
+        val bestBid = sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() })
+        if (!sportsLiveBookUsable(bestBid, bestAsk)) return false
+        val quote = tradingRepo.loadFeeQuote(
+            state.address, session, pick.tokenId, amountEach, pick.marketId
+        ) ?: return false
+        val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
+        if (!quote.fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return false
+        val clientOrderId = clientOrderIds.idFor(
+            "${pick.marketId}|${pick.tokenId}|${TradeSide.UP}|$amountEach"
+        )
+        val result = tradingRepo.placeOrder(
+            state.address, session, pick.tokenId, TradeSide.UP, amountEach, clientOrderId,
+            marketId = pick.marketId
+        )
+        if (result.orderId != null || (result.error != null && !result.ambiguous)) {
+            clientOrderIds.clear()
+        }
+        return when (orderFillOutcome(result)) {
+            OrderFillOutcome.FAILED, OrderFillOutcome.NO_FILL -> false
+            OrderFillOutcome.FILLED,
+            OrderFillOutcome.PARTIAL,
+            OrderFillOutcome.ACCEPTED_UNCONFIRMED -> {
+                loadTradingData(state.address, session)
+                true
+            }
+        }
     }
     val watchlist = WatchlistStore(app)
     private val tokens = TokenStore(app)
@@ -3019,6 +3149,12 @@ private fun restartListening() {
     data class BiometricTradeRequest(val requestId: Long)
 
     private sealed class PendingBiometricTrade {
+        data class Basket(
+            val picks: List<BasketPick>,
+            val amountEach: String
+        ) : PendingBiometricTrade()
+
+
         data class Voice(
             val order: VoiceOrder,
             val marketId: String,
@@ -3034,6 +3170,8 @@ private fun restartListening() {
             val onDone: (Boolean) -> Unit,
             val sendMarketId: Boolean = false
         ) : PendingBiometricTrade()
+
+
     }
 
     private val _biometricTradeRequest = MutableSharedFlow<BiometricTradeRequest>(extraBufferCapacity = 1)
@@ -3204,6 +3342,10 @@ private fun restartListening() {
                     _tradeMessageIsError.value = true
                     pending.onDone(false)
                 }
+                is PendingBiometricTrade.Basket -> {
+                    _tradeMessage.value = refusal
+                    _tradeMessageIsError.value = true
+                }
             }
             return
         }
@@ -3224,12 +3366,17 @@ private fun restartListening() {
                     _tradeMessageIsError.value = true
                     pending.onDone(false)
                 }
+                is PendingBiometricTrade.Basket -> {
+                    _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
+                    _tradeMessageIsError.value = true
+                }
             }
             return
         }
 
         when (pending) {
             is PendingBiometricTrade.Voice -> executeConfirmedVoiceOrder(pending)
+            is PendingBiometricTrade.Basket -> executeBasketOrders(pending.picks, pending.amountEach)
             is PendingBiometricTrade.Tapped -> {
                 placeOrder(
                     pending.marketId,
