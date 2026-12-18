@@ -1,7 +1,7 @@
 package xyz.prognoslabs.app.model
 
 import java.util.Locale
-import kotlin.math.floor
+import kotlin.math.round
 
 /**
  * v1.1.58 sports basket: the user collects picks from several
@@ -171,24 +171,17 @@ const val SLIP_QUOTE_FRESH_MS = 15_000L
 fun basketSlipQuoteFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
     fetchedAtMs > 0 && nowMs - fetchedAtMs in 0 until SLIP_QUOTE_FRESH_MS
 
-/** Whole seconds of freshness a slip fee quote has left. */
-fun basketSlipQuoteSecondsLeft(fetchedAtMs: Long, nowMs: Long): Long {
-    val leftMs = SLIP_QUOTE_FRESH_MS - (nowMs - fetchedAtMs)
-    if (fetchedAtMs <= 0 || leftMs <= 0) return 0
-    return ((leftMs + 999) / 1000).coerceAtMost(SLIP_QUOTE_FRESH_MS / 1000)
-}
 
 /**
  * What one pick wins if it wins, from its fee quote: the
  * shares the quote fills, paid out at 1 USDT a share and
- * rounded down to whole cents, so the slip never shows
- * more than the quote fills. Only a fresh quote that fills
+ * rounded to whole cents. Only a fresh quote that fills
  * in full counts; a thin or stale quote wins nothing.
  */
 fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? {
     val filled = shares ?: return null
     if (!fillable || !fresh || !filled.isFinite() || filled <= 0.0) return null
-    return floor(filled * 100 + 1e-9) / 100
+    return round(filled * 100) / 100
 }
 
 /**
@@ -204,4 +197,68 @@ fun basketTotalWinningUsdt(wins: List<Double?>): Double? {
         total += win ?: return null
     }
     return total
+}
+/**
+ * True when a fee quote fills the whole stake: the server
+ * says the fill is full (or, on older replies, the fillable
+ * shares cover the quoted shares), the shares are real, and
+ * the cost is a real charge no higher than the stake.
+ */
+fun basketSlipQuoteFillable(
+    fullyFillable: Boolean?,
+    shares: Double?,
+    fillableShares: Double?,
+    cost: Double?,
+    amount: Double?
+): Boolean {
+    val filled = shares ?: return false
+    if (!filled.isFinite() || filled <= 0.0) return false
+    val full = fullyFillable ?: ((fillableShares ?: 0.0) >= filled)
+    if (!full) return false
+    if (cost != null) {
+        if (!cost.isFinite() || cost <= 0.0) return false
+        if (amount == null || !amount.isFinite() || cost > amount + 0.01) return false
+    }
+    return true
+}
+
+/**
+ * The multiplier a quote really pays: shares per USDT of
+ * cost, after the fee. Null without a real quote.
+ */
+fun basketEffectiveMultiplier(shares: Double?, cost: Double?): Double? {
+    val filled = shares ?: return null
+    val paid = cost ?: return null
+    if (!filled.isFinite() || !paid.isFinite() || filled <= 0.0 || paid <= 0.0) return null
+    return filled / paid
+}
+
+/** The slip heading: the pick count in plain words. */
+fun basketSlipTitle(count: Int): String = when {
+    count <= 0 -> "Slip"
+    count == 1 -> "Slip · 1 pick"
+    else -> "Slip · " + count + " picks"
+}
+
+/**
+ * What the slip costs in total from fresh quotes: the sum
+ * of the separate costs. Null while any pick has no fresh,
+ * fully fillable quote.
+ */
+fun basketSlipTotalCost(costs: List<Double?>): Double? {
+    if (costs.isEmpty()) return null
+    var total = 0.0
+    for (cost in costs) {
+        val value = cost ?: return null
+        if (!value.isFinite() || value <= 0.0) return null
+        total += value
+    }
+    return total
+}
+
+/** True when the balance cannot cover what the slip needs. */
+fun basketSlipNeedsDeposit(balance: Double?, needed: Double?): Boolean {
+    if (balance == null || needed == null) return false
+    if (!balance.isFinite() || !needed.isFinite() || needed <= 0.0) return false
+    return balance + 1e-9 < needed
 }
