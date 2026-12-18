@@ -15,7 +15,8 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 67
+        versionCode = 68
+        // v1.1.58: sports v2 list rows (team left, one multiplier button right, no cents, no payout line) and the sports basket: many picks, one per event, max 10, separate trades at 3 USDT or more each, no combined odds.
         // v1.1.52: voice speed. Adaptive endpointing on the
         // speech span (400 ms short answers, 450/700/1000 ms by
         // turn length), speculative transcription on long turns,
@@ -56,7 +57,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.57"
+        versionName = "1.1.58"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.

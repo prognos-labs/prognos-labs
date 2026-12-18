@@ -3288,8 +3288,9 @@ fun SportsSection(vm: AppViewModel) {
             }
         }
         else -> {
+            Column(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad),
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenPad),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { Spacer(modifier = Modifier.height(4.dp)) }
@@ -3297,6 +3298,8 @@ fun SportsSection(vm: AppViewModel) {
                     SportsEventCard(event) { vm.openSportsEvent(event) }
                 }
                 item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
+            SportsBasketPanel(vm = vm)
             }
         }
     }

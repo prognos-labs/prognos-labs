@@ -1,6 +1,8 @@
 package xyz.prognoslabs.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,50 +24,70 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import xyz.prognoslabs.app.data.TradeSide
+import kotlinx.coroutines.delay
 import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.TradingState
-import kotlinx.coroutines.delay
-import xyz.prognoslabs.app.data.fmtCents
-import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.fmtMultiplier
-import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.fmtUsdWhole
+import xyz.prognoslabs.app.data.formatUsdtAmount
+import xyz.prognoslabs.app.data.minimumTradeAmount
 import xyz.prognoslabs.app.data.sanitizeAmountInput
+import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
+import xyz.prognoslabs.app.model.BASKET_MAX_PICKS
+import xyz.prognoslabs.app.model.BASKET_MIN_AMOUNT_USDT
+import xyz.prognoslabs.app.model.BasketAddOutcome
+import xyz.prognoslabs.app.model.BasketPick
 import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
-import xyz.prognoslabs.app.model.sportsBookFresh
-import xyz.prognoslabs.app.model.sportsPayout
+import xyz.prognoslabs.app.model.basketPickForEvent
+import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipQuoteFresh
+import xyz.prognoslabs.app.model.basketEffectiveMultiplier
+import xyz.prognoslabs.app.model.basketPickTradeable
+import xyz.prognoslabs.app.model.basketSlipAnyUnavailable
+import xyz.prognoslabs.app.model.basketSlipNeedsDeposit
+import xyz.prognoslabs.app.model.basketSlipTitle
+import xyz.prognoslabs.app.model.basketSlipTotalCost
+import xyz.prognoslabs.app.model.basketSlipWinUsdt
+import xyz.prognoslabs.app.model.basketTotal
+import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsTradeable
 
-private data class SportsPick(val market: SportsMarket, val row: SportsPriceRow)
-
 /**
- * Sports event detail with live trading (v1.1.56). Picking an
- * outcome only fills the panel. The order is placed when the
- * user taps the confirm button and passes the biometric gate.
- * Voice never trades sports.
+ * Sports event detail (v1.1.58). The list rows are the sports
+ * v2 rows: the team on the left and one multiplier button on
+ * the right. Tapping a row or its multiplier adds that
+ * outcome to the slip (one pick per event) and opens the
+ * market in the slip sheet; tapping the picked row again
+ * takes it off. The slip sheet places every pick as its own
+ * trade after the biometric gate. Voice never trades sports.
  */
 @Composable
 fun SportsDetail(
@@ -75,18 +98,10 @@ fun SportsDetail(
     onBack: () -> Unit
 ) {
     val c = appColors()
-    val balance by vm.balance.collectAsState()
-    val tradingState by vm.tradingState.collectAsState()
-    val tradeBusy by vm.tradeBusy.collectAsState()
-    val tradeMessage by vm.tradeMessage.collectAsState()
-    val tradeIsError by vm.tradeMessageIsError.collectAsState()
-    val defaultAmount by vm.defaultTradeAmount.collectAsState()
-    val sportsBook by vm.sportsBook.collectAsState()
-    val sportsBooks by vm.sportsBooks.collectAsState()
-    val feeQuote by vm.feeQuote.collectAsState()
-    var pick by remember(event.id) { mutableStateOf<SportsPick?>(null) }
-    var amount by remember(defaultAmount) { mutableStateOf(defaultAmount) }
+    val basket by vm.sportsBasket.collectAsState()
+    var basketNotice by remember(event.id) { mutableStateOf<String?>(null) }
     val nowSec = System.currentTimeMillis() / 1000
+    val eventPick = basketPickForEvent(basket, event.id)
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -129,11 +144,28 @@ fun SportsDetail(
                 else -> items(markets, key = { it.id + it.heading }) { market ->
                     SportsMarketCard(
                         market = market,
-                        selected = pick?.market?.id == market.id,
-                        selectedLabel = pick?.row?.label,
+                        selected = eventPick?.marketId == market.id,
+                        selectedLabel = eventPick?.outcomeLabel,
                         nowSec = nowSec,
                         onPick = { row ->
-                            pick = SportsPick(market, row)
+                            val outcome = vm.toggleBasketPick(
+                                BasketPick(
+                                    eventId = event.id,
+                                    eventLabel = event.teamsLine,
+                                    marketId = market.id,
+                                    marketHeading = market.heading,
+                                    outcomeLabel = row.label,
+                                    tokenId = row.tokenId.orEmpty(),
+                                    price = row.price,
+                                    marketClosed = market.closed,
+                                    marketEndSec = market.endSec
+                                )
+                            )
+                            basketNotice = if (outcome == BasketAddOutcome.FULL) {
+                                "Your slip is full. Remove a pick to add another."
+                            } else {
+                                null
+                            }
                             row.tokenId?.let { vm.loadSportsBook(it) }
                         }
                     )
@@ -141,182 +173,400 @@ fun SportsDetail(
             }
             item { Spacer(modifier = Modifier.height(8.dp)) }
         }
-        Column(
-            modifier = Modifier.fillMaxWidth()
-                .padding(horizontal = ScreenPad).padding(vertical = 12.dp)
-        ) {
-            val chosen = pick
-            if (chosen == null) {
-                Text(
-                    "Pick an outcome to trade.",
-                    fontSize = 15.sp, color = c.grey
-                )
+        SportsBasketPanel(
+            vm = vm,
+            notice = basketNotice,
+            activeMarket = markets.firstOrNull { it.id == basket.lastOrNull()?.marketId }
+        )
+    }
+}
+
+/**
+ * The slip sheet: a black panel with the picks, what each
+ * pick wins, the total winning, and the order book and fee
+ * for the latest pick. A win only counts from a fee quote
+ * under 15 seconds old that fills in full; a thin pick
+ * reads Unavailable, and a loading, stale or wallet-less
+ * pick reads a dash. Quotes read themselves again when they age out. The
+ * button is Deposit while the balance is short, and the
+ * wallet setup while no wallet is linked.
+ * Every pick is placed as a separate trade, so there are
+ * no combined odds here.
+ */
+@Composable
+fun SportsBasketPanel(
+    vm: AppViewModel,
+    notice: String? = null,
+    activeMarket: SportsMarket? = null
+) {
+    val c = appColors()
+    val basket by vm.sportsBasket.collectAsState()
+    val balance by vm.balance.collectAsState()
+    val tradingState by vm.tradingState.collectAsState()
+    val tradeBusy by vm.tradeBusy.collectAsState()
+    val tradeMessage by vm.tradeMessage.collectAsState()
+    val tradeIsError by vm.tradeMessageIsError.collectAsState()
+    val defaultAmount by vm.defaultTradeAmount.collectAsState()
+    val sportsBook by vm.sportsBook.collectAsState()
+    val sportsBooks by vm.sportsBooks.collectAsState()
+    val feeQuote by vm.feeQuote.collectAsState()
+    val slipQuotes by vm.sportsSlipQuotes.collectAsState()
+    var amount by remember(defaultAmount) {
+        mutableStateOf(
+            if ((defaultAmount.toDoubleOrNull() ?: 0.0) < BASKET_MIN_AMOUNT_USDT) {
+                "3"
             } else {
-                val amountError = orderAmountErrorForBalance(amount, balance, price = chosen.row.price)
-                val tokenId = chosen.row.tokenId.orEmpty()
-            LaunchedEffect(chosen.market.id) { vm.loadSportsBooks(chosen.market.rows.mapNotNull { it.tokenId }) }
-                LaunchedEffect(tokenId, amount) {
-                    if (amountError == null && tokenId.isNotBlank()) {
-                        delay(400)
-                        vm.loadFeeQuote(chosen.market.id, tokenId, amount)
-                    }
-                }
-                val bookReady = (sportsBook as? SportsBookState.Ready)
-                    ?.takeIf { it.tokenId == tokenId }
-                val bookFresh = bookReady != null &&
-                    sportsBookFresh(bookReady.fetchedAtMs, System.currentTimeMillis())
-                val livePrice = bookReady?.bestAsk ?: chosen.row.price
-                val payout = sportsPayout(amount.toDoubleOrNull(), livePrice)
-                val quoteReady = (feeQuote as? FeeQuoteState.Ready)
-                    ?.takeIf { it.tokenId == tokenId && it.amount == amount }
-                Text(
-                    "Buy " + chosen.row.label,
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                val priceText = listOfNotNull(
-                    fmtMultiplier(livePrice), fmtCents(livePrice)
-                ).joinToString(" \u00b7 ")
-                if (priceText.isNotEmpty()) {
-                    Text(priceText, fontSize = 14.sp, color = c.grey)
-                }
-                if (payout != null) {
-                    Text(
-                        "Pays about " + String.format(Locale.US, "%.2f", payout) +
-                            " USDT if it wins.",
-                        fontSize = 14.sp, color = c.grey
-                    )
-                }
-                when {
-                    quoteReady != null -> {
-                        val quote = quoteReady.quote
+                defaultAmount
+            }
+        )
+    }
+    var expanded by remember { mutableStateOf(true) }
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    if (basket.isEmpty() && tradeMessage == null && notice == null) return
+
+    val slipInk = Color.White
+    val slipGrey = Color(0xFFB8BDC4)
+    val slipError = Color(0xFFFF8A80)
+    val slipOk = Color(0xFF8FE3A8)
+    val activePick = basket.lastOrNull()
+    val pickMinimums = basket.map { minimumTradeAmount(it.price) }
+    val amountError = basketSlipAmountError(amount, pickMinimums, balance)
+    val amountValue = amount.toDoubleOrNull()
+    val quotes = basket.map { pick ->
+        slipQuotes[pick.tokenId]?.takeIf { it.amount == amount }
+    }
+    val tradeable = basket.map { basketPickTradeable(it, nowMs / 1000) }
+    val wins = quotes.mapIndexed { index, quote ->
+        if (!tradeable[index]) {
+            null
+        } else {
+            basketSlipWinUsdt(
+                quote?.shares,
+                quote?.fillable == true,
+                quote != null && basketSlipQuoteFresh(quote.fetchedAtMs, nowMs)
+            )
+        }
+    }
+    val staleQuoteAt = quotes.filterNotNull()
+        .filter { !basketSlipQuoteFresh(it.fetchedAtMs, nowMs) }
+        .minOfOrNull { it.fetchedAtMs }
+
+    LaunchedEffect(expanded, basket.isNotEmpty()) {
+        if (!expanded || basket.isEmpty()) return@LaunchedEffect
+        while (true) {
+            delay(1000)
+            nowMs = System.currentTimeMillis()
+        }
+    }
+    LaunchedEffect(activeMarket?.id) {
+        activeMarket?.let { market ->
+            vm.loadSportsBooks(market.rows.mapNotNull { it.tokenId })
+        }
+    }
+    LaunchedEffect(activePick?.tokenId) {
+        activePick?.tokenId?.takeIf { it.isNotBlank() }?.let { vm.loadSportsBook(it) }
+    }
+    LaunchedEffect(activePick?.tokenId, amount, amountError) {
+        val pick = activePick
+        if (pick != null && pick.tokenId.isNotBlank() && amountError == null) {
+            delay(400)
+            vm.loadFeeQuote(pick.marketId, pick.tokenId, amount)
+        }
+    }
+    LaunchedEffect(basket.map { it.tokenId }, amount, amountError) {
+        if (basket.isNotEmpty() && amountError == null) {
+            delay(400)
+            vm.loadSlipQuotes(amount)
+        }
+    }
+    LaunchedEffect(staleQuoteAt, amount, amountError) {
+        if (staleQuoteAt != null && amountError == null && basket.isNotEmpty()) {
+            vm.loadSlipQuotes(amount)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().background(Color.Black)
+            .padding(horizontal = ScreenPad).padding(vertical = 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                basketSlipTitle(basket.size),
+                fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                color = slipInk, modifier = Modifier.weight(1f)
+            )
+            if (basket.isNotEmpty()) {
+                TextAction(text = "Clear", color = slipGrey, onClick = { vm.clearBasket() })
+            }
+            TextAction(text = if (expanded) "Hide" else "Show", color = slipGrey, onClick = {
+                expanded = !expanded
+            })
+        }
+        if (expanded && basket.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            basket.forEachIndexed { index, pick ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Fee " + fmtUsdWhole(quote.fee) + " USDT",
-                            fontSize = 14.sp, color = c.grey
+                            pick.outcomeLabel, fontSize = 15.sp, color = slipInk,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            "You get " + quote.shares + " shares",
-                            fontSize = 14.sp, color = c.grey
-                        )
-                        Text(
-                            "Pays " + fmtUsdWhole(quote.shares) + " USDT if it wins.",
-                            fontSize = 14.sp, color = c.grey
-                        )
-                        if (!quote.fillable) {
+                        val pickMinimum = minimumTradeAmount(pick.price)
+                        if (amountValue != null && amountValue < pickMinimum) {
                             Text(
-                                "Only " + quote.fillableShares +
-                                    " shares can fill now. Tap refresh price.",
-                                fontSize = 13.sp, color = c.ask
+                                "Min " + formatUsdtAmount(pickMinimum) + " USDT",
+                                fontSize = 12.sp, color = slipGrey
                             )
                         }
                     }
-                    feeQuote is FeeQuoteState.Error -> Text(
-                        "Fee quote unavailable. Tap refresh price.",
-                        fontSize = 13.sp, color = c.ask
-                    )
-                    else -> Text(
-                        "Getting your fee quote.",
-                        fontSize = 13.sp, color = c.grey
-                    )
-                }
-                if (!bookFresh) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        val quote = quotes[index]
+                        val win = wins[index]
+                        val multiplier = if (win != null) {
+                            basketEffectiveMultiplier(quote?.shares, quote?.cost ?: amountValue)
+                        } else {
+                            null
+                        }
+                        Text(
+                            multiplier?.let {
+                                "×" + String.format(Locale.US, "%.2f", it)
+                            } ?: "-",
+                            fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                            color = slipInk
+                        )
+                        Text(
+                            when {
+                                !tradeable[index] -> "Unavailable"
+                                win != null -> "Win " +
+                                    String.format(Locale.US, "%.2f", win) + " USDT"
+                                quote != null && !quote.fillable &&
+                                    basketSlipQuoteFresh(quote.fetchedAtMs, nowMs) ->
+                                    "Unavailable"
+                                else -> "Win -"
+                            },
+                            fontSize = 12.sp, color = slipGrey
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        "Live price needs a refresh before you can trade.",
-                        fontSize = 13.sp, color = c.grey
+                        "Remove", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        color = slipError,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Remove " + pick.outcomeLabel
+                            ) { vm.removeBasketPick(pick.eventId) }
+                            .padding(vertical = 12.dp, horizontal = 4.dp)
                     )
                 }
-                TextAction(text = "Refresh price", onClick = {
-                    vm.loadSportsBook(tokenId)
+            }
+            if (basket.size >= BASKET_MAX_PICKS) {
+                Text("Slip full (10 picks).", fontSize = 13.sp, color = slipGrey)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = amount,
+                onValueChange = { amount = sanitizeAmountInput(it) },
+                label = { Text("Stake") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = slipInk,
+                    unfocusedTextColor = slipInk,
+                    focusedLabelColor = slipGrey,
+                    unfocusedLabelColor = slipGrey,
+                    focusedBorderColor = slipInk,
+                    unfocusedBorderColor = slipGrey,
+                    cursorColor = slipInk
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (amount.isNotBlank() && amountError != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(amountError, fontSize = 13.sp, color = slipError)
+            }
+            val total = basketTotal(amountValue, basket.size)
+            val totalWinning = basketTotalWinningUsdt(wins)
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (totalWinning != null) {
+                        "Total winning " +
+                            String.format(Locale.US, "%.2f", totalWinning) + " USDT"
+                    } else {
+                        "Total winning -"
+                    },
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (activePick != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                val bookReady = (sportsBook as? SportsBookState.Ready)
+                    ?.takeIf { it.tokenId == activePick.tokenId }
+                val quoteReady = (feeQuote as? FeeQuoteState.Ready)
+                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
+                val quoteError = (feeQuote as? FeeQuoteState.Error)
+                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
+                if (quoteReady != null) {
+                    val quote = quoteReady.quote
+                    Text(
+                        "Fee " + fmtUsdWhole(quote.fee) + " USDT",
+                        fontSize = 14.sp, color = slipGrey
+                    )
+                    val quotePrice = quote.price.toDoubleOrNull()
+                    if (amountValue != null &&
+                        !tradeAmountMeetsMinimum(amountValue, quotePrice)
+                    ) {
+                        Text(
+                            "This pick needs at least " +
+                                formatUsdtAmount(minimumTradeAmount(quotePrice)) +
+                                " USDT at its quote price.",
+                            fontSize = 13.sp, color = slipError
+                        )
+                    }
+                    if (!quote.fillable) {
+                        Text(
+                            "Only " + quote.fillableShares +
+                                " shares can fill now. Tap refresh price.",
+                            fontSize = 13.sp, color = slipError
+                        )
+                    }
+                } else if (quoteError != null) {
+                    Text(
+                        "Fee quote unavailable. Tap refresh price.",
+                        fontSize = 13.sp, color = slipError
+                    )
+                }
+                TextAction(text = "Refresh price", color = slipGrey, center = false, onClick = {
+                    vm.loadSportsBook(activePick.tokenId)
                     if (amountError == null) {
-                        vm.loadFeeQuote(chosen.market.id, tokenId, amount)
+                        vm.loadFeeQuote(activePick.marketId, activePick.tokenId, amount)
+                        vm.loadSlipQuotes(amount)
                     }
                 })
-                Spacer(modifier = Modifier.height(10.dp))
-                val liveBookUsable = bookReady?.let { sportsLiveBookUsable(it.bestBid, it.bestAsk) } == true
-            OrderBookTable(
-                outcomes = chosen.market.rows.map { row ->
-                    val state = row.tokenId?.let { sportsBooks[it] }
-                    OrderBookOutcome(
-                        label = row.label,
-                        book = (state as? SportsBookState.Ready)?.book,
-                        loading = state == null || state is SportsBookState.Loading,
-                        error = state is SportsBookState.Unavailable
-                    )
-                },
-                initialOutcomeIndex = chosen.market.rows.indexOf(chosen.row).coerceAtLeast(0)
-            )
-                if (bookReady != null && liveBookUsable == false) { Text("No price yet.", fontSize = 13.sp, color = c.grey) }
-                OutlinedTextField(
-                    value = amount,
-                    onValueChange = { amount = sanitizeAmountInput(it) },
-                    label = { Text("Amount (USDT)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (amount.isNotBlank() && amountError != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(amountError, fontSize = 13.sp, color = c.ask)
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                val ready = tradingState is TradingState.Ready
-                val quoteUsable = quoteReady != null && quoteReady.quote.fillable &&
-                    ((quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0) <= 0.0 ||
-                        (bookReady?.bestAsk ?: Double.MAX_VALUE) <=
-                        (quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0))
-
-                val tradeable = TradingLock.sportsTradingOpen && liveBookUsable &&
-                    sportsTradeable(chosen.market, chosen.row, nowSec) &&
-                    bookFresh && quoteUsable
-                Button(
-                    onClick = {
-                        vm.requestTappedOrder(
-                            marketId = chosen.market.id,
-                            tokenId = chosen.row.tokenId.orEmpty(),
-                            side = TradeSide.UP,
-                            amount = amount,
-                            sendMarketId = true
-                        )
-                    },
-                    enabled = ready && tradeable && !tradeBusy && amountError == null,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.primary,
-                        contentColor = c.onPrimary,
-                        disabledContainerColor = c.surface2,
-                        disabledContentColor = c.grey
-                    )
-                ) {
-                    Text(
-                        when {
-                            tradeBusy -> "Placing order."
-                            !tradeable -> if (quoteReady != null && !quoteReady.quote.fillable) {
-                                "Not enough shares to fill"
-                            } else if (!bookFresh || quoteReady == null) {
-                                "Refresh price to trade"
-                            } else {
-                                "Trading is closed for this outcome."
-                            }
-                            !ready -> "Link wallet to trade"
-                            else -> "Buy " + chosen.row.label + " for " + amount + " USDT"
-                        },
-                        fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (tradeMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
+                if (activeMarket != null) {
+                    OrderBookTable(
+                        outcomes = activeMarket.rows.map { row ->
+                            val state = row.tokenId?.let { sportsBooks[it] }
+                            OrderBookOutcome(
+                                label = row.label,
+                                book = (state as? SportsBookState.Ready)?.book,
+                                loading = state == null || state is SportsBookState.Loading,
+                                error = state is SportsBookState.Unavailable
+                            )
+                        },
+                        initialOutcomeIndex = activeMarket.rows
+                            .indexOfFirst { it.tokenId == activePick.tokenId }
+                            .coerceAtLeast(0)
+                    )
+                } else {
+                    OrderBookTable(
+                        outcomeLabel = activePick.outcomeLabel,
+                        book = bookReady?.book,
+                        loading = bookReady == null &&
+                            sportsBook !is SportsBookState.Unavailable,
+                        error = (sportsBook as? SportsBookState.Unavailable)
+                            ?.tokenId == activePick.tokenId
+                    )
+                }
+                val liveBookUsable = bookReady?.let {
+                    sportsLiveBookUsable(it.bestBid, it.bestAsk)
+                } == true
+                if (bookReady != null && !liveBookUsable) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("No price yet.", fontSize = 13.sp, color = slipGrey)
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            val ready = tradingState is TradingState.Ready
+            val freshCosts = quotes.map { quote ->
+                quote?.takeIf {
+                    it.fillable && basketSlipQuoteFresh(it.fetchedAtMs, nowMs)
+                }?.cost
+            }
+            val needed = basketSlipTotalCost(freshCosts) ?: total
+            val needsDeposit = ready && basketSlipNeedsDeposit(balance, needed)
+            val anyUnavailable = basketSlipAnyUnavailable(
+                tradeable,
+                quotes.map { quote ->
+                    quote != null && !quote.fillable &&
+                        basketSlipQuoteFresh(quote.fetchedAtMs, nowMs)
+                }
+            )
+            Button(
+                onClick = {
+                    if (ready && !needsDeposit) {
+                        vm.requestBasketOrders(amount)
+                    } else {
+                        vm.openTradingSite()
+                    }
+                },
+                enabled = !tradeBusy && when {
+                    !ready -> tradingState !is TradingState.Unreachable
+                    needsDeposit -> TradingLock.depositsOpen
+                    else -> amountError == null && !anyUnavailable
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary,
+                    disabledContainerColor = Color(0xFF2A2A2A),
+                    disabledContentColor = slipGrey
+                )
+            ) {
                 Text(
-                    tradeMessage!!, fontSize = 14.sp,
-                    color = if (tradeIsError) c.ask else c.bid
+                    when {
+                        tradeBusy -> "Placing trades."
+                        tradingState is TradingState.NotLinked -> "Link wallet to trade"
+                        tradingState is TradingState.Linked -> "Finish linking to trade"
+                        !ready -> "Trading unavailable. Try again"
+                        needsDeposit -> "Deposit"
+                        total != null -> "Place " + basket.size +
+                            (if (basket.size == 1) " trade · " else " trades · ") +
+                            String.format(Locale.US, "%.2f", total) + " USDT"
+                        basket.size == 1 -> "Place 1 trade"
+                        else -> "Place " + basket.size + " trades"
+                    },
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+        if (notice != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(notice, fontSize = 14.sp, color = slipError)
+        }
+        if (tradeMessage != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                tradeMessage!!, fontSize = 14.sp,
+                color = if (tradeIsError) slipError else slipOk
+            )
         }
     }
 }
 
+/**
+ * One sports market as v2 list rows on a white card: the team
+ * on the left, one multiplier button on the right. No cents,
+ * no outcome numbers, no payout line. The whole row is the
+ * tap target: tapping it picks the outcome and opens the
+ * market in the slip sheet. The picked row carries a black
+ * outline and bold team text, and tapping it again takes
+ * the pick off the slip.
+ */
 @Composable
 fun SportsMarketCard(
     market: SportsMarket,
@@ -345,44 +595,60 @@ fun SportsMarketCard(
                 val tradeable = TradingLock.sportsTradingOpen &&
                     sportsTradeable(market, row, nowSec)
                 val isPicked = selected && selectedLabel == row.label
-                OutlinedButton(
-                    onClick = { onPick(row) },
-                    enabled = tradeable,
-                    modifier = Modifier.fillMaxWidth()
-                        .padding(vertical = 4.dp).heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(
-                        if (isPicked) 2.dp else 1.dp,
-                        if (isPicked) c.primary else c.border
-                    ),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = c.ink,
-                        disabledContentColor = c.grey
-                    )
+                val multiplier = fmtMultiplier(row.price)
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        .then(
+                            if (isPicked) {
+                                Modifier.clip(RoundedCornerShape(12.dp))
+                                    .border(2.dp, c.ink, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .clickable(
+                            enabled = tradeable,
+                            role = Role.Button,
+                            onClickLabel = if (isPicked) {
+                                "Remove " + row.label
+                            } else {
+                                "Pick " + row.label
+                            }
+                        ) { onPick(row) }
+                        .semantics {
+                            contentDescription = if (isPicked) {
+                                "Remove " + row.label
+                            } else {
+                                "Pick " + row.label
+                            }
+                        },
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    Text(
+                        row.label, fontSize = 15.sp, color = c.ink,
+                        fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Box(
+                        modifier = Modifier.width(92.dp).heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isPicked) c.primary else c.surface2),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            row.label, fontSize = 15.sp,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis
+                            multiplier ?: "No price yet",
+                            fontSize = if (multiplier != null) 16.sp else 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = when {
+                                isPicked -> c.onPrimary
+                                tradeable -> c.ink
+                                else -> c.grey
+                            },
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
-                        Column(horizontalAlignment = Alignment.End) {
-                            val multiplier = fmtMultiplier(row.price)
-                            if (multiplier != null) {
-                                Text(
-                                    multiplier, fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                fmtCents(row.price)?.let { cents ->
-                                    Text(cents, fontSize = 12.sp, color = c.grey)
-                                }
-                            } else {
-                                Text("No price yet", fontSize = 14.sp, color = c.grey)
-                            }
-                        }
                     }
                 }
             }

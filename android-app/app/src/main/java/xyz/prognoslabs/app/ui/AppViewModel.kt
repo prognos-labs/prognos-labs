@@ -60,6 +60,18 @@ import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.sportsBestAsk
 import xyz.prognoslabs.app.model.sportsBestBid
 import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.BasketAddOutcome
+import xyz.prognoslabs.app.model.BasketPick
+import xyz.prognoslabs.app.model.basketAdd
+import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipQuoteFillable
+import xyz.prognoslabs.app.model.basketPickTradeable
+import xyz.prognoslabs.app.model.basketRemove
+import xyz.prognoslabs.app.model.BasketQuoteBlock
+import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
+import xyz.prognoslabs.app.model.basketPlacedBeforeStop
+import xyz.prognoslabs.app.model.basketToggle
+import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
 import xyz.prognoslabs.app.data.SESSION_EXPIRED_MESSAGE
@@ -118,6 +130,9 @@ import xyz.prognoslabs.app.data.fmtOutcomePrice
 import xyz.prognoslabs.app.data.fmtShares
 import xyz.prognoslabs.app.data.orderAmountError
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.formatUsdtAmount
+import xyz.prognoslabs.app.data.minimumTradeAmount
+import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
 import xyz.prognoslabs.app.data.shortOrderRef
 import xyz.prognoslabs.app.data.orderFillOutcome
 import xyz.prognoslabs.app.data.parseConfirmationForOrder
@@ -385,6 +400,18 @@ sealed interface FeeQuoteState {
     data class Ready(val tokenId: String, val amount: String, val quote: FeeQuote) : FeeQuoteState
     data class Error(val tokenId: String, val amount: String) : FeeQuoteState
 }
+/**
+ * One slip pick's fee quote: the shares it fills, what it
+ * costs, and when it was read.
+ */
+data class SlipQuote(
+    val tokenId: String,
+    val amount: String,
+    val shares: Double?,
+    val fillable: Boolean,
+    val fetchedAtMs: Long,
+    val cost: Double? = null
+)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
     private val marketCategoryStore = MarketCategoryStore(app)
@@ -483,6 +510,255 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun closeSportsEvent() {
         _sports.value = _sports.value.copy(selected = null, markets = emptyList())
+    }
+
+    // v1.1.58 sports basket: picks from several events, one per
+    // event, placed as separate trades. No combined odds.
+    private val _sportsBasket = MutableStateFlow<List<BasketPick>>(emptyList())
+    val sportsBasket: StateFlow<List<BasketPick>> = _sportsBasket.asStateFlow()
+    // Fresh fee quotes for the slip picks, keyed by token id.
+    private val _sportsSlipQuotes = MutableStateFlow<Map<String, SlipQuote>>(emptyMap())
+    val sportsSlipQuotes: StateFlow<Map<String, SlipQuote>> = _sportsSlipQuotes.asStateFlow()
+    private var slipQuotesJob: Job? = null
+
+        fun addBasketPick(pick: BasketPick): BasketAddOutcome {
+        val result = basketAdd(_sportsBasket.value, pick)
+        _sportsBasket.value = result.picks
+        return result.outcome
+    }
+
+    /** Tapping the picked outcome again takes it off the slip. */
+    fun toggleBasketPick(pick: BasketPick): BasketAddOutcome {
+        val result = basketToggle(_sportsBasket.value, pick)
+        _sportsBasket.value = result.picks
+        return result.outcome
+    }
+
+    fun removeBasketPick(eventId: String) {
+        _sportsBasket.value = basketRemove(_sportsBasket.value, eventId)
+    }
+
+    fun clearBasket() {
+        _sportsBasket.value = emptyList()
+        _sportsSlipQuotes.value = emptyMap()
+    }
+
+    /**
+     * Loads a fresh fee quote for every slip pick at the one
+     * amount, so each win figure comes from a quote that
+     * fills in full. A pick that cannot be quoted in full
+     * stays on the slip as unavailable.
+     */
+    fun loadSlipQuotes(amount: String) {
+        val picks = _sportsBasket.value
+        val state = _tradingState.value
+        val session = tokens.tradingSession
+        slipQuotesJob?.cancel()
+        if (picks.isEmpty() || state !is TradingState.Ready || session.isNullOrBlank()) {
+            _sportsSlipQuotes.value = emptyMap()
+            return
+        }
+        slipQuotesJob = viewModelScope.launch {
+            val quotes = picks.map { pick ->
+                async {
+                    val quote = if (pick.tokenId.isBlank()) {
+                        null
+                    } else {
+                        tradingRepo.loadFeeQuote(
+                            state.address, session, pick.tokenId, amount, pick.marketId
+                        )
+                    }
+                    val shares = quote?.shares?.toDoubleOrNull()
+                    val cost = quote?.cost?.toDoubleOrNull()
+                    SlipQuote(
+                        tokenId = pick.tokenId,
+                        amount = amount,
+                        shares = shares,
+                        fillable = basketSlipQuoteFillable(
+                            quote?.fullyFillable,
+                            shares,
+                            quote?.fillableShares?.toDoubleOrNull(),
+                            cost,
+                            amount.toDoubleOrNull()
+                        ),
+                        fetchedAtMs = System.currentTimeMillis(),
+                        cost = cost
+                    )
+                }
+            }.map { it.await() }
+            _sportsSlipQuotes.value = quotes.associateBy { it.tokenId }
+        }
+    }
+
+    /**
+     * Places the basket after one biometric confirmation. Every
+     * pick then trades on its own: its own book check, fee quote
+     * and order, at the amount each. Nothing is combined.
+     */
+    fun requestBasketOrders(amountEach: String) {
+        if (_tradeBusy.value) return
+        if (_tradingState.value !is TradingState.Ready) {
+            _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
+            _tradeMessageIsError.value = true
+            return
+        }
+        if (!TradingLock.sportsTradingOpen) {
+            _tradeMessage.value = "Sports trading is closed."
+            _tradeMessageIsError.value = true
+            return
+        }
+        val picks = _sportsBasket.value
+        val amountError = basketSlipAmountError(
+            amountEach,
+            picks.map { minimumTradeAmount(it.price) },
+            _balance.value
+        )
+        if (amountError != null) {
+            _tradeMessage.value = amountError
+            _tradeMessageIsError.value = true
+            return
+        }
+        val requestId = ++pendingBiometricRequestId
+        setPendingBiometricTrade(
+            PendingBiometricTrade.Basket(picks = picks, amountEach = amountEach)
+        )
+        _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
+    }
+
+        /** One pick's quote-phase result: a block, or clear to place. */
+    private data class BasketQuoteResult(
+        val block: BasketQuoteBlock?,
+        val quote: FeeQuote?,
+        val bestAsk: Double
+    )
+
+    /**
+     * Quotes one pick before anything is placed: live book,
+     * fee quote, fillable shares, max price, and the exact
+     * quote minimum for this pick's quote price. Any failure
+     * blocks the whole slip.
+     */
+    private suspend fun quoteBasketPick(
+        pick: BasketPick,
+        amountEach: String
+    ): BasketQuoteResult {
+        val failed = BasketQuoteResult(BasketQuoteBlock.QUOTE_FAILED, null, 0.0)
+        val state = _tradingState.value
+        if (state !is TradingState.Ready) return failed
+        val session = tokens.tradingSession
+        if (session.isNullOrBlank()) return failed
+        if (!TradingLock.sportsTradingOpen) return failed
+        if (!basketPickTradeable(pick, System.currentTimeMillis() / 1000)) return failed
+        val book = runCatching { repo.loadBook(pick.tokenId) }.getOrNull() ?: return failed
+        val bestAsk = book.asks?.let { asks ->
+            sportsBestAsk(asks.map { it.price?.toDoubleOrNull() })
+        } ?: return failed
+        val bestBid = sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() })
+        if (!sportsLiveBookUsable(bestBid, bestAsk)) return failed
+        val quote = tradingRepo.loadFeeQuote(
+            state.address, session, pick.tokenId, amountEach, pick.marketId
+        ) ?: return failed
+        val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
+        val amountValue = amountEach.trim().toDoubleOrNull() ?: return failed
+        val fillable = basketSlipQuoteFillable(
+            quote.fullyFillable,
+            quote.shares.toDoubleOrNull(),
+            quote.fillableShares.toDoubleOrNull(),
+            quote.cost.toDoubleOrNull(),
+            amountValue
+        )
+        if (!fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return failed
+        if (!tradeAmountMeetsMinimum(amountValue, quote.price.toDoubleOrNull())) {
+            return BasketQuoteResult(BasketQuoteBlock.BELOW_MINIMUM, quote, bestAsk)
+        }
+        return BasketQuoteResult(null, quote, bestAsk)
+    }
+
+    private fun executeBasketOrders(picks: List<BasketPick>, amountEach: String) {
+        if (_tradeBusy.value) return
+        _tradeBusy.value = true
+        viewModelScope.launch {
+            try {
+                // Quote every pick first. One blocked quote aborts
+                // the whole slip: nothing is placed.
+                val quotes = picks.map { quoteBasketPick(it, amountEach) }
+                val blockIndex = basketFirstQuoteBlockIndex(quotes.map { it.block })
+                if (blockIndex >= 0) {
+                    val blocked = picks[blockIndex]
+                    _tradeMessage.value = when (quotes[blockIndex].block) {
+                        BasketQuoteBlock.BELOW_MINIMUM -> {
+                            val minimum = minimumTradeAmount(
+                                quotes[blockIndex].quote?.price?.toDoubleOrNull()
+                            )
+                            "No trades placed. " + blocked.outcomeLabel +
+                                " needs at least " + formatUsdtAmount(minimum) +
+                                " USDT at its quote price. Raise the amount each."
+                        }
+                        else ->
+                            "No trades placed. " + blocked.outcomeLabel +
+                                " could not be quoted. Check the prices and try again."
+                    }
+                    _tradeMessageIsError.value = true
+                    return@launch
+                }
+                // Place in slip order and stop at the first
+                // failure. Picks after it are not attempted and
+                // stay on the slip.
+                val outcomes = mutableListOf<Boolean>()
+                for (pick in picks) {
+                    val placedPick = placeBasketPick(pick, amountEach)
+                    outcomes += placedPick
+                    if (!placedPick) break
+                    _sportsBasket.value = basketRemove(_sportsBasket.value, pick.eventId)
+                }
+                val placed = basketPlacedBeforeStop(outcomes)
+                _tradeMessage.value = when {
+                    placed == picks.size ->
+                        "Slip placed: $placed separate trades. Check your positions for fills."
+                    placed == 0 ->
+                        "No slip trades placed. Check the prices and try again."
+                    else ->
+                        "Slip placed $placed of ${picks.size} trades. Stopped at " +
+                            picks[placed].outcomeLabel + ". The rest stay on your slip."
+                }
+                _tradeMessageIsError.value = placed < picks.size
+            } finally {
+                _tradeBusy.value = false
+            }
+        }
+    }
+
+    /**
+     * Places one quoted pick as its own trade. The balance is
+     * rechecked first; an accepted order is never retried, so
+     * it cannot double. False stops the slip sequence.
+     */
+    private suspend fun placeBasketPick(pick: BasketPick, amountEach: String): Boolean {
+        val state = _tradingState.value
+        if (state !is TradingState.Ready) return false
+        val session = tokens.tradingSession
+        if (session.isNullOrBlank()) return false
+        if (!TradingLock.sportsTradingOpen) return false
+        if (orderAmountErrorForBalance(amountEach, _balance.value) != null) return false
+        val clientOrderId = clientOrderIds.idFor(
+            "${pick.marketId}|${pick.tokenId}|${TradeSide.UP}|$amountEach"
+        )
+        val result = tradingRepo.placeOrder(
+            state.address, session, pick.tokenId, TradeSide.UP, amountEach, clientOrderId,
+            marketId = pick.marketId
+        )
+        if (result.orderId != null || (result.error != null && !result.ambiguous)) {
+            clientOrderIds.clear()
+        }
+        return when (orderFillOutcome(result)) {
+            OrderFillOutcome.FAILED, OrderFillOutcome.NO_FILL -> false
+            OrderFillOutcome.FILLED,
+            OrderFillOutcome.PARTIAL,
+            OrderFillOutcome.ACCEPTED_UNCONFIRMED -> {
+                loadTradingData(state.address, session)
+                true
+            }
+        }
     }
     val watchlist = WatchlistStore(app)
     private val tokens = TokenStore(app)
@@ -3019,6 +3295,12 @@ private fun restartListening() {
     data class BiometricTradeRequest(val requestId: Long)
 
     private sealed class PendingBiometricTrade {
+        data class Basket(
+            val picks: List<BasketPick>,
+            val amountEach: String
+        ) : PendingBiometricTrade()
+
+
         data class Voice(
             val order: VoiceOrder,
             val marketId: String,
@@ -3034,6 +3316,8 @@ private fun restartListening() {
             val onDone: (Boolean) -> Unit,
             val sendMarketId: Boolean = false
         ) : PendingBiometricTrade()
+
+
     }
 
     private val _biometricTradeRequest = MutableSharedFlow<BiometricTradeRequest>(extraBufferCapacity = 1)
@@ -3204,6 +3488,10 @@ private fun restartListening() {
                     _tradeMessageIsError.value = true
                     pending.onDone(false)
                 }
+                is PendingBiometricTrade.Basket -> {
+                    _tradeMessage.value = refusal
+                    _tradeMessageIsError.value = true
+                }
             }
             return
         }
@@ -3224,12 +3512,17 @@ private fun restartListening() {
                     _tradeMessageIsError.value = true
                     pending.onDone(false)
                 }
+                is PendingBiometricTrade.Basket -> {
+                    _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
+                    _tradeMessageIsError.value = true
+                }
             }
             return
         }
 
         when (pending) {
             is PendingBiometricTrade.Voice -> executeConfirmedVoiceOrder(pending)
+            is PendingBiometricTrade.Basket -> executeBasketOrders(pending.picks, pending.amountEach)
             is PendingBiometricTrade.Tapped -> {
                 placeOrder(
                     pending.marketId,
