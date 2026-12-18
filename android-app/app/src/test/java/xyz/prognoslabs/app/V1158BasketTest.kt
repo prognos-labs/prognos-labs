@@ -6,15 +6,23 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.prognoslabs.app.data.minimumTradeAmount
 import xyz.prognoslabs.app.model.BASKET_MAX_PICKS
 import xyz.prognoslabs.app.model.BASKET_MIN_AMOUNT_USDT
 import xyz.prognoslabs.app.model.BasketAddOutcome
 import xyz.prognoslabs.app.model.BasketPick
+import xyz.prognoslabs.app.model.BasketQuoteBlock
 import xyz.prognoslabs.app.model.basketAdd
 import xyz.prognoslabs.app.model.basketAmountError
+import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
 import xyz.prognoslabs.app.model.basketPickForEvent
 import xyz.prognoslabs.app.model.basketPickTradeable
+import xyz.prognoslabs.app.model.basketPlacedBeforeStop
+import xyz.prognoslabs.app.model.basketRemainingAfterStop
 import xyz.prognoslabs.app.model.basketRemove
+import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipMinimumUsdt
+import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.basketTotal
 
 /** v1.1.58 gate: sports v2 list rows and the sports basket. */
@@ -109,6 +117,93 @@ class V1158BasketTest {
         assertTrue(basketPickTradeable(pick("e1").copy(marketEndSec = now + 60), now))
     }
 
+    @Test fun basketToggleAddsThenRemoves() {
+        val added = basketToggle(emptyList(), pick("e1"))
+        assertEquals(BasketAddOutcome.ADDED, added.outcome)
+        assertEquals(1, added.picks.size)
+        // Tapping the picked outcome again takes it off the slip.
+        val removed = basketToggle(added.picks, pick("e1"))
+        assertEquals(BasketAddOutcome.REMOVED, removed.outcome)
+        assertTrue(removed.picks.isEmpty())
+        // A different outcome on the same event replaces the pick.
+        val replaced = basketToggle(
+            added.picks,
+            pick("e1", "Beta").copy(tokenId = "t-beta")
+        )
+        assertEquals(BasketAddOutcome.REPLACED, replaced.outcome)
+        assertEquals("Beta", replaced.picks[0].outcomeLabel)
+    }
+
+    @Test fun slipMinimumFollowsTheHighestPick() {
+        assertEquals(3.0, basketSlipMinimumUsdt(emptyList()), 0.0001)
+        assertEquals(5.94, basketSlipMinimumUsdt(listOf(3.0, 5.94)), 0.0001)
+        // The exact minimum comes from the quote price: a pick at
+        // 0.99 needs 5.94 USDT even though the floor is 3 USDT.
+        assertEquals(
+            5.94,
+            basketSlipMinimumUsdt(
+                listOf(minimumTradeAmount(0.5), minimumTradeAmount(0.99))
+            ),
+            0.0001
+        )
+    }
+
+    @Test fun slipAmountRules() {
+        assertEquals(
+            "Add a pick to your slip first.",
+            basketSlipAmountError("5", emptyList(), 100.0)
+        )
+        assertEquals(
+            "Enter an amount for each pick.",
+            basketSlipAmountError("", listOf(3.0), 100.0)
+        )
+        assertEquals(
+            "Each pick needs at least 5.94 USDT.",
+            basketSlipAmountError("3", listOf(3.0, 5.94), 100.0)
+        )
+        assertNull(basketSlipAmountError("5.94", listOf(3.0, 5.94), 100.0))
+        assertEquals(
+            "Your slip total is more than your balance.",
+            basketSlipAmountError("10", listOf(3.0, 3.0, 3.0), 29.99)
+        )
+        assertNull(basketSlipAmountError("10", listOf(3.0, 3.0, 3.0), null))
+    }
+
+    @Test fun quoteBlockAbortsEveryPick() {
+        assertEquals(-1, basketFirstQuoteBlockIndex(emptyList()))
+        assertEquals(-1, basketFirstQuoteBlockIndex(listOf(null, null)))
+        assertEquals(
+            1,
+            basketFirstQuoteBlockIndex(
+                listOf(null, BasketQuoteBlock.BELOW_MINIMUM, BasketQuoteBlock.QUOTE_FAILED)
+            )
+        )
+        assertEquals(
+            0,
+            basketFirstQuoteBlockIndex(listOf(BasketQuoteBlock.QUOTE_FAILED, null))
+        )
+    }
+
+    @Test fun placementStopsAtFirstFailure() {
+        assertEquals(0, basketPlacedBeforeStop(emptyList()))
+        assertEquals(2, basketPlacedBeforeStop(listOf(true, true)))
+        assertEquals(2, basketPlacedBeforeStop(listOf(true, true, false, true)))
+        assertEquals(0, basketPlacedBeforeStop(listOf(false, true)))
+        val picks = listOf(pick("e1"), pick("e2"), pick("e3"))
+        assertEquals(
+            listOf("e2", "e3"),
+            basketRemainingAfterStop(picks, listOf(true, false, true))
+                .map { it.eventId }
+        )
+        assertTrue(
+            basketRemainingAfterStop(picks, listOf(true, true, true)).isEmpty()
+        )
+        assertEquals(
+            picks,
+            basketRemainingAfterStop(picks, listOf(false, true, true))
+        )
+    }
+
     private fun source(path: String): String {
         val candidates = listOf(File(path), File("../" + path), File("../../" + path))
         val file = candidates.firstOrNull { it.exists() }
@@ -118,14 +213,28 @@ class V1158BasketTest {
 
     @Test fun sportsV2ListCopyScan() {
         val sports = source("android-app/app/src/main/java/xyz/prognoslabs/app/ui/SportsTrade.kt")
-        // v2 rows: one multiplier button, no cents, no payout line,
-        // no tap helper text, and the basket panel is present.
+        // v2 rows: one multiplier button, no cents, no payout
+        // estimate line, no tap helper text. The slip sheet is
+        // black with its order book and fee quote, and tapping a
+        // picked multiplier toggles it off.
         assertTrue(sports.contains("SportsBasketPanel"))
         assertTrue(sports.contains("fmtMultiplier(row.price)"))
         assertTrue(sports.contains("No price yet."))
+        assertTrue(sports.contains("toggleBasketPick"))
+        assertTrue(sports.contains("Color.Black"))
+        assertTrue(sports.contains("Slip"))
+        assertTrue(sports.contains("Clear"))
+        assertTrue(sports.contains("Hide"))
+        assertTrue(sports.contains("Show"))
+        assertTrue(sports.contains("OrderBookTable("))
+        assertTrue(sports.contains("Fee "))
+        assertTrue(sports.contains("You get "))
+        assertTrue(sports.contains("Pays "))
+        assertTrue(sports.contains("Refresh price"))
+        assertTrue(sports.contains("Live price needs a refresh before you can trade."))
+        assertTrue(sports.contains("basketSlipAmountError"))
         assertFalse(sports.contains("fmtCents"))
         assertFalse(sports.contains("Pays about"))
-        assertFalse(sports.contains("Pays "))
         assertFalse(sports.contains("Pick an outcome to trade."))
         assertFalse(sports.contains("combinedOdds"))
     }
@@ -136,8 +245,18 @@ class V1158BasketTest {
         assertTrue(vm.contains("fun requestBasketOrders"))
         assertTrue(vm.contains("PendingBiometricTrade.Basket"))
         assertTrue(vm.contains("placeBasketPick"))
+        // Quote every pick first, abort all on a blocked quote,
+        // stop at the first failure, exact minimum per pick.
+        assertTrue(vm.contains("quoteBasketPick"))
+        assertTrue(vm.contains("basketFirstQuoteBlockIndex"))
+        assertTrue(vm.contains("basketPlacedBeforeStop"))
+        assertTrue(vm.contains("tradeAmountMeetsMinimum"))
+        assertTrue(vm.contains("fun toggleBasketPick"))
+        assertTrue(vm.contains("basketSlipAmountError"))
         assertTrue(basket.contains("BASKET_MAX_PICKS = 10"))
         assertTrue(basket.contains("BASKET_MIN_AMOUNT_USDT = 3.0"))
+        assertTrue(basket.contains("basketToggle"))
+        assertTrue(basket.contains("BasketQuoteBlock"))
         assertFalse(basket.contains("combinedOdds"))
         assertFalse(basket.contains("combined odds are"))
     }
