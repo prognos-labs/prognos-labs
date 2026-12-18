@@ -164,27 +164,28 @@ fun basketSlipAmountError(
 }
 
 /**
- * What one pick wins if it wins: the shares the stake buys
- * at the pick price, paid out at 1 USDT a share. Null while
- * the amount or the price is missing.
+ * What one pick wins if it wins, from its fee quote: the
+ * shares the quote fills, paid out at 1 USDT a share. Only
+ * a fresh quote that fills in full counts; a thin or stale
+ * quote wins nothing on the slip.
  */
-fun basketPickWinUsdt(amountEach: Double?, price: Double?): Double? {
-    val stake = amountEach ?: return null
-    val p = price ?: return null
-    if (stake <= 0.0 || !stake.isFinite() || !sportsValidPrice(p)) return null
-    return stake / p
+fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? {
+    val filled = shares ?: return null
+    if (!fillable || !fresh || !filled.isFinite() || filled <= 0.0) return null
+    return filled
 }
 
 /**
  * What the slip wins if every pick wins: the sum of the
- * separate wins. Null while any pick has no price, so the
- * slip never shows a part total as the whole.
+ * separate wins. Null while any pick has no fresh, fully
+ * fillable quote, so the slip shows a dash, not a part
+ * total.
  */
-fun basketTotalWinningUsdt(amountEach: Double?, picks: List<BasketPick>): Double? {
-    if (picks.isEmpty()) return null
+fun basketTotalWinningUsdt(wins: List<Double?>): Double? {
+    if (wins.isEmpty()) return null
     var total = 0.0
-    for (pick in picks) {
-        total += basketPickWinUsdt(amountEach, pick.price) ?: return null
+    for (win in wins) {
+        total += win ?: return null
     }
     return total
 }
