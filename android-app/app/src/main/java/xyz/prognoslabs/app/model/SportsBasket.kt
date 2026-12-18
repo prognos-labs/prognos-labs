@@ -262,3 +262,16 @@ fun basketSlipNeedsDeposit(balance: Double?, needed: Double?): Boolean {
     if (!balance.isFinite() || !needed.isFinite() || needed <= 0.0) return false
     return balance + 1e-9 < needed
 }
+
+/**
+ * True while any pick reads Unavailable: its market cannot
+ * trade, or its fresh quote cannot fill in full. The Place
+ * button stays off while this holds.
+ */
+fun basketSlipAnyUnavailable(
+    tradeable: List<Boolean>,
+    freshUnfillable: List<Boolean>
+): Boolean {
+    if (tradeable.size != freshUnfillable.size) return true
+    return tradeable.indices.any { !tradeable[it] || freshUnfillable[it] }
+}
