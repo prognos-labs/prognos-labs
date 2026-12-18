@@ -65,8 +65,8 @@ import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.basketPickForEvent
-import xyz.prognoslabs.app.model.basketPickWinUsdt
 import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsBookFresh
@@ -176,10 +176,11 @@ fun SportsDetail(
 
 /**
  * The slip sheet: a black panel with the picks, what each
- * pick wins, one amount for each pick, the stake, the total
- * winning, and the order book and fee quote for the latest
- * pick. Every pick is placed as a separate trade, so there
- * are no combined odds here.
+ * pick wins, the total winning, and the order book and fee
+ * for the latest pick. A win only counts from a fresh fee
+ * quote that fills in full; a thin pick reads Unavailable
+ * and the total reads a dash. Every pick is placed as a
+ * separate trade, so there are no combined odds here.
  */
 @Composable
 fun SportsBasketPanel(
@@ -198,6 +199,7 @@ fun SportsBasketPanel(
     val sportsBook by vm.sportsBook.collectAsState()
     val sportsBooks by vm.sportsBooks.collectAsState()
     val feeQuote by vm.feeQuote.collectAsState()
+    val slipQuotes by vm.sportsSlipQuotes.collectAsState()
     var amount by remember(defaultAmount) {
         mutableStateOf(
             if ((defaultAmount.toDoubleOrNull() ?: 0.0) < BASKET_MIN_AMOUNT_USDT) {
@@ -218,6 +220,15 @@ fun SportsBasketPanel(
     val pickMinimums = basket.map { minimumTradeAmount(it.price) }
     val amountError = basketSlipAmountError(amount, pickMinimums, balance)
     val amountValue = amount.toDoubleOrNull()
+    val nowMs = System.currentTimeMillis()
+    val wins = basket.map { pick ->
+        val quote = slipQuotes[pick.tokenId]?.takeIf { it.amount == amount }
+        basketSlipWinUsdt(
+            quote?.shares,
+            quote?.fillable == true,
+            quote != null && sportsBookFresh(quote.fetchedAtMs, nowMs)
+        )
+    }
 
     LaunchedEffect(activeMarket?.id) {
         activeMarket?.let { market ->
@@ -232,6 +243,12 @@ fun SportsBasketPanel(
         if (pick != null && pick.tokenId.isNotBlank() && amountError == null) {
             delay(400)
             vm.loadFeeQuote(pick.marketId, pick.tokenId, amount)
+        }
+    }
+    LaunchedEffect(basket.map { it.tokenId }, amount, amountError) {
+        if (basket.isNotEmpty() && amountError == null) {
+            delay(400)
+            vm.loadSlipQuotes(amount)
         }
     }
 
@@ -256,34 +273,31 @@ fun SportsBasketPanel(
         }
         if (expanded && basket.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
-            basket.forEach { pick ->
+            basket.forEachIndexed { index, pick ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            pick.outcomeLabel, fontSize = 15.sp, color = slipInk,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            pick.eventLabel, fontSize = 12.sp, color = slipGrey,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        pick.outcomeLabel, fontSize = 15.sp, color = slipInk,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             fmtMultiplier(pick.price) ?: "No price yet.",
                             fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                             color = slipInk
                         )
-                        val win = basketPickWinUsdt(amountValue, pick.price)
-                        if (win != null) {
-                            Text(
-                                "Win " + String.format(Locale.US, "%.2f", win) + " USDT",
-                                fontSize = 12.sp, color = slipGrey
-                            )
-                        }
+                        val win = wins[index]
+                        Text(
+                            if (win != null) {
+                                "Win " + String.format(Locale.US, "%.2f", win) + " USDT"
+                            } else {
+                                "Unavailable"
+                            },
+                            fontSize = 12.sp, color = slipGrey
+                        )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
@@ -305,7 +319,7 @@ fun SportsBasketPanel(
             OutlinedTextField(
                 value = amount,
                 onValueChange = { amount = sanitizeAmountInput(it) },
-                label = { Text("Amount each (USDT)") },
+                label = { Text("USDT") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -324,101 +338,60 @@ fun SportsBasketPanel(
                 Text(amountError, fontSize = 13.sp, color = slipError)
             }
             val total = basketTotal(amountValue, basket.size)
-            if (total != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "Stake " + String.format(Locale.US, "%.2f", total) +
-                        " USDT for " + basket.size +
-                        if (basket.size == 1) " trade." else " trades.",
-                    fontSize = 14.sp, color = slipGrey
-                )
-            }
-            val totalWinning = basketTotalWinningUsdt(amountValue, basket)
-            if (totalWinning != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
+            val totalWinning = basketTotalWinningUsdt(wins)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                if (totalWinning != null) {
                     "Total winning " +
-                        String.format(Locale.US, "%.2f", totalWinning) + " USDT",
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk
-                )
-            }
+                        String.format(Locale.US, "%.2f", totalWinning) + " USDT"
+                } else {
+                    "Total winning -"
+                },
+                fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk
+            )
             if (activePick != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val bookReady = (sportsBook as? SportsBookState.Ready)
                     ?.takeIf { it.tokenId == activePick.tokenId }
-                val bookFresh = bookReady != null &&
-                    sportsBookFresh(bookReady.fetchedAtMs, System.currentTimeMillis())
-                val livePrice = bookReady?.bestAsk ?: activePick.price
                 val quoteReady = (feeQuote as? FeeQuoteState.Ready)
                     ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
                 val quoteError = (feeQuote as? FeeQuoteState.Error)
                     ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
-                Text(
-                    "Buy " + activePick.outcomeLabel,
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold, color = slipInk
-                )
-                fmtMultiplier(livePrice)?.let {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(it, fontSize = 14.sp, color = slipGrey)
-                }
-                when {
-                    quoteReady != null -> {
-                        val quote = quoteReady.quote
-                        Spacer(modifier = Modifier.height(4.dp))
+                if (quoteReady != null) {
+                    val quote = quoteReady.quote
+                    Text(
+                        "Fee " + fmtUsdWhole(quote.fee) + " USDT",
+                        fontSize = 14.sp, color = slipGrey
+                    )
+                    val quotePrice = quote.price.toDoubleOrNull()
+                    if (amountValue != null &&
+                        !tradeAmountMeetsMinimum(amountValue, quotePrice)
+                    ) {
                         Text(
-                            "Fee " + fmtUsdWhole(quote.fee) + " USDT",
-                            fontSize = 14.sp, color = slipGrey
-                        )
-                        Text(
-                            "You get " + quote.shares + " shares",
-                            fontSize = 14.sp, color = slipGrey
-                        )
-                        Text(
-                            "Pays " + fmtUsdWhole(quote.shares) + " USDT if it wins.",
-                            fontSize = 14.sp, color = slipGrey
-                        )
-                        val quotePrice = quote.price.toDoubleOrNull()
-                        if (amountValue != null &&
-                            !tradeAmountMeetsMinimum(amountValue, quotePrice)
-                        ) {
-                            Text(
-                                "This pick needs at least " +
-                                    formatUsdtAmount(minimumTradeAmount(quotePrice)) +
-                                    " USDT at its quote price.",
-                                fontSize = 13.sp, color = slipError
-                            )
-                        }
-                        if (!quote.fillable) {
-                            Text(
-                                "Only " + quote.fillableShares +
-                                    " shares can fill now. Tap refresh price.",
-                                fontSize = 13.sp, color = slipError
-                            )
-                        }
-                    }
-                    quoteError != null -> {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            "Fee quote unavailable. Tap refresh price.",
+                            "This pick needs at least " +
+                                formatUsdtAmount(minimumTradeAmount(quotePrice)) +
+                                " USDT at its quote price.",
                             fontSize = 13.sp, color = slipError
                         )
                     }
-                    amountError == null -> {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("Getting your fee quote.", fontSize = 13.sp, color = slipGrey)
+                    if (!quote.fillable) {
+                        Text(
+                            "Only " + quote.fillableShares +
+                                " shares can fill now. Tap refresh price.",
+                            fontSize = 13.sp, color = slipError
+                        )
                     }
-                }
-                if (!bookFresh) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                } else if (quoteError != null) {
                     Text(
-                        "Live price needs a refresh before you can trade.",
-                        fontSize = 13.sp, color = slipGrey
+                        "Fee quote unavailable. Tap refresh price.",
+                        fontSize = 13.sp, color = slipError
                     )
                 }
                 TextAction(text = "Refresh price", color = slipGrey, center = false, onClick = {
                     vm.loadSportsBook(activePick.tokenId)
                     if (amountError == null) {
                         vm.loadFeeQuote(activePick.marketId, activePick.tokenId, amount)
+                        vm.loadSlipQuotes(amount)
                     }
                 })
                 Spacer(modifier = Modifier.height(8.dp))
