@@ -1,5 +1,7 @@
 package xyz.prognoslabs.app.model
 
+import java.util.Locale
+
 /**
  * v1.1.58 sports basket: the user collects picks from several
  * events and places them as separate trades. There are no
@@ -22,7 +24,7 @@ data class BasketPick(
     val marketEndSec: Long = 0
 )
 
-enum class BasketAddOutcome { ADDED, REPLACED, FULL }
+enum class BasketAddOutcome { ADDED, REPLACED, REMOVED, FULL }
 
 data class BasketAddResult(
     val picks: List<BasketPick>,
