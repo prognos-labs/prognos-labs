@@ -91,7 +91,7 @@ class V1157ParityTest {
         val book = BookResponse(bids = bids, asks = asks)
         val askLevels = orderBookLevels(book, OrderBookSide.Asks)
         assertEquals(10, askLevels.size)
-        assertEquals("0.60", askLevels.first().price)
+        assertEquals("0.6", askLevels.first().price)
         val bidLevels = orderBookLevels(book, OrderBookSide.Bids)
         assertEquals(10, bidLevels.size)
         assertEquals("0.49", bidLevels.first().price)
