@@ -200,7 +200,7 @@ class V1158BasketTest {
         // One unavailable pick turns the total into a dash.
         assertNull(basketTotalWinningUsdt(listOf(8.0, null)))
         // Wins round to whole cents so the total matches the rows.
-        assertEquals(10.0, basketSlipWinUsdt(shares = 10.005, fillable = true, fresh = true)!!, 0.0001)
+        assertEquals(10.01, basketSlipWinUsdt(shares = 10.005, fillable = true, fresh = true)!!, 0.0001)
         assertEquals(11.0, basketSlipWinUsdt(shares = 10.999, fillable = true, fresh = true)!!, 0.0001)
         assertEquals(10.99, basketSlipWinUsdt(shares = 10.994, fillable = true, fresh = true)!!, 0.0001)
         assertEquals(10.29, basketSlipWinUsdt(shares = 10.29, fillable = true, fresh = true)!!, 0.0001)
