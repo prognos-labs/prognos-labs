@@ -1,6 +1,7 @@
 package xyz.prognoslabs.app.model
 
 import java.util.Locale
+import kotlin.math.floor
 
 /**
  * v1.1.58 sports basket: the user collects picks from several
@@ -163,16 +164,31 @@ fun basketSlipAmountError(
     return null
 }
 
+/** How long a slip fee quote stays fresh for the win figures. */
+const val SLIP_QUOTE_FRESH_MS = 15_000L
+
+/** True while a slip fee quote is younger than 15 seconds. */
+fun basketSlipQuoteFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
+    fetchedAtMs > 0 && nowMs - fetchedAtMs in 0 until SLIP_QUOTE_FRESH_MS
+
+/** Whole seconds of freshness a slip fee quote has left. */
+fun basketSlipQuoteSecondsLeft(fetchedAtMs: Long, nowMs: Long): Long {
+    val leftMs = SLIP_QUOTE_FRESH_MS - (nowMs - fetchedAtMs)
+    if (fetchedAtMs <= 0 || leftMs <= 0) return 0
+    return ((leftMs + 999) / 1000).coerceAtMost(SLIP_QUOTE_FRESH_MS / 1000)
+}
+
 /**
  * What one pick wins if it wins, from its fee quote: the
- * shares the quote fills, paid out at 1 USDT a share. Only
- * a fresh quote that fills in full counts; a thin or stale
- * quote wins nothing on the slip.
+ * shares the quote fills, paid out at 1 USDT a share and
+ * rounded down to whole cents, so the slip never shows
+ * more than the quote fills. Only a fresh quote that fills
+ * in full counts; a thin or stale quote wins nothing.
  */
 fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? {
     val filled = shares ?: return null
     if (!fillable || !fresh || !filled.isFinite() || filled <= 0.0) return null
-    return filled
+    return floor(filled * 100 + 1e-9) / 100
 }
 
 /**
