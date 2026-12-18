@@ -1051,7 +1051,10 @@ fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
         shares = moneyString(data, "shares"),
         maxPrice = moneyString(data, "max_price"),
         fillableShares = moneyString(data, "fillable_shares"),
-        cost = moneyString(data, "cost"),
+        cost = jsonString(data, "cost")
+            ?: jsonNumber(data, "cost")?.let {
+                String.format(java.util.Locale.US, "%.2f", it)
+            } ?: "",
         fullyFillable = jsonBoolean(data, "fully_fillable")
     )
     if ((quote.shares.toDoubleOrNull() ?: 0.0) <= 0.0) return null
