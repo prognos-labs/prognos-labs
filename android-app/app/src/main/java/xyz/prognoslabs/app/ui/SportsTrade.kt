@@ -70,6 +70,7 @@ import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketSlipQuoteFresh
 import xyz.prognoslabs.app.model.basketEffectiveMultiplier
 import xyz.prognoslabs.app.model.basketPickTradeable
+import xyz.prognoslabs.app.model.basketSlipAnyUnavailable
 import xyz.prognoslabs.app.model.basketSlipNeedsDeposit
 import xyz.prognoslabs.app.model.basketSlipTitle
 import xyz.prognoslabs.app.model.basketSlipTotalCost
@@ -496,6 +497,13 @@ fun SportsBasketPanel(
             }
             val needed = basketSlipTotalCost(freshCosts) ?: total
             val needsDeposit = ready && basketSlipNeedsDeposit(balance, needed)
+            val anyUnavailable = basketSlipAnyUnavailable(
+                tradeable,
+                quotes.map { quote ->
+                    quote != null && !quote.fillable &&
+                        basketSlipQuoteFresh(quote.fetchedAtMs, nowMs)
+                }
+            )
             Button(
                 onClick = {
                     if (ready && !needsDeposit) {
@@ -507,7 +515,7 @@ fun SportsBasketPanel(
                 enabled = !tradeBusy && when {
                     !ready -> tradingState !is TradingState.Unreachable
                     needsDeposit -> TradingLock.depositsOpen
-                    else -> amountError == null
+                    else -> amountError == null && !anyUnavailable
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(12.dp),
