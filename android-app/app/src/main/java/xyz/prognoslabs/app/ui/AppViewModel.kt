@@ -1591,7 +1591,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 async {
                     id to try {
                         val book = repo.loadBook(id)
-                        val prices = book?.let { sportsBestAsk(it) to sportsBestBid(it) }
+                        val prices = book?.let { b -> sportsBestAsk(b.asks.orEmpty().map { it.price?.toDoubleOrNull() }) to sportsBestBid(b.bids.orEmpty().map { it.price?.toDoubleOrNull() }) }
                         if (book == null || prices?.first == null) SportsBookState.Unavailable(id)
                         else SportsBookState.Ready(id, prices.first!!, System.currentTimeMillis(), prices.second, book)
                     } catch (e: Exception) {
