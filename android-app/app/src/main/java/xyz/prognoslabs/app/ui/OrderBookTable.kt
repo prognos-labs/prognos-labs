@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import xyz.prognoslabs.app.data.fmtPct
 import xyz.prognoslabs.app.model.BookResponse
 import xyz.prognoslabs.app.model.OrderBookOutcome
@@ -43,6 +44,16 @@ import xyz.prognoslabs.app.model.orderBookDepthFraction
 import xyz.prognoslabs.app.model.orderBookLevels
 import xyz.prognoslabs.app.model.orderBookSpread
 import xyz.prognoslabs.app.model.orderBookState
+
+
+private val CardBg = Color(0xFF111827)
+private val Line = Color(0xFF263244)
+private val Ink = Color(0xFFF4F7FA)
+private val Muted = Color(0xFF9AA7B4)
+private val Accent = Color(0xFFB7F04A)
+private val Bg = Color(0xFF0B1018)
+private val Up = Color(0xFF3DDC84)
+private val Down = Color(0xFFFF6B6B)
 
 @Composable
 fun OrderBookTable(

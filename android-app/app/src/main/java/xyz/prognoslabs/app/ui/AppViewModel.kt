@@ -1585,17 +1585,17 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     fun loadSportsBooks(tokenIds: List<String>) {
         val ids = tokenIds.filter { it.isNotBlank() }.distinct()
         if (ids.isEmpty()) return
-        _sportsBooks.value = _sportsBooks.value + ids.associateWith { SportsBookState.Loading }
+        _sportsBooks.value = _sportsBooks.value + ids.associateWith { SportsBookState.Loading(it) }
         viewModelScope.launch {
             val loaded = ids.map { id ->
                 async {
                     id to try {
                         val book = repo.loadBook(id)
                         val prices = book?.let { sportsBestAsk(it) to sportsBestBid(it) }
-                        if (book == null || prices?.first == null) SportsBookState.Unavailable
-                        else SportsBookState.Ready(id, prices.first, System.currentTimeMillis(), prices.second, book)
+                        if (book == null || prices?.first == null) SportsBookState.Unavailable(id)
+                        else SportsBookState.Ready(id, prices.first!!, System.currentTimeMillis(), prices.second, book)
                     } catch (e: Exception) {
-                        SportsBookState.Unavailable
+                        SportsBookState.Unavailable(id)
                     }
                 }
             }.map { it.await() }.toMap()
