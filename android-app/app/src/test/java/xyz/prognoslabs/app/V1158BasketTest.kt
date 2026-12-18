@@ -21,6 +21,8 @@ import xyz.prognoslabs.app.model.basketPlacedBeforeStop
 import xyz.prognoslabs.app.model.basketRemainingAfterStop
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.basketSlipAmountError
+import xyz.prognoslabs.app.model.basketSlipQuoteFresh
+import xyz.prognoslabs.app.model.basketSlipQuoteSecondsLeft
 import xyz.prognoslabs.app.model.basketSlipMinimumUsdt
 import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketToggle
@@ -261,6 +263,12 @@ class V1158BasketTest {
         assertTrue(sports.contains("basketSlipWinUsdt"))
         assertTrue(sports.contains("basketTotalWinningUsdt"))
         assertTrue(sports.contains("loadSlipQuotes"))
+        assertTrue(sports.contains("Slip ("))
+        assertTrue(sports.contains("Min "))
+        assertTrue(sports.contains("Win -"))
+        assertTrue(sports.contains("basketSlipQuoteFresh"))
+        assertTrue(sports.contains("basketSlipQuoteSecondsLeft"))
+        assertTrue(sports.contains("Stake"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
         // Plain words only: no extra slip lines.
@@ -303,6 +311,8 @@ class V1158BasketTest {
         assertTrue(basket.contains("BasketQuoteBlock"))
         assertTrue(basket.contains("basketSlipWinUsdt"))
         assertTrue(basket.contains("basketTotalWinningUsdt"))
+        assertTrue(basket.contains("SLIP_QUOTE_FRESH_MS"))
+        assertTrue(basket.contains("basketSlipQuoteFresh"))
         assertFalse(basket.contains("combinedOdds"))
         assertFalse(basket.contains("combined odds are"))
     }
