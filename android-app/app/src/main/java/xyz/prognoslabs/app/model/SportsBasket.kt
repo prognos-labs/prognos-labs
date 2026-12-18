@@ -80,6 +80,6 @@ fun basketAmountError(amountText: String, pickCount: Int, balance: Double?): Str
 /** A basket pick can trade only with a real, usable price. */
 fun basketPickTradeable(pick: BasketPick, nowSec: Long): Boolean =
     pick.tokenId.isNotBlank() &&
-        sportsBookUsable(pick.price) &&
+        sportsValidPrice(pick.price) &&
         !pick.marketClosed &&
         (pick.marketEndSec <= 0 || nowSec < pick.marketEndSec)
