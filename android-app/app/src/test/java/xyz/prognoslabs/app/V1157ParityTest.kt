@@ -73,10 +73,9 @@ class V1157ParityTest {
 
     @Test fun noPriceRowCannotBePicked() {
         val market = SportsMarket(
-            marketId = "m1", eventId = "e1", title = "A vs B", marketType = "moneyline",
-            slug = "a-vs-b", conditionId = "c1", startSec = 0L, ended = false,
-            active = true, acceptingOrders = true, bestBid = 0.03, bestAsk = 0.97,
-            rows = listOf(SportsPriceRow("A", null, "tok-a"))
+            id = "m1", eventId = "e1", heading = "A vs B", type = "moneyline",
+            closed = false, rows = listOf(SportsPriceRow("A", null, "tok-a")),
+            acceptingOrders = true, endSec = 0L, enableOrderBook = true
         )
         assertFalse(sportsTradeable(market, market.rows[0], nowSec = 1000L))
         val priced = market.copy(rows = listOf(SportsPriceRow("A", 0.57, "tok-a")))
