@@ -7,6 +7,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.minimumTradeAmount
+import xyz.prognoslabs.app.data.FeeQuote
+import xyz.prognoslabs.app.data.buildFeeQuoteBody
+import xyz.prognoslabs.app.data.feeQuoteFromJson
+import com.google.gson.JsonParser
 import xyz.prognoslabs.app.model.BASKET_MAX_PICKS
 import xyz.prognoslabs.app.model.BASKET_MIN_AMOUNT_USDT
 import xyz.prognoslabs.app.model.BasketAddOutcome
@@ -22,7 +26,11 @@ import xyz.prognoslabs.app.model.basketRemainingAfterStop
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketSlipQuoteFresh
-import xyz.prognoslabs.app.model.basketSlipQuoteSecondsLeft
+import xyz.prognoslabs.app.model.basketEffectiveMultiplier
+import xyz.prognoslabs.app.model.basketSlipNeedsDeposit
+import xyz.prognoslabs.app.model.basketSlipQuoteFillable
+import xyz.prognoslabs.app.model.basketSlipTitle
+import xyz.prognoslabs.app.model.basketSlipTotalCost
 import xyz.prognoslabs.app.model.basketSlipMinimumUsdt
 import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketToggle
@@ -191,9 +199,10 @@ class V1158BasketTest {
         assertNull(basketTotalWinningUsdt(emptyList()))
         // One unavailable pick turns the total into a dash.
         assertNull(basketTotalWinningUsdt(listOf(8.0, null)))
-        // Wins round down to whole cents so the total matches the rows.
+        // Wins round to whole cents so the total matches the rows.
         assertEquals(10.0, basketSlipWinUsdt(shares = 10.005, fillable = true, fresh = true)!!, 0.0001)
-        assertEquals(10.99, basketSlipWinUsdt(shares = 10.999, fillable = true, fresh = true)!!, 0.0001)
+        assertEquals(11.0, basketSlipWinUsdt(shares = 10.999, fillable = true, fresh = true)!!, 0.0001)
+        assertEquals(10.99, basketSlipWinUsdt(shares = 10.994, fillable = true, fresh = true)!!, 0.0001)
         assertEquals(10.29, basketSlipWinUsdt(shares = 10.29, fillable = true, fresh = true)!!, 0.0001)
         // A quote is fresh only under 15 seconds old.
         val now = 1_000_000L
@@ -201,11 +210,6 @@ class V1158BasketTest {
         assertFalse(basketSlipQuoteFresh(now - 15_000, now))
         assertFalse(basketSlipQuoteFresh(now - 20_000, now))
         assertFalse(basketSlipQuoteFresh(0, now))
-        assertEquals(15, basketSlipQuoteSecondsLeft(now, now))
-        assertEquals(1, basketSlipQuoteSecondsLeft(now - 14_100, now))
-        assertEquals(0, basketSlipQuoteSecondsLeft(now - 15_000, now))
-        assertEquals(0, basketSlipQuoteSecondsLeft(now - 30_000, now))
-        assertEquals(15, basketSlipQuoteSecondsLeft(now + 1_000, now))
     }
 
     @Test fun quoteBlockAbortsEveryPick() {
@@ -243,6 +247,82 @@ class V1158BasketTest {
         )
     }
 
+    @Test fun slipQuoteFillableGates() {
+        // The server's full-fill word wins over the share counts.
+        assertTrue(basketSlipQuoteFillable(true, 24.0, 10.0, 10.0, 10.0))
+        assertFalse(basketSlipQuoteFillable(false, 24.0, 24.0, 10.0, 10.0))
+        // Older replies without the word fall back to the shares.
+        assertTrue(basketSlipQuoteFillable(null, 24.0, 24.0, 10.0, 10.0))
+        assertFalse(basketSlipQuoteFillable(null, 24.0, 20.0, 10.0, 10.0))
+        // Cost gates: no more than the stake, and never zero.
+        assertFalse(basketSlipQuoteFillable(true, 24.0, null, 10.5, 10.0))
+        assertFalse(basketSlipQuoteFillable(true, 24.0, null, 0.0, 10.0))
+        assertFalse(basketSlipQuoteFillable(true, 24.0, null, 10.0, null))
+        assertTrue(basketSlipQuoteFillable(true, 24.0, null, null, 10.0))
+        // No shares, no fill.
+        assertFalse(basketSlipQuoteFillable(true, 0.0, 10.0, 10.0, 10.0))
+        assertFalse(basketSlipQuoteFillable(true, null, 10.0, 10.0, 10.0))
+    }
+
+    @Test fun effectiveMultiplierFromQuote() {
+        assertEquals(2.4, basketEffectiveMultiplier(24.0, 10.0)!!, 0.0001)
+        assertNull(basketEffectiveMultiplier(null, 10.0))
+        assertNull(basketEffectiveMultiplier(24.0, null))
+        assertNull(basketEffectiveMultiplier(24.0, 0.0))
+        assertNull(basketEffectiveMultiplier(0.0, 10.0))
+    }
+
+    @Test fun slipTitleCostAndDeposit() {
+        assertEquals("Slip", basketSlipTitle(0))
+        assertEquals("Slip · 1 pick", basketSlipTitle(1))
+        assertEquals("Slip · 3 picks", basketSlipTitle(3))
+        assertEquals(15.0, basketSlipTotalCost(listOf(10.0, 5.0))!!, 0.0001)
+        assertNull(basketSlipTotalCost(listOf(10.0, null)))
+        assertNull(basketSlipTotalCost(emptyList()))
+        assertNull(basketSlipTotalCost(listOf(0.0)))
+        assertTrue(basketSlipNeedsDeposit(14.0, 15.0))
+        assertFalse(basketSlipNeedsDeposit(15.0, 15.0))
+        assertFalse(basketSlipNeedsDeposit(null, 15.0))
+        assertFalse(basketSlipNeedsDeposit(14.0, null))
+    }
+
+    @Test fun closedPickIsNotTradeable() {
+        val open = pick("e1")
+        assertTrue(basketPickTradeable(open, 1_000))
+        assertFalse(basketPickTradeable(open.copy(marketClosed = true), 1_000))
+        assertFalse(basketPickTradeable(open.copy(marketEndSec = 900), 1_000))
+    }
+
+    @Test fun feeQuoteAsksForFullBuy() {
+        val body = buildFeeQuoteBody("0xabc", "sess", "tok", "10", "m1")
+        assertEquals("BUY", body["side"])
+        assertEquals("1", body["require_full"])
+        assertEquals("m1", body["market_id"])
+        assertFalse(buildFeeQuoteBody("0xabc", "sess", "tok", "10").containsKey("market_id"))
+        // fully_fillable and cost gate the quote.
+        val full = FeeQuote("0.10", "0.50", "20", "0.55", "5", cost = "10.00", fullyFillable = true)
+        assertTrue(full.fillable)
+        assertFalse(full.copy(fullyFillable = false).fillable)
+        assertFalse(full.copy(cost = "0.00").fillable)
+        assertTrue(full.copy(fullyFillable = null, fillableShares = "20").fillable)
+        val parsed = feeQuoteFromJson(
+            JsonParser.parseString(
+                """{"ok":true,"fee":"0.10","price":"0.50","shares":"20","max_price":"0.55","fillable_shares":"5","fully_fillable":true,"cost":"10.00"}"""
+            ).asJsonObject
+        )!!
+        assertEquals("10.00", parsed.cost)
+        assertEquals(true, parsed.fullyFillable)
+        assertTrue(parsed.fillable)
+        val bare = feeQuoteFromJson(
+            JsonParser.parseString(
+                """{"ok":true,"fee":"0.10","price":"0.50","shares":"20","max_price":"0.55","fillable_shares":"20"}"""
+            ).asJsonObject
+        )!!
+        assertEquals("", bare.cost)
+        assertNull(bare.fullyFillable)
+        assertTrue(bare.fillable)
+    }
+
     private fun source(path: String): String {
         val candidates = listOf(File(path), File("../" + path), File("../../" + path))
         val file = candidates.firstOrNull { it.exists() }
@@ -278,14 +358,25 @@ class V1158BasketTest {
         assertTrue(sports.contains("basketSlipWinUsdt"))
         assertTrue(sports.contains("basketTotalWinningUsdt"))
         assertTrue(sports.contains("loadSlipQuotes"))
-        assertTrue(sports.contains("Slip ("))
+        assertTrue(sports.contains("basketSlipTitle"))
         assertTrue(sports.contains("Min "))
+        assertTrue(sports.contains("amountValue < pickMinimum"))
         assertTrue(sports.contains("Win -"))
         assertTrue(sports.contains("basketSlipQuoteFresh"))
-        assertTrue(sports.contains("basketSlipQuoteSecondsLeft"))
+        assertTrue(sports.contains("basketEffectiveMultiplier"))
+        assertTrue(sports.contains("basketPickTradeable"))
+        assertTrue(sports.contains("basketSlipTotalCost"))
+        assertTrue(sports.contains("basketSlipNeedsDeposit"))
+        assertTrue(sports.contains("Deposit"))
+        assertTrue(sports.contains("Finish linking to trade"))
+        assertTrue(sports.contains("openTradingSite"))
+        assertTrue(sports.contains("staleQuoteAt"))
         assertTrue(sports.contains("Stake"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
+        assertFalse(sports.contains("Slip ("))
+        assertFalse(sports.contains("secondsLeft"))
+        assertFalse(sports.contains("basketSlipQuoteSecondsLeft"))
         // Plain words only: no extra slip lines.
         assertFalse(sports.contains("Amount each"))
         assertFalse(sports.contains("Stake "))
@@ -328,7 +419,21 @@ class V1158BasketTest {
         assertTrue(basket.contains("basketTotalWinningUsdt"))
         assertTrue(basket.contains("SLIP_QUOTE_FRESH_MS"))
         assertTrue(basket.contains("basketSlipQuoteFresh"))
+        assertTrue(basket.contains("basketSlipQuoteFillable"))
+        assertTrue(basket.contains("basketEffectiveMultiplier"))
+        assertTrue(basket.contains("basketSlipTitle"))
+        assertTrue(basket.contains("basketSlipTotalCost"))
+        assertTrue(basket.contains("basketSlipNeedsDeposit"))
+        assertTrue(basket.contains("1 pick"))
+        assertTrue(basket.contains("round(filled * 100)"))
+        assertFalse(basket.contains("basketSlipQuoteSecondsLeft"))
+        assertFalse(basket.contains("floor("))
         assertFalse(basket.contains("combinedOdds"))
+        assertTrue(vm.contains("basketSlipQuoteFillable"))
+        val tradingApi = source("android-app/app/src/main/java/xyz/prognoslabs/app/data/TradingApi.kt")
+        assertTrue(tradingApi.contains("require_full"))
+        assertTrue(tradingApi.contains("fully_fillable"))
+        assertTrue(tradingApi.contains("fullyFillable"))
         assertFalse(basket.contains("combined odds are"))
     }
 }
