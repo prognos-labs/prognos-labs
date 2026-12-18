@@ -27,6 +27,7 @@ import xyz.prognoslabs.app.data.MIN_DEPOSIT_USDT
 import xyz.prognoslabs.app.data.depositAmountError
 import xyz.prognoslabs.app.data.estimatedShares
 import xyz.prognoslabs.app.data.orderAmountError
+import xyz.prognoslabs.app.data.orderAmountErrorForBalance
 import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
 import xyz.prognoslabs.app.model.sportsTradeable
 
@@ -75,7 +76,7 @@ class V1157ParityTest {
         val market = SportsMarket(
             id = "m1", eventId = "e1", heading = "A vs B", type = "moneyline",
             closed = false, rows = listOf(SportsPriceRow("A", null, "tok-a")),
-            acceptingOrders = true, endSec = 0L, enableOrderBook = true
+            acceptingOrders = true, endSec = 9_999_999_999L, enableOrderBook = true
         )
         assertFalse(sportsTradeable(market, market.rows[0], nowSec = 1000L))
         val priced = market.copy(rows = listOf(SportsPriceRow("A", 0.57, "tok-a")))
@@ -138,7 +139,7 @@ class V1157ParityTest {
         assertEquals(3.0, MIN_DEPOSIT_USDT, 0.0001)
         assertEquals("Minimum deposit is 3 USDT.", depositAmountError(2.99))
         assertNull(depositAmountError(3.0))
-        assertEquals("Minimum trade is 3 USDT.", orderAmountError("2.99"))
+        assertEquals("Minimum trade is 3 USDT.", orderAmountErrorForBalance("2.99", 100.0))
         assertNull(orderAmountError("3"))
         assertNull(orderAmountError("3.00"))
     }

@@ -220,7 +220,7 @@ class V1156ReferralSportsMoneyTest {
         assertNull(market.rows[1].price)
         assertEquals("tok3", market.rows[2].tokenId)
         assertNull(market.rows[2].price)
-        assertTrue(sportsTradeable(market, market.rows[2], 1_000_000L))
+        assertFalse(sportsTradeable(market, market.rows[2], 1_000_000L))
         val two = Gson().fromJson(
             """{"market_id":"m2","sports_market_type":"totals","enable_order_book":true,"best_bid":0.40,"best_ask":0.45,"outcomes":[{"outcome":"Over","token_id":"tok1"},{"outcome":"Under","token_id":"tok2"}]}""",
             SportsMarketDto::class.java
