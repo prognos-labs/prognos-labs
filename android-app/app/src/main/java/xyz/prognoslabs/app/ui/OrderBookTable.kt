@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import xyz.prognoslabs.app.data.fmtPct
+import xyz.prognoslabs.app.model.BookEntry
 import xyz.prognoslabs.app.model.BookResponse
 import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.OrderBookSide
@@ -143,13 +144,13 @@ private fun BookToggleChip(
 @Composable
 private fun OrderBookBody(outcome: OrderBookOutcome, side: OrderBookSide) {
     when (orderBookState(outcome.book, outcome.loading, outcome.error)) {
-        OrderBookState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+        is OrderBookState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(16.dp), color = Accent, strokeWidth = 2.dp)
             Text("  Loading order book", color = Muted, fontSize = 13.sp)
         }
-        OrderBookState.Error -> Text("Order book unavailable.", color = Muted, fontSize = 13.sp)
-        OrderBookState.Empty -> Text("No orders yet.", color = Muted, fontSize = 13.sp)
-        OrderBookState.Ready -> {
+        is OrderBookState.Error -> Text("Order book unavailable.", color = Muted, fontSize = 13.sp)
+        is OrderBookState.Empty -> Text("No orders yet.", color = Muted, fontSize = 13.sp)
+        is OrderBookState.Ready -> {
             val asks = orderBookLevels(outcome.book, OrderBookSide.Asks)
             val bids = orderBookLevels(outcome.book, OrderBookSide.Bids)
             when (side) {
@@ -166,7 +167,7 @@ private fun OrderBookBody(outcome: OrderBookOutcome, side: OrderBookSide) {
 }
 
 @Composable
-private fun LevelRows(kind: String, levels: List<Pair<Double, Double>>) {
+private fun LevelRows(kind: String, levels: List<BookEntry>) {
     if (levels.isEmpty()) {
         Text("No ${kind.lowercase()}s yet.", color = Muted, fontSize = 13.sp)
         return
@@ -177,7 +178,7 @@ private fun LevelRows(kind: String, levels: List<Pair<Double, Double>>) {
             Modifier.fillMaxWidth()
                 .heightIn(min = 36.dp)
                 .semantics {
-                    contentDescription = "$kind ${fmtPct(level.first)}, size ${level.second.toLong()}"
+                    contentDescription = "$kind ${fmtPct(level.price?.toDoubleOrNull() ?: 0.0)}, size ${(level.size?.toDoubleOrNull() ?: 0.0).toLong()}"
                 }
         ) {
             Box(
@@ -190,8 +191,8 @@ private fun LevelRows(kind: String, levels: List<Pair<Double, Double>>) {
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(fmtPct(level.first), color = if (kind == "Ask") Down else Up, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(level.second.toLong().toString(), color = Muted, fontSize = 13.sp)
+                Text(fmtPct(level.price?.toDoubleOrNull() ?: 0.0), color = if (kind == "Ask") Down else Up, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text((level.size?.toDoubleOrNull() ?: 0.0).toLong().toString(), color = Muted, fontSize = 13.sp)
             }
         }
     }

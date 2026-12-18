@@ -1,8 +1,7 @@
 package xyz.prognoslabs.app.model
 
+/** v1.1.57: one selected outcome order book, shared by crypto and sports. */
 enum class OrderBookSide { Asks, Spread, Bids }
-
-enum class OrderBookState { Loading, Empty, Error, Ready }
 
 data class OrderBookOutcome(
     val label: String,
@@ -11,47 +10,46 @@ data class OrderBookOutcome(
     val error: Boolean = false
 )
 
-fun orderBookLevels(book: BookResponse?, side: OrderBookSide, depth: Int = 10): List<Pair<Double, Double>> {
+sealed interface OrderBookState {
+    data object Loading : OrderBookState
+    data object Empty : OrderBookState
+    data object Error : OrderBookState
+    data class Ready(val book: BookResponse) : OrderBookState
+}
+
+fun orderBookLevels(book: BookResponse?, side: OrderBookSide, depth: Int = 10): List<BookEntry> {
     if (book == null) return emptyList()
-    val raw = when (side) {
-        OrderBookSide.Asks -> book.asks
-        OrderBookSide.Bids -> book.bids
-        OrderBookSide.Spread -> return emptyList()
-    }.orEmpty().mapNotNull { e ->
-        val p = e.price?.toDoubleOrNull() ?: return@mapNotNull null
-        val s = e.size?.toDoubleOrNull() ?: return@mapNotNull null
-        if (p <= 0.0 || p >= 1.0 || s <= 0.0) null else p to s
-    }
-    return when (side) {
-        OrderBookSide.Asks -> raw.sortedBy { it.first }.take(depth).reversed()
-        OrderBookSide.Bids -> raw.sortedByDescending { it.first }.take(depth)
+    val levels = when (side) {
+        OrderBookSide.Asks -> book.asks.orEmpty().sortedBy { it.price?.toDoubleOrNull() ?: Double.MAX_VALUE }
+        OrderBookSide.Bids -> book.bids.orEmpty().sortedByDescending { it.price?.toDoubleOrNull() ?: Double.MIN_VALUE }
         OrderBookSide.Spread -> emptyList()
     }
+    val priced = levels.filter { (it.price?.toDoubleOrNull() ?: 0.0) > 0.0 }
+    return if (side == OrderBookSide.Asks) priced.take(depth).reversed() else priced.take(depth)
 }
 
 fun orderBookBestAsk(book: BookResponse?): Double? =
-    orderBookLevels(book, OrderBookSide.Asks, Int.MAX_VALUE).minOfOrNull { it.first }
+    orderBookLevels(book, OrderBookSide.Asks, Int.MAX_VALUE).mapNotNull { it.price?.toDoubleOrNull() }.minOrNull()
 
 fun orderBookBestBid(book: BookResponse?): Double? =
-    orderBookLevels(book, OrderBookSide.Bids, Int.MAX_VALUE).maxOfOrNull { it.first }
+    orderBookLevels(book, OrderBookSide.Bids, 1).firstOrNull()?.price?.toDoubleOrNull()
 
 fun orderBookSpread(book: BookResponse?): Double? {
     val ask = orderBookBestAsk(book) ?: return null
     val bid = orderBookBestBid(book) ?: return null
-    return ask - bid
+    return (ask - bid).takeIf { it >= 0.0 }
 }
 
-fun orderBookDepthFraction(level: Pair<Double, Double>, levels: List<Pair<Double, Double>>): Float {
-    val max = levels.maxOfOrNull { it.second } ?: return 0f
-    if (max <= 0.0) return 0f
-    return (level.second / max).toFloat().coerceIn(0f, 1f)
-}
-
-fun orderBookState(book: BookResponse?, loading: Boolean, error: Boolean): OrderBookState = when {
+fun orderBookState(book: BookResponse?, loading: Boolean, error: Boolean = false): OrderBookState = when {
     error -> OrderBookState.Error
     loading && book == null -> OrderBookState.Loading
-    book == null -> OrderBookState.Empty
-    orderBookLevels(book, OrderBookSide.Asks).isEmpty() &&
-        orderBookLevels(book, OrderBookSide.Bids).isEmpty() -> OrderBookState.Empty
-    else -> OrderBookState.Ready
+    book == null || (book.asks.isNullOrEmpty() && book.bids.isNullOrEmpty()) -> OrderBookState.Empty
+    else -> OrderBookState.Ready(book)
+}
+
+fun orderBookDepthFraction(level: BookEntry, levels: List<BookEntry>): Float {
+    val max = levels.mapNotNull { it.size?.toDoubleOrNull() }.maxOrNull() ?: return 0f
+    val size = level.size?.toDoubleOrNull() ?: return 0f
+    if (max <= 0.0) return 0f
+    return (size / max).toFloat().coerceIn(0f, 1f)
 }
