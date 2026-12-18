@@ -27,6 +27,7 @@ import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketSlipQuoteFresh
 import xyz.prognoslabs.app.model.basketEffectiveMultiplier
+import xyz.prognoslabs.app.model.basketSlipAnyUnavailable
 import xyz.prognoslabs.app.model.basketSlipNeedsDeposit
 import xyz.prognoslabs.app.model.basketSlipQuoteFillable
 import xyz.prognoslabs.app.model.basketSlipTitle
@@ -293,6 +294,14 @@ class V1158BasketTest {
         assertFalse(basketPickTradeable(open.copy(marketEndSec = 900), 1_000))
     }
 
+    @Test fun unavailablePickHoldsThePlaceButton() {
+        assertFalse(basketSlipAnyUnavailable(listOf(true, true), listOf(false, false)))
+        assertTrue(basketSlipAnyUnavailable(listOf(true, false), listOf(false, false)))
+        assertTrue(basketSlipAnyUnavailable(listOf(true, true), listOf(false, true)))
+        assertTrue(basketSlipAnyUnavailable(listOf(true), listOf(false, false)))
+        assertFalse(basketSlipAnyUnavailable(emptyList(), emptyList()))
+    }
+
     @Test fun feeQuoteAsksForFullBuy() {
         val body = buildFeeQuoteBody("0xabc", "sess", "tok", "10", "m1")
         assertEquals("BUY", body["side"])
@@ -371,6 +380,8 @@ class V1158BasketTest {
         assertTrue(sports.contains("Finish linking to trade"))
         assertTrue(sports.contains("openTradingSite"))
         assertTrue(sports.contains("staleQuoteAt"))
+        assertTrue(sports.contains("basketSlipAnyUnavailable"))
+        assertTrue(sports.contains("!anyUnavailable"))
         assertTrue(sports.contains("Stake"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
@@ -424,6 +435,7 @@ class V1158BasketTest {
         assertTrue(basket.contains("basketSlipTitle"))
         assertTrue(basket.contains("basketSlipTotalCost"))
         assertTrue(basket.contains("basketSlipNeedsDeposit"))
+        assertTrue(basket.contains("basketSlipAnyUnavailable"))
         assertTrue(basket.contains("1 pick"))
         assertTrue(basket.contains("round(filled * 100)"))
         assertFalse(basket.contains("basketSlipQuoteSecondsLeft"))
