@@ -247,10 +247,36 @@ fun orderAmountError(amount: String): String? {
 }
 
 /** The minimum buy, in USDT. Sells are exempt. */
-const val MIN_BUY_USDT = 5.0
+const val MIN_BUY_USDT = 3.0
+const val MIN_DEPOSIT_USDT = 3.0
+const val MIN_QUOTE_SHARES = 6
+
+/** v1.1.57: exact minimum counts. At a high quote price the whole-share
+ * quote can cost under 3 USDT (3 USDT at 99c = 3 shares = 2.97 USDT);
+ * the entered amount is what the minimum checks, not the quoted cost. */
+/** Smallest entered amount that clears both the 3 USDT floor and the
+ * 6-share quote minimum (limit_buy_min_shares) at [price]. At 99c that
+ * is 6 x 0.99 = 5.94 USDT, so an exact 3 USDT is blocked there. */
+fun minimumTradeAmount(price: Double? = null): Double {
+    val byShares = if (price != null && price > 0.0 && price < 1.0) MIN_QUOTE_SHARES * price else 0.0
+    val raw = maxOf(MIN_BUY_USDT, byShares)
+    return kotlin.math.ceil(raw * 100.0 - 1e-9) / 100.0
+}
+
+fun formatUsdtAmount(amount: Double): String =
+    String.format(java.util.Locale.US, "%.2f", amount).trimEnd('0').trimEnd('.')
+
+fun tradeAmountMeetsMinimum(amountUsd: Double, price: Double? = null): Boolean =
+    amountUsd >= minimumTradeAmount(price) - 1e-9
+
+fun depositAmountError(amountUsd: Double?): String? = when {
+    amountUsd == null || amountUsd.isNaN() -> "Enter a deposit amount."
+    amountUsd < MIN_DEPOSIT_USDT - 1e-9 -> "Minimum deposit is 3 USDT."
+    else -> null
+}
 
 /**
- * The full pre-trade amount check: shape, the 5 USDT minimum for
+ * The full pre-trade amount check: shape, the 3 USDT minimum for
  * buys, and the trading balance when it is known. Runs before the
  * biometric prompt, so an amount that cannot trade never costs
  * the user a fingerprint. Close orders sell shares, so the
@@ -259,12 +285,13 @@ const val MIN_BUY_USDT = 5.0
 fun orderAmountErrorForBalance(
     amount: String,
     tradingBalance: Double?,
-    isClose: Boolean = false
+    isClose: Boolean = false,
+    price: Double? = null
 ): String? {
     orderAmountError(amount)?.let { return it }
     if (isClose) return null
     val v = amount.trim().toDouble()
-    if (v < MIN_BUY_USDT) return "Minimum trade is 5 USDT."
+    if (!tradeAmountMeetsMinimum(v, price)) return "Minimum trade is ${formatUsdtAmount(minimumTradeAmount(price))} USDT."
     if (tradingBalance != null && tradingBalance.isFinite() && v > tradingBalance) {
         return "That amount is above your trading balance."
     }

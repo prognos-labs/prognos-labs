@@ -49,11 +49,13 @@ import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.fmtMultiplier
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
 import xyz.prognoslabs.app.data.sanitizeAmountInput
+import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.sportsBookFresh
 import xyz.prognoslabs.app.model.sportsPayout
+import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsTradeable
 
 private data class SportsPick(val market: SportsMarket, val row: SportsPriceRow)
@@ -80,6 +82,7 @@ fun SportsDetail(
     val tradeIsError by vm.tradeMessageIsError.collectAsState()
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
     val sportsBook by vm.sportsBook.collectAsState()
+    val sportsBooks by vm.sportsBooks.collectAsState()
     val feeQuote by vm.feeQuote.collectAsState()
     var pick by remember(event.id) { mutableStateOf<SportsPick?>(null) }
     var amount by remember(defaultAmount) { mutableStateOf(defaultAmount) }
@@ -108,15 +111,10 @@ fun SportsDetail(
                     event.teamsLine, fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold, color = c.ink
                 )
-                if (event.title.isNotBlank()) {
+                if (event.title.isNotBlank() && event.title != event.teamsLine) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(event.title, fontSize = 14.sp, color = c.grey)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    "Sports trading is live.",
-                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.bid
-                )
             }
             when {
                 loading -> item {
@@ -126,7 +124,7 @@ fun SportsDetail(
                     ) { CircularProgressIndicator(color = c.ink) }
                 }
                 markets.isEmpty() -> item {
-                    Text("No markets for this match yet.", fontSize = 15.sp, color = c.grey)
+                    Text("No markets yet.", fontSize = 15.sp, color = c.grey)
                 }
                 else -> items(markets, key = { it.id + it.heading }) { market ->
                     SportsMarketCard(
@@ -154,8 +152,9 @@ fun SportsDetail(
                     fontSize = 15.sp, color = c.grey
                 )
             } else {
-                val amountError = orderAmountErrorForBalance(amount, balance)
+                val amountError = orderAmountErrorForBalance(amount, balance, price = chosen.row.price)
                 val tokenId = chosen.row.tokenId.orEmpty()
+            LaunchedEffect(chosen.market.id) { vm.loadSportsBooks(chosen.market.rows.mapNotNull { it.tokenId }) }
                 LaunchedEffect(tokenId, amount) {
                     if (amountError == null && tokenId.isNotBlank()) {
                         delay(400)
@@ -233,6 +232,20 @@ fun SportsDetail(
                     }
                 })
                 Spacer(modifier = Modifier.height(10.dp))
+                val liveBookUsable = bookReady?.let { sportsLiveBookUsable(it.bestBid, it.bestAsk) } == true
+            OrderBookTable(
+                outcomes = chosen.market.rows.map { row ->
+                    val state = row.tokenId?.let { sportsBooks[it] }
+                    OrderBookOutcome(
+                        label = row.label,
+                        book = (state as? SportsBookState.Ready)?.book,
+                        loading = state == null || state is SportsBookState.Loading,
+                        error = state is SportsBookState.Unavailable
+                    )
+                },
+                initialOutcomeIndex = chosen.market.rows.indexOf(chosen.row).coerceAtLeast(0)
+            )
+                if (bookReady != null && liveBookUsable == false) { Text("No price yet.", fontSize = 13.sp, color = c.grey) }
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = sanitizeAmountInput(it) },
@@ -251,7 +264,8 @@ fun SportsDetail(
                     ((quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0) <= 0.0 ||
                         (bookReady?.bestAsk ?: Double.MAX_VALUE) <=
                         (quoteReady.quote.maxPrice.toDoubleOrNull() ?: 0.0))
-                val tradeable = TradingLock.sportsTradingOpen &&
+
+                val tradeable = TradingLock.sportsTradingOpen && liveBookUsable &&
                     sportsTradeable(chosen.market, chosen.row, nowSec) &&
                     bookFresh && quoteUsable
                 Button(
@@ -374,7 +388,7 @@ fun SportsMarketCard(
             }
             if (market.closed) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("This market is closed.", fontSize = 13.sp, color = c.grey)
+                Text("Market closed.", fontSize = 13.sp, color = c.grey)
             }
         }
     }

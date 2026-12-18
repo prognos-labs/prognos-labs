@@ -117,6 +117,7 @@ import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.MarketFilter
 import xyz.prognoslabs.app.data.fmtCents
 import xyz.prognoslabs.app.data.fmtMultiplier
+import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.MicPosition
@@ -796,7 +797,7 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 BalanceCard(
                     title = "Trading balance",
-                    note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
+                    note = if (TradingLock.depositsOpen) "Minimum deposit 3 USDT. Minimum trade 3 USDT." else "Deposits open with trading.",
                     balanceText = balanceText,
                     balanceLoading = !tradingDataLoaded,
                     balanceFallback = balanceFallback,
@@ -3264,7 +3265,7 @@ fun SportsSection(vm: AppViewModel) {
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    "Sports could not be loaded. Check your connection and try again.",
+                    "Sports could not be loaded.",
                     textAlign = TextAlign.Center,
                     color = c.ink
                 )
@@ -3531,11 +3532,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Order book")
         Spacer(modifier = Modifier.height(12.dp))
-        OrderBookTable(
-            detail.bookUp,
-            detail.bookDown,
-            loading = detail.loading && detail.bookUp == null && detail.bookDown == null
-        )
+        OrderBookTable(outcomes = listOf(OrderBookOutcome("Up", detail.bookUp, detail.loading), OrderBookOutcome("Down", detail.bookDown, detail.loading)), initialOutcomeIndex = if (selectedSide == TradeSide.UP) 0 else 1)
         Spacer(modifier = Modifier.height(24.dp))
         // Buy Up GREEN / Buy Down RED segmented control, inline.
         // Both sides buy the chosen outcome token for the amount;
@@ -3674,10 +3671,10 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             )
         }
         // The amount is validated here, before the button can fire:
-        // shape, the 5 USDT minimum, and the trading balance. An
+        // shape, the 3 USDT minimum, and the trading balance. An
         // amount that cannot trade shows why and the button stays
         // off, so it never costs a fingerprint.
-        val amountError = orderAmountErrorForBalance(amount, balance)
+        val amountError = orderAmountErrorForBalance(amount, balance, price = price)
         if (tradingState is TradingState.Ready && amount.isNotBlank() && amountError != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(

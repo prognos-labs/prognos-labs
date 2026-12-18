@@ -100,6 +100,7 @@ import xyz.prognoslabs.app.data.forecastFor
 import xyz.prognoslabs.app.data.fmtPct
 import xyz.prognoslabs.app.data.fmtTickerPrice
 import xyz.prognoslabs.app.data.TradingLock
+import xyz.prognoslabs.app.data.depositAmountError
 import xyz.prognoslabs.app.data.walletAddressProblem
 import xyz.prognoslabs.app.model.ASSET_LABELS
 import xyz.prognoslabs.app.model.assetLogoRes
@@ -909,78 +910,6 @@ fun ForecastCard(market: Market, nowSec: Long, ctx: ForecastContext? = null) {
  *  grey "Spread" divider row, and the bids in green below. v7 split it
  *  into two columns with "Bids" and "Asks" labels and "No bids yet" text.
  *  When there are no quotes at all, the table says so honestly. */
-@Composable
-fun OrderBookTable(bookUp: BookResponse?, bookDown: BookResponse?, loading: Boolean = false) {
-    val c = appColors()
-    val asks = bookDown?.asks ?: emptyList()
-    val bids = bookUp?.bids ?: emptyList()
-    val spread = run {
-        val bestAsk = asks.firstOrNull()?.price?.toDoubleOrNull()
-        val bestBid = bids.firstOrNull()?.price?.toDoubleOrNull()
-        if (bestAsk != null && bestBid != null) fmtPct(bestAsk - bestBid) else null
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = c.surface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, c.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Price", fontSize = 11.sp, fontFamily = PrognosMonoFamily, color = c.grey)
-                Text("Size", fontSize = 11.sp, fontFamily = PrognosMonoFamily, color = c.grey)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            if (loading && asks.isEmpty() && bids.isEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(color = c.ink, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text("Loading quotes", fontSize = 13.sp, color = c.grey)
-                }
-            } else if (asks.isEmpty() && bids.isEmpty()) {
-                Text("No quotes yet", fontSize = 13.sp, color = c.grey)
-            } else {
-                for (e in asks.take(3)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            fmtPct(parseNum(e.price)),
-                            fontFamily = PrognosMonoFamily, fontSize = 14.sp, color = c.ask,
-                            maxLines = 1, modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            parseNum(e.size)?.let { String.format(Locale.US, "%,.2f", it) } ?: "-",
-                            fontFamily = PrognosMonoFamily, fontSize = 14.sp, color = c.grey,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    Text(
-                        if (spread != null) "Spread $spread" else "Spread -",
-                        fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                for (e in bids.take(3)) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            fmtPct(parseNum(e.price)),
-                            fontFamily = PrognosMonoFamily, fontSize = 14.sp, color = c.bid,
-                            maxLines = 1, modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            parseNum(e.size)?.let { String.format(Locale.US, "%,.2f", it) } ?: "-",
-                            fontFamily = PrognosMonoFamily, fontSize = 14.sp, color = c.grey,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** One top-mover card for the Dashboard, exactly as the preview draws it:
  *  a bordered card with a letter circle + code, the price, and a small
@@ -1205,10 +1134,17 @@ fun BalanceCard(
                     Text(note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
                 if (showButtons) {
+                var depositAmount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                var depositError by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Lime), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = Color.White.copy(alpha = 0.55f), fontSize = 16.sp); inner() })
+                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFFFFC7C7)) }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = onDeposit,
+                            onClick = { depositError = depositAmountError(depositAmount.toDoubleOrNull()); if (depositError == null) onDeposit() },
                             enabled = TradingLock.depositsOpen,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),

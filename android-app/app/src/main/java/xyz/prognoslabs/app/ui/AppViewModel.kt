@@ -58,6 +58,7 @@ import xyz.prognoslabs.app.data.MarketCategoryStore
 import xyz.prognoslabs.app.data.MarketDiskCache
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.sportsBestAsk
+import xyz.prognoslabs.app.model.sportsBestBid
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
@@ -374,7 +375,7 @@ fun withFreshnessNote(answer: String, updatedAtMs: Long, nowMs: Long, vocab: Lan
 sealed interface SportsBookState {
     data object Idle : SportsBookState
     data class Loading(val tokenId: String) : SportsBookState
-    data class Ready(val tokenId: String, val bestAsk: Double, val fetchedAtMs: Long) : SportsBookState
+    data class Ready(val tokenId: String, val bestAsk: Double, val fetchedAtMs: Long, val bestBid: Double? = null, val book: BookResponse? = null) : SportsBookState
     data class Unavailable(val tokenId: String) : SportsBookState
 }
 /** Fee quote state for the sports panel. */
@@ -409,12 +410,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _sports.value = _sports.value.copy(loading = true, error = false)
         viewModelScope.launch {
             try {
-                val sports = repo.loadSportsEvents("sports")
-                val esports = try {
-                    repo.loadSportsEvents("esports")
-                } catch (e: Exception) {
-                    emptyList()
+                // v1.1.57 cold-start paint: show the disk-cached sports list
+                // immediately, then replace it with the network result below.
+                if (_sports.value.events.isEmpty()) {
+                    val cached = repo.cachedSportsEvents("sports") + repo.cachedSportsEvents("esports")
+                    if (cached.isNotEmpty()) {
+                        _sports.value = _sports.value.copy(loading = false, error = false, events = cached.distinctBy { it.id })
+                    }
                 }
+                // v1.1.57 first paint: fetch both tags in parallel and publish
+                // sports as soon as it lands, instead of waiting for esports.
+                val sportsDeferred = async { repo.loadSportsEvents("sports") }
+                val esportsDeferred = async {
+                    try {
+                        repo.loadSportsEvents("esports")
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                }
+                val sports = sportsDeferred.await()
+                if (sports.isNotEmpty()) {
+                    _sports.value = _sports.value.copy(
+                        loading = false,
+                        error = false,
+                        events = sports,
+                        lastUpdatedMs = System.currentTimeMillis()
+                    )
+                }
+                val esports = esportsDeferred.await()
                 val merged = (sports + esports)
                     .distinctBy { it.id }
                     .sortedWith(
@@ -627,6 +650,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val claimsTotal: StateFlow<String> = _claimsTotal
     private val _sportsBook = MutableStateFlow<SportsBookState>(SportsBookState.Idle)
     val sportsBook: StateFlow<SportsBookState> = _sportsBook
+    private val _sportsBooks = MutableStateFlow<Map<String, SportsBookState>>(emptyMap())
+    val sportsBooks: StateFlow<Map<String, SportsBookState>> = _sportsBooks
     private val _feeQuote = MutableStateFlow<FeeQuoteState>(FeeQuoteState.Idle)
     val feeQuote: StateFlow<FeeQuoteState> = _feeQuote
     val claims: StateFlow<List<ClaimItem>> = _claims.asStateFlow()
@@ -1556,6 +1581,28 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     }
 
     /** Loads the live book for one sports token and keeps the best ask. */
+    /** Load every outcome book in a market (1X2 third book included). */
+    fun loadSportsBooks(tokenIds: List<String>) {
+        val ids = tokenIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+        _sportsBooks.value = _sportsBooks.value + ids.associateWith { SportsBookState.Loading(it) }
+        viewModelScope.launch {
+            val loaded = ids.map { id ->
+                async {
+                    id to try {
+                        val book = repo.loadBook(id)
+                        val prices = book?.let { b -> sportsBestAsk(b.asks.orEmpty().map { it.price?.toDoubleOrNull() }) to sportsBestBid(b.bids.orEmpty().map { it.price?.toDoubleOrNull() }) }
+                        if (book == null || prices?.first == null) SportsBookState.Unavailable(id)
+                        else SportsBookState.Ready(id, prices.first!!, System.currentTimeMillis(), prices.second, book)
+                    } catch (e: Exception) {
+                        SportsBookState.Unavailable(id)
+                    }
+                }
+            }.map { it.await() }.toMap()
+            _sportsBooks.value = _sportsBooks.value + loaded
+        }
+    }
+
     fun loadSportsBook(tokenId: String) {
         if (tokenId.isBlank()) return
         _sportsBook.value = SportsBookState.Loading(tokenId)
@@ -1567,7 +1614,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _sportsBook.value = if (bestAsk == null) {
                 SportsBookState.Unavailable(tokenId)
             } else {
-                SportsBookState.Ready(tokenId, bestAsk, System.currentTimeMillis())
+                SportsBookState.Ready(tokenId, bestAsk, System.currentTimeMillis(), sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() }), book)
             }
         }
     }

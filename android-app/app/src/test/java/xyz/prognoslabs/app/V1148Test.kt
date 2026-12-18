@@ -86,11 +86,11 @@ class V1148Test {
 
     @Test
     fun versionIs1148() {
-        assertEquals(66, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.56", BuildConfig.VERSION_NAME)
+        assertEquals(67, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.57", BuildConfig.VERSION_NAME)
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 66"))
-        assertTrue(gradle.contains("versionName = \"1.1.56\""))
+        assertTrue(gradle.contains("versionCode = 67"))
+        assertTrue(gradle.contains("versionName = \"1.1.57\""))
     }
 
     // ---- Side logic: last word wins, negation flips ----
@@ -152,7 +152,7 @@ class V1148Test {
 
     @Test
     fun underMinimumAmountAsksForMore() {
-        val parsed = parseVoiceUtterance("Buy 3 Bitcoin up", markets)
+        val parsed = parseVoiceUtterance("Buy 2 Bitcoin up", markets)
         assertTrue("Expected AskAgain, got $parsed", parsed is VoiceParseResult.AskAgain)
         val ask = parsed as VoiceParseResult.AskAgain
         assertEquals(vocabFor(VoiceLanguage.ENGLISH).minAmountNote, ask.message)
@@ -296,7 +296,7 @@ class V1148Test {
 
     @Test
     fun amountValidationChecksMinimumAndBalance() {
-        assertEquals("Minimum trade is 5 USDT.", orderAmountErrorForBalance("4", 100.0))
+        assertEquals("Minimum trade is 3 USDT.", orderAmountErrorForBalance("2", 100.0))
         assertEquals(
             "That amount is above your trading balance.",
             orderAmountErrorForBalance("50", 20.0)

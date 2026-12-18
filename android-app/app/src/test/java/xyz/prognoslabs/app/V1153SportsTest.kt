@@ -103,8 +103,8 @@ class V1153SportsTest {
             eventId = "ge_2",
             groupItemTitle = "Game 1 Winner",
             sportsMarketType = "child_moneyline",
-            bestBid = 0.04,
-            bestAsk = 0.96,
+            bestBid = 0.40,
+            bestAsk = 0.60,
             outcomes = listOf(
                 SportsOutcomeDto(outcome = "Team Falcons"),
                 SportsOutcomeDto(outcome = "Gen.G")
@@ -112,8 +112,8 @@ class V1153SportsTest {
         )
         val market = dto.toSportsMarket()
         assertEquals(2, market?.rows?.size)
-        assertEquals(0.96, market?.rows?.get(0)?.price ?: 0.0, 0.0001)
-        assertEquals(0.96, market?.rows?.get(1)?.price ?: 0.0, 0.0001)
+        assertEquals(0.60, market?.rows?.get(0)?.price ?: 0.0, 0.0001)
+        assertEquals(0.60, market?.rows?.get(1)?.price ?: 0.0, 0.0001)
     }
 
     @Test
