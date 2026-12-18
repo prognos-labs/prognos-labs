@@ -17,12 +17,12 @@ import xyz.prognoslabs.app.model.basketAmountError
 import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
 import xyz.prognoslabs.app.model.basketPickForEvent
 import xyz.prognoslabs.app.model.basketPickTradeable
-import xyz.prognoslabs.app.model.basketPickWinUsdt
 import xyz.prognoslabs.app.model.basketPlacedBeforeStop
 import xyz.prognoslabs.app.model.basketRemainingAfterStop
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketSlipMinimumUsdt
+import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
@@ -172,21 +172,23 @@ class V1158BasketTest {
     }
 
     @Test fun basketWinFigures() {
-        assertEquals(10.0, basketPickWinUsdt(5.0, 0.5)!!, 0.0001)
-        assertEquals(16.0, basketPickWinUsdt(4.0, 0.25)!!, 0.0001)
-        assertNull(basketPickWinUsdt(null, 0.5))
-        assertNull(basketPickWinUsdt(0.0, 0.5))
-        assertNull(basketPickWinUsdt(5.0, null))
-        assertNull(basketPickWinUsdt(5.0, 0.0))
-        assertNull(basketPickWinUsdt(5.0, 1.0))
-        val picks = listOf(pick("e1"), pick("e2").copy(price = 0.25))
-        assertEquals(24.0, basketTotalWinningUsdt(4.0, picks)!!, 0.0001)
-        assertNull(basketTotalWinningUsdt(4.0, emptyList()))
-        assertNull(basketTotalWinningUsdt(null, picks))
-        // One pick with no price hides the total winning.
-        assertNull(
-            basketTotalWinningUsdt(4.0, listOf(pick("e1").copy(price = null)))
+        // A win is the shares from a fresh fee quote that fills
+        // in full, paid out at 1 USDT a share.
+        assertEquals(
+            10.0,
+            basketSlipWinUsdt(10.0, fillable = true, fresh = true)!!,
+            0.0001
         )
+        // A thin book wins nothing on the slip: Unavailable.
+        assertNull(basketSlipWinUsdt(10.0, fillable = false, fresh = true))
+        // A stale quote wins nothing either.
+        assertNull(basketSlipWinUsdt(10.0, fillable = true, fresh = false))
+        assertNull(basketSlipWinUsdt(null, fillable = true, fresh = true))
+        assertNull(basketSlipWinUsdt(0.0, fillable = true, fresh = true))
+        assertEquals(24.0, basketTotalWinningUsdt(listOf(8.0, 16.0))!!, 0.0001)
+        assertNull(basketTotalWinningUsdt(emptyList()))
+        // One unavailable pick turns the total into a dash.
+        assertNull(basketTotalWinningUsdt(listOf(8.0, null)))
     }
 
     @Test fun quoteBlockAbortsEveryPick() {
@@ -235,7 +237,7 @@ class V1158BasketTest {
         val sports = source("android-app/app/src/main/java/xyz/prognoslabs/app/ui/SportsTrade.kt")
         // v2 rows: one multiplier button, no cents, no payout
         // estimate line, no tap helper text. The slip sheet is
-        // black with its order book and fee quote, and tapping a
+        // black with its order book and fee, and tapping a
         // picked multiplier toggles it off.
         assertTrue(sports.contains("SportsBasketPanel"))
         assertTrue(sports.contains("fmtMultiplier(row.price)"))
@@ -248,21 +250,28 @@ class V1158BasketTest {
         assertTrue(sports.contains("Show"))
         assertTrue(sports.contains("OrderBookTable("))
         assertTrue(sports.contains("Fee "))
-        assertTrue(sports.contains("You get "))
-        assertTrue(sports.contains("Pays "))
         assertTrue(sports.contains("Refresh price"))
-        assertTrue(sports.contains("Live price needs a refresh before you can trade."))
         assertTrue(sports.contains("basketSlipAmountError"))
-        // Win figures in plain words, the stake on the place
-        // button, a 92dp multiplier button, and the whole row
-        // as the tap target.
+        // Wins come from fresh fee quotes that fill in full;
+        // a thin pick reads Unavailable and the total a dash.
         assertTrue(sports.contains("Win "))
+        assertTrue(sports.contains("Unavailable"))
         assertTrue(sports.contains("Total winning"))
-        assertTrue(sports.contains("Stake "))
-        assertTrue(sports.contains("basketPickWinUsdt"))
+        assertTrue(sports.contains("Total winning -"))
+        assertTrue(sports.contains("basketSlipWinUsdt"))
         assertTrue(sports.contains("basketTotalWinningUsdt"))
+        assertTrue(sports.contains("loadSlipQuotes"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
+        // Plain words only: no extra slip lines.
+        assertFalse(sports.contains("Amount each"))
+        assertFalse(sports.contains("Stake "))
+        assertFalse(sports.contains("Buy "))
+        assertFalse(sports.contains("You get"))
+        assertFalse(sports.contains("Pays "))
+        assertFalse(sports.contains("Getting your fee quote"))
+        assertFalse(sports.contains("Live price"))
+        assertFalse(sports.contains("pick.eventLabel"))
         assertFalse(sports.contains("~"))
         assertFalse(sports.contains("Gross"))
         assertFalse(sports.contains("fmtCents"))
@@ -285,10 +294,14 @@ class V1158BasketTest {
         assertTrue(vm.contains("tradeAmountMeetsMinimum"))
         assertTrue(vm.contains("fun toggleBasketPick"))
         assertTrue(vm.contains("basketSlipAmountError"))
+        // Fresh fee quotes for every slip pick.
+        assertTrue(vm.contains("fun loadSlipQuotes"))
+        assertTrue(vm.contains("SlipQuote"))
         assertTrue(basket.contains("BASKET_MAX_PICKS = 10"))
         assertTrue(basket.contains("BASKET_MIN_AMOUNT_USDT = 3.0"))
         assertTrue(basket.contains("basketToggle"))
         assertTrue(basket.contains("BasketQuoteBlock"))
+        assertTrue(basket.contains("basketSlipWinUsdt"))
         assertTrue(basket.contains("basketTotalWinningUsdt"))
         assertFalse(basket.contains("combinedOdds"))
         assertFalse(basket.contains("combined odds are"))
