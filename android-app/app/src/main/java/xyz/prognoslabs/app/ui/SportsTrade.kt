@@ -65,8 +65,10 @@ import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.basketPickForEvent
+import xyz.prognoslabs.app.model.basketPickWinUsdt
 import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketTotal
+import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsBookFresh
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsTradeable
@@ -74,11 +76,11 @@ import xyz.prognoslabs.app.model.sportsTradeable
 /**
  * Sports event detail (v1.1.58). The list rows are the sports
  * v2 rows: the team on the left and one multiplier button on
- * the right. Tapping a multiplier adds that outcome to the
- * slip (one pick per event); tapping the picked multiplier
- * again takes it off. The slip sheet places every pick as its
- * own trade after the biometric gate. Voice never trades
- * sports.
+ * the right. Tapping a row or its multiplier adds that
+ * outcome to the slip (one pick per event) and opens the
+ * market in the slip sheet; tapping the picked row again
+ * takes it off. The slip sheet places every pick as its own
+ * trade after the biometric gate. Voice never trades sports.
  */
 @Composable
 fun SportsDetail(
@@ -173,11 +175,11 @@ fun SportsDetail(
 }
 
 /**
- * The slip sheet: a black panel with the picks, one amount for
- * each pick, the stake total, and the order book and fee quote
- * for the latest pick. Every pick is placed as a separate
- * trade, so there are no combined odds and no combined payout
- * here.
+ * The slip sheet: a black panel with the picks, what each
+ * pick wins, one amount for each pick, the stake, the total
+ * winning, and the order book and fee quote for the latest
+ * pick. Every pick is placed as a separate trade, so there
+ * are no combined odds here.
  */
 @Composable
 fun SportsBasketPanel(
@@ -269,11 +271,20 @@ fun SportsBasketPanel(
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        fmtMultiplier(pick.price) ?: "No price yet.",
-                        fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
-                        color = slipInk
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            fmtMultiplier(pick.price) ?: "No price yet.",
+                            fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                            color = slipInk
+                        )
+                        val win = basketPickWinUsdt(amountValue, pick.price)
+                        if (win != null) {
+                            Text(
+                                "Win " + String.format(Locale.US, "%.2f", win) + " USDT",
+                                fontSize = 12.sp, color = slipGrey
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         "Remove", fontSize = 13.sp, fontWeight = FontWeight.Bold,
@@ -316,10 +327,19 @@ fun SportsBasketPanel(
             if (total != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "Total " + String.format(Locale.US, "%.2f", total) +
+                    "Stake " + String.format(Locale.US, "%.2f", total) +
                         " USDT for " + basket.size +
                         if (basket.size == 1) " trade." else " trades.",
                     fontSize = 14.sp, color = slipGrey
+                )
+            }
+            val totalWinning = basketTotalWinningUsdt(amountValue, basket)
+            if (totalWinning != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Total winning " +
+                        String.format(Locale.US, "%.2f", totalWinning) + " USDT",
+                    fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk
                 )
             }
             if (activePick != null) {
@@ -453,6 +473,9 @@ fun SportsBasketPanel(
                     when {
                         tradeBusy -> "Placing trades."
                         !ready -> "Link wallet to trade"
+                        total != null -> "Place " + basket.size +
+                            (if (basket.size == 1) " trade · " else " trades · ") +
+                            String.format(Locale.US, "%.2f", total) + " USDT"
                         basket.size == 1 -> "Place 1 trade"
                         else -> "Place " + basket.size + " trades"
                     },
@@ -478,8 +501,10 @@ fun SportsBasketPanel(
 /**
  * One sports market as v2 list rows on a white card: the team
  * on the left, one multiplier button on the right. No cents,
- * no outcome numbers, no payout line. The picked row carries
- * the selected styling, and tapping its multiplier again takes
+ * no outcome numbers, no payout line. The whole row is the
+ * tap target: tapping it picks the outcome and opens the
+ * market in the slip sheet. The picked row carries a black
+ * outline and bold team text, and tapping it again takes
  * the pick off the slip.
  */
 @Composable
@@ -516,13 +541,28 @@ fun SportsMarketCard(
                         .then(
                             if (isPicked) {
                                 Modifier.clip(RoundedCornerShape(12.dp))
-                                    .background(c.primary.copy(alpha = 0.12f))
-                                    .border(1.dp, c.primary, RoundedCornerShape(12.dp))
+                                    .border(2.dp, c.ink, RoundedCornerShape(12.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             } else {
                                 Modifier
                             }
-                        ),
+                        )
+                        .clickable(
+                            enabled = tradeable,
+                            role = Role.Button,
+                            onClickLabel = if (isPicked) {
+                                "Remove " + row.label
+                            } else {
+                                "Pick " + row.label
+                            }
+                        ) { onPick(row) }
+                        .semantics {
+                            contentDescription = if (isPicked) {
+                                "Remove " + row.label
+                            } else {
+                                "Pick " + row.label
+                            }
+                        },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -532,29 +572,21 @@ fun SportsMarketCard(
                         maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.width(12.dp))
-                    Button(
-                        onClick = { onPick(row) },
-                        enabled = tradeable,
-                        modifier = Modifier.width(112.dp).heightIn(min = 48.dp)
-                            .semantics {
-                                contentDescription = if (isPicked) {
-                                    "Remove " + row.label
-                                } else {
-                                    "Pick " + row.label
-                                }
-                            },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isPicked) c.primary else c.surface2,
-                            contentColor = if (isPicked) c.onPrimary else c.ink,
-                            disabledContainerColor = c.surface2,
-                            disabledContentColor = c.grey
-                        )
+                    Box(
+                        modifier = Modifier.width(92.dp).heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isPicked) c.primary else c.surface2),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             multiplier ?: "No price yet",
-                            fontSize = if (multiplier != null) 17.sp else 12.sp,
+                            fontSize = if (multiplier != null) 16.sp else 11.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            color = when {
+                                isPicked -> c.onPrimary
+                                tradeable -> c.ink
+                                else -> c.grey
+                            },
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
