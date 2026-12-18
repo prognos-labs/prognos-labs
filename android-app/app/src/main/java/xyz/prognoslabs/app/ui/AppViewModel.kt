@@ -63,9 +63,13 @@ import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.BasketAddOutcome
 import xyz.prognoslabs.app.model.BasketPick
 import xyz.prognoslabs.app.model.basketAdd
-import xyz.prognoslabs.app.model.basketAmountError
+import xyz.prognoslabs.app.model.basketSlipAmountError
 import xyz.prognoslabs.app.model.basketPickTradeable
 import xyz.prognoslabs.app.model.basketRemove
+import xyz.prognoslabs.app.model.BasketQuoteBlock
+import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
+import xyz.prognoslabs.app.model.basketPlacedBeforeStop
+import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
@@ -125,6 +129,9 @@ import xyz.prognoslabs.app.data.fmtOutcomePrice
 import xyz.prognoslabs.app.data.fmtShares
 import xyz.prognoslabs.app.data.orderAmountError
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.formatUsdtAmount
+import xyz.prognoslabs.app.data.minimumTradeAmount
+import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
 import xyz.prognoslabs.app.data.shortOrderRef
 import xyz.prognoslabs.app.data.orderFillOutcome
 import xyz.prognoslabs.app.data.parseConfirmationForOrder
@@ -497,8 +504,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _sportsBasket = MutableStateFlow<List<BasketPick>>(emptyList())
     val sportsBasket: StateFlow<List<BasketPick>> = _sportsBasket.asStateFlow()
 
-    fun addBasketPick(pick: BasketPick): BasketAddOutcome {
+        fun addBasketPick(pick: BasketPick): BasketAddOutcome {
         val result = basketAdd(_sportsBasket.value, pick)
+        _sportsBasket.value = result.picks
+        return result.outcome
+    }
+
+    /** Tapping the picked outcome again takes it off the slip. */
+    fun toggleBasketPick(pick: BasketPick): BasketAddOutcome {
+        val result = basketToggle(_sportsBasket.value, pick)
         _sportsBasket.value = result.picks
         return result.outcome
     }
@@ -529,7 +543,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val picks = _sportsBasket.value
-        val amountError = basketAmountError(amountEach, picks.size, _balance.value)
+        val amountError = basketSlipAmountError(
+            amountEach,
+            picks.map { minimumTradeAmount(it.price) },
+            _balance.value
+        )
         if (amountError != null) {
             _tradeMessage.value = amountError
             _tradeMessageIsError.value = true
@@ -542,27 +560,96 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
     }
 
+        /** One pick's quote-phase result: a block, or clear to place. */
+    private data class BasketQuoteResult(
+        val block: BasketQuoteBlock?,
+        val quote: FeeQuote?,
+        val bestAsk: Double
+    )
+
+    /**
+     * Quotes one pick before anything is placed: live book,
+     * fee quote, fillable shares, max price, and the exact
+     * quote minimum for this pick's quote price. Any failure
+     * blocks the whole slip.
+     */
+    private suspend fun quoteBasketPick(
+        pick: BasketPick,
+        amountEach: String
+    ): BasketQuoteResult {
+        val failed = BasketQuoteResult(BasketQuoteBlock.QUOTE_FAILED, null, 0.0)
+        val state = _tradingState.value
+        if (state !is TradingState.Ready) return failed
+        val session = tokens.tradingSession
+        if (session.isNullOrBlank()) return failed
+        if (!TradingLock.sportsTradingOpen) return failed
+        if (!basketPickTradeable(pick, System.currentTimeMillis() / 1000)) return failed
+        val book = runCatching { repo.loadBook(pick.tokenId) }.getOrNull() ?: return failed
+        val bestAsk = book.asks?.let { asks ->
+            sportsBestAsk(asks.map { it.price?.toDoubleOrNull() })
+        } ?: return failed
+        val bestBid = sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() })
+        if (!sportsLiveBookUsable(bestBid, bestAsk)) return failed
+        val quote = tradingRepo.loadFeeQuote(
+            state.address, session, pick.tokenId, amountEach, pick.marketId
+        ) ?: return failed
+        val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
+        if (!quote.fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return failed
+        val amountValue = amountEach.trim().toDoubleOrNull() ?: return failed
+        if (!tradeAmountMeetsMinimum(amountValue, quote.price.toDoubleOrNull())) {
+            return BasketQuoteResult(BasketQuoteBlock.BELOW_MINIMUM, quote, bestAsk)
+        }
+        return BasketQuoteResult(null, quote, bestAsk)
+    }
+
     private fun executeBasketOrders(picks: List<BasketPick>, amountEach: String) {
         if (_tradeBusy.value) return
         _tradeBusy.value = true
         viewModelScope.launch {
             try {
-                var placed = 0
-                val failed = mutableListOf<String>()
-                for (pick in picks) {
-                    if (placeBasketPick(pick, amountEach)) {
-                        placed++
-                        _sportsBasket.value = basketRemove(_sportsBasket.value, pick.eventId)
-                    } else {
-                        failed += pick.outcomeLabel
+                // Quote every pick first. One blocked quote aborts
+                // the whole slip: nothing is placed.
+                val quotes = picks.map { quoteBasketPick(it, amountEach) }
+                val blockIndex = basketFirstQuoteBlockIndex(quotes.map { it.block })
+                if (blockIndex >= 0) {
+                    val blocked = picks[blockIndex]
+                    _tradeMessage.value = when (quotes[blockIndex].block) {
+                        BasketQuoteBlock.BELOW_MINIMUM -> {
+                            val minimum = minimumTradeAmount(
+                                quotes[blockIndex].quote?.price?.toDoubleOrNull()
+                            )
+                            "No trades placed. " + blocked.outcomeLabel +
+                                " needs at least " + formatUsdtAmount(minimum) +
+                                " USDT at its quote price. Raise the amount each."
+                        }
+                        else ->
+                            "No trades placed. " + blocked.outcomeLabel +
+                                " could not be quoted. Check the prices and try again."
                     }
+                    _tradeMessageIsError.value = true
+                    return@launch
                 }
+                // Place in slip order and stop at the first
+                // failure. Picks after it are not attempted and
+                // stay on the slip.
+                val outcomes = mutableListOf<Boolean>()
+                for (pick in picks) {
+                    val placedPick = placeBasketPick(pick, amountEach)
+                    outcomes += placedPick
+                    if (!placedPick) break
+                    _sportsBasket.value = basketRemove(_sportsBasket.value, pick.eventId)
+                }
+                val placed = basketPlacedBeforeStop(outcomes)
                 _tradeMessage.value = when {
-                    failed.isEmpty() -> "Basket placed: $placed separate trades. Check your positions for fills."
-                    placed == 0 -> "No basket trades placed. Check the prices and try again."
-                    else -> "Basket placed $placed of ${picks.size} trades. Not placed: ${failed.joinToString()}"
+                    placed == picks.size ->
+                        "Slip placed: $placed separate trades. Check your positions for fills."
+                    placed == 0 ->
+                        "No slip trades placed. Check the prices and try again."
+                    else ->
+                        "Slip placed $placed of ${picks.size} trades. Stopped at " +
+                            picks[placed].outcomeLabel + ". The rest stay on your slip."
                 }
-                _tradeMessageIsError.value = failed.isNotEmpty()
+                _tradeMessageIsError.value = placed < picks.size
             } finally {
                 _tradeBusy.value = false
             }
@@ -570,10 +657,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * One basket pick as one trade, with the same live book and
-     * fee quote gates as the single sports trade. A pick that
-     * cannot trade now returns false and stays in the basket;
-     * an accepted order is never retried, so it cannot double.
+     * Places one quoted pick as its own trade. The balance is
+     * rechecked first; an accepted order is never retried, so
+     * it cannot double. False stops the slip sequence.
      */
     private suspend fun placeBasketPick(pick: BasketPick, amountEach: String): Boolean {
         val state = _tradingState.value
@@ -581,19 +667,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val session = tokens.tradingSession
         if (session.isNullOrBlank()) return false
         if (!TradingLock.sportsTradingOpen) return false
-        if (!basketPickTradeable(pick, System.currentTimeMillis() / 1000)) return false
         if (orderAmountErrorForBalance(amountEach, _balance.value) != null) return false
-        val book = runCatching { repo.loadBook(pick.tokenId) }.getOrNull() ?: return false
-        val bestAsk = book.asks?.let { asks ->
-            sportsBestAsk(asks.map { it.price?.toDoubleOrNull() })
-        } ?: return false
-        val bestBid = sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() })
-        if (!sportsLiveBookUsable(bestBid, bestAsk)) return false
-        val quote = tradingRepo.loadFeeQuote(
-            state.address, session, pick.tokenId, amountEach, pick.marketId
-        ) ?: return false
-        val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
-        if (!quote.fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return false
         val clientOrderId = clientOrderIds.idFor(
             "${pick.marketId}|${pick.tokenId}|${TradeSide.UP}|$amountEach"
         )
