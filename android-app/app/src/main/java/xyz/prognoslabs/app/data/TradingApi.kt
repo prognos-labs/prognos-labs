@@ -66,8 +66,10 @@ import java.util.UUID
  *   A processing status is polled until the event is gone
  *   or total_claimable_amount is 0.
  * fee_quote (POST {address, session, token_id, amount,
- *   market_id}) -> {ok, fee, price, shares, max_price,
- *   fillable_shares}.
+ *   market_id, side, require_full}) -> {ok, fee, price,
+ *   shares, max_price, fillable_shares, fully_fillable,
+ *   cost}. side is BUY and require_full asks for a quote
+ *   that fills the whole amount or says it cannot.
  * profile_link (POST {address, auth_token}, X-Prognos-Session
  *   header) -> {ok, name}. Ties the signed-in account name to
  *   the linked wallet so the board can name the trader.
@@ -380,7 +382,10 @@ fun buildClaimBody(
     "event_id" to eventId
 )
 
-/** Body for a fee quote for one outcome and amount. */
+/**
+ * Body for a fee quote for one outcome and amount: a buy
+ * that must fill in full.
+ */
 fun buildFeeQuoteBody(
     address: String,
     session: String,
@@ -392,7 +397,9 @@ fun buildFeeQuoteBody(
         "address" to address,
         "session" to session,
         "token_id" to tokenId,
-        "amount" to amount
+        "amount" to amount,
+        "side" to "BUY",
+        "require_full" to "1"
     )
     if (!marketId.isNullOrBlank()) body["market_id"] = marketId
     return body
@@ -1005,20 +1012,34 @@ data class FeeQuote(
     val price: String,
     val shares: String,
     val maxPrice: String,
-    val fillableShares: String
+    val fillableShares: String,
+    val cost: String = "",
+    val fullyFillable: Boolean? = null
 ) {
-    /** True when the full quoted shares can fill now. */
+    /**
+     * True when the quote fills in full: the server says so
+     * (or, on older replies, the fillable shares cover the
+     * quoted shares) and any cost it names is real.
+     */
     val fillable: Boolean
         get() {
             val want = shares.toDoubleOrNull() ?: return false
-            val can = fillableShares.toDoubleOrNull() ?: return false
-            return want > 0.0 && can >= want
+            if (want <= 0.0) return false
+            val full = fullyFillable
+                ?: ((fillableShares.toDoubleOrNull() ?: 0.0) >= want)
+            if (!full) return false
+            if (cost.isNotBlank()) {
+                val paid = cost.toDoubleOrNull() ?: return false
+                if (paid <= 0.0) return false
+            }
+            return true
         }
 }
 
 /**
- * Parses a fee_quote reply: fee, price, shares, max_price and
- * fillable_shares. Null when the reply carries no quote.
+ * Parses a fee_quote reply: fee, price, shares, max_price,
+ * fillable_shares, fully_fillable and cost. Null when the
+ * reply carries no quote.
  */
 fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
     if (root == null) return null
@@ -1029,7 +1050,9 @@ fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
         price = moneyString(data, "price"),
         shares = moneyString(data, "shares"),
         maxPrice = moneyString(data, "max_price"),
-        fillableShares = moneyString(data, "fillable_shares")
+        fillableShares = moneyString(data, "fillable_shares"),
+        cost = moneyString(data, "cost"),
+        fullyFillable = jsonBoolean(data, "fully_fillable")
     )
     if ((quote.shares.toDoubleOrNull() ?: 0.0) <= 0.0) return null
     if ((quote.price.toDoubleOrNull() ?: 0.0) <= 0.0) return null
