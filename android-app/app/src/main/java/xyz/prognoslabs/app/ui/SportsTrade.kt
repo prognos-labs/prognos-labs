@@ -203,7 +203,7 @@ fun SportsBasketPanel(vm: AppViewModel, notice: String? = null) {
                         )
                     }
                     Text(
-                        fmtMultiplier(pick.price) ?: "No price yet",
+                        fmtMultiplier(pick.price) ?: "No price yet.",
                         fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
                         color = c.ink
                     )
