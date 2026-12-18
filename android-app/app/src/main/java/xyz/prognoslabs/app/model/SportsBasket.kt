@@ -162,3 +162,29 @@ fun basketSlipAmountError(
     }
     return null
 }
+
+/**
+ * What one pick wins if it wins: the shares the stake buys
+ * at the pick price, paid out at 1 USDT a share. Null while
+ * the amount or the price is missing.
+ */
+fun basketPickWinUsdt(amountEach: Double?, price: Double?): Double? {
+    val stake = amountEach ?: return null
+    val p = price ?: return null
+    if (stake <= 0.0 || !stake.isFinite() || !sportsValidPrice(p)) return null
+    return stake / p
+}
+
+/**
+ * What the slip wins if every pick wins: the sum of the
+ * separate wins. Null while any pick has no price, so the
+ * slip never shows a part total as the whole.
+ */
+fun basketTotalWinningUsdt(amountEach: Double?, picks: List<BasketPick>): Double? {
+    if (picks.isEmpty()) return null
+    var total = 0.0
+    for (pick in picks) {
+        total += basketPickWinUsdt(amountEach, pick.price) ?: return null
+    }
+    return total
+}
