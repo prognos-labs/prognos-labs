@@ -117,6 +117,7 @@ import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.MarketFilter
 import xyz.prognoslabs.app.data.fmtCents
 import xyz.prognoslabs.app.data.fmtMultiplier
+import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.data.MicPosition
@@ -3531,7 +3532,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Order book")
         Spacer(modifier = Modifier.height(12.dp))
-        OrderBookTable(book = if (selectedSide == TradeSide.UP) detail.bookUp else detail.bookDown, outcomeLabel = if (selectedSide == TradeSide.UP) "Up" else "Down", loading = detail.loading)
+        OrderBookTable(outcomes = listOf(OrderBookOutcome("Up", detail.bookUp, detail.loading), OrderBookOutcome("Down", detail.bookDown, detail.loading)), initialOutcomeIndex = if (selectedSide == TradeSide.UP) 0 else 1)
         Spacer(modifier = Modifier.height(24.dp))
         // Buy Up GREEN / Buy Down RED segmented control, inline.
         // Both sides buy the chosen outcome token for the amount;
@@ -3673,7 +3674,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         // shape, the 3 USDT minimum, and the trading balance. An
         // amount that cannot trade shows why and the button stays
         // off, so it never costs a fingerprint.
-        val amountError = orderAmountErrorForBalance(amount, balance)
+        val amountError = orderAmountErrorForBalance(amount, balance, price = price)
         if (tradingState is TradingState.Ready && amount.isNotBlank() && amountError != null) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(

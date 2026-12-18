@@ -49,6 +49,7 @@ import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.fmtMultiplier
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
 import xyz.prognoslabs.app.data.sanitizeAmountInput
+import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
@@ -81,6 +82,7 @@ fun SportsDetail(
     val tradeIsError by vm.tradeMessageIsError.collectAsState()
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
     val sportsBook by vm.sportsBook.collectAsState()
+    val sportsBooks by vm.sportsBooks.collectAsState()
     val feeQuote by vm.feeQuote.collectAsState()
     var pick by remember(event.id) { mutableStateOf<SportsPick?>(null) }
     var amount by remember(defaultAmount) { mutableStateOf(defaultAmount) }
@@ -150,8 +152,9 @@ fun SportsDetail(
                     fontSize = 15.sp, color = c.grey
                 )
             } else {
-                val amountError = orderAmountErrorForBalance(amount, balance)
+                val amountError = orderAmountErrorForBalance(amount, balance, price = chosen.row.price)
                 val tokenId = chosen.row.tokenId.orEmpty()
+            LaunchedEffect(chosen.market.id) { vm.loadSportsBooks(chosen.market.rows.mapNotNull { it.tokenId }) }
                 LaunchedEffect(tokenId, amount) {
                     if (amountError == null && tokenId.isNotBlank()) {
                         delay(400)
@@ -230,7 +233,18 @@ fun SportsDetail(
                 })
                 Spacer(modifier = Modifier.height(10.dp))
                 val liveBookUsable = bookReady?.let { sportsLiveBookUsable(it.bestBid, it.bestAsk) } == true
-            OrderBookTable(book = bookReady?.book, outcomeLabel = chosen.row.label, loading = sportsBook is SportsBookState.Loading, error = sportsBook is SportsBookState.Unavailable)
+            OrderBookTable(
+                outcomes = chosen.market.rows.map { row ->
+                    val state = row.tokenId?.let { sportsBooks[it] }
+                    OrderBookOutcome(
+                        label = row.label,
+                        book = (state as? SportsBookState.Ready)?.book,
+                        loading = state == null || state is SportsBookState.Loading,
+                        error = state is SportsBookState.Unavailable
+                    )
+                },
+                initialOutcomeIndex = chosen.market.rows.indexOf(chosen.row).coerceAtLeast(0)
+            )
                 if (bookReady != null && liveBookUsable == false) { Text("No price yet.", fontSize = 13.sp, color = c.grey) }
                 OutlinedTextField(
                     value = amount,

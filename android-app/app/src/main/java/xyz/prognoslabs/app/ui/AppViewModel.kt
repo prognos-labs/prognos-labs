@@ -650,6 +650,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val claimsTotal: StateFlow<String> = _claimsTotal
     private val _sportsBook = MutableStateFlow<SportsBookState>(SportsBookState.Idle)
     val sportsBook: StateFlow<SportsBookState> = _sportsBook
+    private val _sportsBooks = MutableStateFlow<Map<String, SportsBookState>>(emptyMap())
+    val sportsBooks: StateFlow<Map<String, SportsBookState>> = _sportsBooks
     private val _feeQuote = MutableStateFlow<FeeQuoteState>(FeeQuoteState.Idle)
     val feeQuote: StateFlow<FeeQuoteState> = _feeQuote
     val claims: StateFlow<List<ClaimItem>> = _claims.asStateFlow()
@@ -1579,6 +1581,28 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     }
 
     /** Loads the live book for one sports token and keeps the best ask. */
+    /** Load every outcome book in a market (1X2 third book included). */
+    fun loadSportsBooks(tokenIds: List<String>) {
+        val ids = tokenIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+        _sportsBooks.value = _sportsBooks.value + ids.associateWith { SportsBookState.Loading }
+        viewModelScope.launch {
+            val loaded = ids.map { id ->
+                async {
+                    id to try {
+                        val book = repo.loadBook(id)
+                        val prices = book?.let { sportsBestAsk(it) to sportsBestBid(it) }
+                        if (book == null || prices?.first == null) SportsBookState.Unavailable
+                        else SportsBookState.Ready(id, prices.first, System.currentTimeMillis(), prices.second, book)
+                    } catch (e: Exception) {
+                        SportsBookState.Unavailable
+                    }
+                }
+            }.map { it.await() }.toMap()
+            _sportsBooks.value = _sportsBooks.value + loaded
+        }
+    }
+
     fun loadSportsBook(tokenId: String) {
         if (tokenId.isBlank()) return
         _sportsBook.value = SportsBookState.Loading(tokenId)

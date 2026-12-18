@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,104 +26,128 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.prognoslabs.app.data.fmtPct
 import xyz.prognoslabs.app.model.BookResponse
+import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.OrderBookSide
 import xyz.prognoslabs.app.model.OrderBookState
 import xyz.prognoslabs.app.model.orderBookBestAsk
 import xyz.prognoslabs.app.model.orderBookBestBid
+import xyz.prognoslabs.app.model.orderBookDepthFraction
 import xyz.prognoslabs.app.model.orderBookLevels
 import xyz.prognoslabs.app.model.orderBookSpread
 import xyz.prognoslabs.app.model.orderBookState
 
-/**
- * v1.1.57: order book for ONE selected outcome (crypto and sports share it).
- * Toggle Asks / Spread / Bids, depth 10, explicit loading/empty/error states.
- */
 @Composable
 fun OrderBookTable(
-    book: BookResponse?,
     outcomeLabel: String,
+    book: BookResponse?,
     loading: Boolean = false,
     error: Boolean = false
 ) {
-    val c = appColors()
-    var side by remember(outcomeLabel) { mutableStateOf(OrderBookSide.Asks) }
-    val state = orderBookState(book, loading, error)
+    OrderBookTable(listOf(OrderBookOutcome(outcomeLabel, book, loading, error)))
+}
+
+@Composable
+fun OrderBookTable(outcomes: List<OrderBookOutcome>, initialOutcomeIndex: Int = 0) {
+    if (outcomes.isEmpty()) return
+    var outcomeIndex by remember(outcomes.map { it.label }) {
+        mutableStateOf(initialOutcomeIndex.coerceIn(0, outcomes.lastIndex))
+    }
+    var side by remember { mutableStateOf(OrderBookSide.Spread) }
+    val outcome = outcomes[outcomeIndex.coerceIn(0, outcomes.lastIndex)]
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = c.surface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, c.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = CardBg),
+        border = BorderStroke(1.dp, Line)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(outcomeLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                Text("Price / Size", fontSize = 11.sp, fontFamily = PrognosMonoFamily, color = c.grey)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (option in OrderBookSide.entries) {
-                    val selected = side == option
-                    Box(
-                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) c.ink else c.border)
-                            .clickable { side = option }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            option.name,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) c.surface else c.grey
-                        )
-                    }
+        Column(Modifier.padding(16.dp)) {
+            Text("Order book", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                outcomes.forEachIndexed { index, item ->
+                    BookToggleChip(
+                        label = item.label,
+                        selected = index == outcomeIndex,
+                        description = "Show ${item.label} order book",
+                        modifier = Modifier.weight(1f)
+                    ) { outcomeIndex = index }
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
-            when (state) {
-                OrderBookState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(color = c.ink, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text("Loading order book", fontSize = 13.sp, color = c.grey)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(OrderBookSide.Asks, OrderBookSide.Spread, OrderBookSide.Bids).forEach { item ->
+                    BookToggleChip(
+                        label = item.name,
+                        selected = side == item,
+                        description = "Show ${outcome.label} ${item.name.lowercase()}",
+                        modifier = Modifier.weight(1f)
+                    ) { side = item }
                 }
-                OrderBookState.Error -> Text("Order book unavailable.", fontSize = 13.sp, color = c.grey)
-                OrderBookState.Empty -> Text("No orders yet.", fontSize = 13.sp, color = c.grey)
-                is OrderBookState.Ready -> {
-                    if (side == OrderBookSide.Spread) {
-                        val ask = orderBookBestAsk(state.book)
-                        val bid = orderBookBestBid(state.book)
-                        val spread = orderBookSpread(state.book)
-                        if (ask == null || bid == null || spread == null) {
-                            Text("No spread yet.", fontSize = 13.sp, color = c.grey)
-                        } else {
-                            BookRow("Best ask", fmtPct(ask), c.ask)
-                            BookRow("Best bid", fmtPct(bid), c.bid)
-                            BookRow("Spread", fmtPct(spread), c.grey)
-                        }
-                    } else {
-                        val levels = orderBookLevels(state.book, side, depth = 10)
-                        if (levels.isEmpty()) {
-                            Text(if (side == OrderBookSide.Asks) "No asks yet." else "No bids yet.", fontSize = 13.sp, color = c.grey)
-                        } else {
-                            for (level in levels) {
-                                BookRow(
-                                    level.price?.toDoubleOrNull()?.let { fmtPct(it) } ?: "-",
-                                    level.size ?: "-",
-                                    if (side == OrderBookSide.Asks) c.ask else c.bid
-                                )
-                            }
-                        }
-                    }
+            }
+            Spacer(Modifier.height(12.dp))
+            OrderBookBody(outcome, side)
+        }
+    }
+}
+
+@Composable
+private fun BookToggleChip(
+    label: String,
+    selected: Boolean,
+    description: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Accent else Line)
+            .clickable { onClick() }
+            .semantics {
+                contentDescription = description
+                this.selected = selected
+            }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            color = if (selected) Bg else Ink,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun OrderBookBody(outcome: OrderBookOutcome, side: OrderBookSide) {
+    when (orderBookState(outcome.book, outcome.loading, outcome.error)) {
+        OrderBookState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(16.dp), color = Accent, strokeWidth = 2.dp)
+            Text("  Loading order book", color = Muted, fontSize = 13.sp)
+        }
+        OrderBookState.Error -> Text("Order book unavailable.", color = Muted, fontSize = 13.sp)
+        OrderBookState.Empty -> Text("No orders yet.", color = Muted, fontSize = 13.sp)
+        OrderBookState.Ready -> {
+            val asks = orderBookLevels(outcome.book, OrderBookSide.Asks)
+            val bids = orderBookLevels(outcome.book, OrderBookSide.Bids)
+            when (side) {
+                OrderBookSide.Asks -> LevelRows("Ask", asks)
+                OrderBookSide.Bids -> LevelRows("Bid", bids)
+                OrderBookSide.Spread -> {
+                    LevelRows("Ask", asks)
+                    SpreadRow(outcome)
+                    LevelRows("Bid", bids)
                 }
             }
         }
@@ -131,12 +155,58 @@ fun OrderBookTable(
 }
 
 @Composable
-private fun BookRow(left: String, right: String, color: androidx.compose.ui.graphics.Color) {
+private fun LevelRows(kind: String, levels: List<Pair<Double, Double>>) {
+    if (levels.isEmpty()) {
+        Text("No ${kind.lowercase()}s yet.", color = Muted, fontSize = 13.sp)
+        return
+    }
+    levels.forEach { level ->
+        val fraction = orderBookDepthFraction(level, levels)
+        Box(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 36.dp)
+                .semantics {
+                    contentDescription = "$kind ${fmtPct(level.first)}, size ${level.second.toLong()}"
+                }
+        ) {
+            Box(
+                Modifier.fillMaxWidth(fraction)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (kind == "Ask") Down.copy(alpha = 0.16f) else Up.copy(alpha = 0.16f))
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(fmtPct(level.first), color = if (kind == "Ask") Down else Up, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(level.second.toLong().toString(), color = Muted, fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpreadRow(outcome: OrderBookOutcome) {
+    val spread = orderBookSpread(outcome.book)
+    val ask = orderBookBestAsk(outcome.book)
+    val bid = orderBookBestBid(outcome.book)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        Modifier.fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .semantics {
+                contentDescription = if (spread != null && ask != null && bid != null)
+                    "Spread ${fmtPct(spread)}, best ask ${fmtPct(ask)}, best bid ${fmtPct(bid)}"
+                else "No spread yet"
+            }
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(left, fontSize = 13.sp, fontFamily = PrognosMonoFamily, color = color)
-        Text(right, fontSize = 13.sp, fontFamily = PrognosMonoFamily, color = color)
+        Text("Spread", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (spread != null) fmtPct(spread) else "No spread yet.",
+            color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold
+        )
     }
 }

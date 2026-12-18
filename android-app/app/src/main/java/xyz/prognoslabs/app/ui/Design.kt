@@ -100,6 +100,7 @@ import xyz.prognoslabs.app.data.forecastFor
 import xyz.prognoslabs.app.data.fmtPct
 import xyz.prognoslabs.app.data.fmtTickerPrice
 import xyz.prognoslabs.app.data.TradingLock
+import xyz.prognoslabs.app.data.depositAmountError
 import xyz.prognoslabs.app.data.walletAddressProblem
 import xyz.prognoslabs.app.model.ASSET_LABELS
 import xyz.prognoslabs.app.model.assetLogoRes
@@ -1133,10 +1134,17 @@ fun BalanceCard(
                     Text(note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
                 }
                 if (showButtons) {
+                var depositAmount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+                var depositError by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Lime), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = Color.White.copy(alpha = 0.55f), fontSize = 16.sp); inner() })
+                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFFFFC7C7)) }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
-                            onClick = onDeposit,
+                            onClick = { depositError = depositAmountError(depositAmount.toDoubleOrNull()); if (depositError == null) onDeposit() },
                             enabled = TradingLock.depositsOpen,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),

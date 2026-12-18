@@ -13,6 +13,7 @@ import xyz.prognoslabs.app.model.OrderBookState
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
 import xyz.prognoslabs.app.model.SportsPriceRow
+import xyz.prognoslabs.app.model.orderBookDepthFraction
 import xyz.prognoslabs.app.model.orderBookLevels
 import xyz.prognoslabs.app.model.orderBookSpread
 import xyz.prognoslabs.app.model.orderBookState
@@ -28,6 +29,7 @@ import xyz.prognoslabs.app.data.depositAmountError
 import xyz.prognoslabs.app.data.estimatedShares
 import xyz.prognoslabs.app.data.orderAmountError
 import xyz.prognoslabs.app.data.orderAmountErrorForBalance
+import xyz.prognoslabs.app.data.minimumTradeAmount
 import xyz.prognoslabs.app.data.tradeAmountMeetsMinimum
 import xyz.prognoslabs.app.model.sportsTradeable
 
@@ -145,12 +147,48 @@ class V1157ParityTest {
     }
 
     @Test fun exactMinimumAtHighPriceFromQuote() {
-        // 3 USDT at 99c quotes 3 whole shares costing 2.97 USDT; the exact
-        // entered minimum still passes, it is not rechecked against quote cost.
         assertEquals(3L, estimatedShares(3.0, 0.99))
-        assertTrue(tradeAmountMeetsMinimum(3.0, price = 0.99))
-        assertTrue(tradeAmountMeetsMinimum(3.0, price = 0.97))
-        assertFalse(tradeAmountMeetsMinimum(2.99, price = 0.99))
-        assertNull(orderAmountError("3"))
+        assertEquals(5.94, minimumTradeAmount(0.99), 0.0001)
+        assertFalse(tradeAmountMeetsMinimum(3.0, price = 0.99))
+        assertFalse(tradeAmountMeetsMinimum(5.93, price = 0.99))
+        assertTrue(tradeAmountMeetsMinimum(5.94, price = 0.99))
+        assertEquals("Minimum trade is 5.94 USDT.", orderAmountErrorForBalance("3", 100.0, price = 0.99))
+        assertTrue(tradeAmountMeetsMinimum(3.0, price = 0.50))
+        assertFalse(tradeAmountMeetsMinimum(2.99, price = 0.50))
+    }
+
+    @Test fun orderBookAsksHighestFirstBestAboveSpread() {
+        val book = BookResponse(
+            asks = listOf(BookEntry("0.62", "10"), BookEntry("0.60", "5"), BookEntry("0.65", "20")),
+            bids = listOf(BookEntry("0.55", "8"), BookEntry("0.58", "4"))
+        )
+        val asks = orderBookLevels(book, OrderBookSide.Asks)
+        assertEquals(listOf(0.65, 0.62, 0.60), asks.map { it.first })
+        assertEquals(0.60, asks.last().first, 0.0001)
+        val bids = orderBookLevels(book, OrderBookSide.Bids)
+        assertEquals(listOf(0.58, 0.55), bids.map { it.first })
+        assertEquals(1.0f, orderBookDepthFraction(asks[0], asks), 0.001f)
+        assertEquals(0.25f, orderBookDepthFraction(asks[2], asks), 0.001f)
+    }
+
+    @Test fun fullCopyScanAndDepositUiCall() {
+        val banned = listOf("trading is live", "please note", "in order to", "seamless", "cutting-edge", "world-class")
+        val roots = listOf("src/main/java", "../../website")
+        val offenders = mutableListOf<String>()
+        roots.forEach { root ->
+            java.io.File(root).walkTopDown()
+                .filter { it.isFile && it.extension in setOf("kt", "html", "js") }
+                .forEach { file ->
+                    val text = file.readText().lowercase()
+                    banned.forEach { phrase -> if (phrase in text) offenders += "${file.name}: $phrase" }
+                }
+        }
+        assertTrue("copy scan offenders: $offenders", offenders.isEmpty())
+        val design = java.io.File("src/main/java/xyz/prognoslabs/app/ui/Design.kt").readText()
+        assertTrue(design.contains("depositAmountError(depositAmount.toDoubleOrNull())"))
+        val bookUi = java.io.File("src/main/java/xyz/prognoslabs/app/ui/OrderBookTable.kt").readText()
+        assertTrue(bookUi.contains("heightIn(min = 44.dp)"))
+        assertTrue(bookUi.contains("contentDescription"))
+        assertTrue(bookUi.contains("orderBookDepthFraction"))
     }
 }

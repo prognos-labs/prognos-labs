@@ -8,7 +8,7 @@ package xyz.prognoslabs.app.data
  */
 object TradingLock {
     /**
-     * Sports trading is live in v1.1.56. Outcome buttons place
+     * Sports trading in v1.1.56. Outcome buttons place
      * orders through place_order with market_id added. The server
      * rechecks the token, market type, closed state, book and end
      * time before any order is accepted.
