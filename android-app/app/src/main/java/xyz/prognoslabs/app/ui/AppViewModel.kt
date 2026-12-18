@@ -399,6 +399,14 @@ sealed interface FeeQuoteState {
     data class Ready(val tokenId: String, val amount: String, val quote: FeeQuote) : FeeQuoteState
     data class Error(val tokenId: String, val amount: String) : FeeQuoteState
 }
+/** One slip pick's fee quote: the shares it fills and when it was read. */
+data class SlipQuote(
+    val tokenId: String,
+    val amount: String,
+    val shares: Double?,
+    val fillable: Boolean,
+    val fetchedAtMs: Long
+)
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(diskCache = MarketDiskCache(app))
     private val marketCategoryStore = MarketCategoryStore(app)
@@ -503,6 +511,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // event, placed as separate trades. No combined odds.
     private val _sportsBasket = MutableStateFlow<List<BasketPick>>(emptyList())
     val sportsBasket: StateFlow<List<BasketPick>> = _sportsBasket.asStateFlow()
+    // Fresh fee quotes for the slip picks, keyed by token id.
+    private val _sportsSlipQuotes = MutableStateFlow<Map<String, SlipQuote>>(emptyMap())
+    val sportsSlipQuotes: StateFlow<Map<String, SlipQuote>> = _sportsSlipQuotes.asStateFlow()
+    private var slipQuotesJob: Job? = null
 
         fun addBasketPick(pick: BasketPick): BasketAddOutcome {
         val result = basketAdd(_sportsBasket.value, pick)
@@ -523,6 +535,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearBasket() {
         _sportsBasket.value = emptyList()
+        _sportsSlipQuotes.value = emptyMap()
+    }
+
+    /**
+     * Loads a fresh fee quote for every slip pick at the one
+     * amount, so each win figure comes from a quote that
+     * fills in full. A pick that cannot be quoted in full
+     * stays on the slip as unavailable.
+     */
+    fun loadSlipQuotes(amount: String) {
+        val picks = _sportsBasket.value
+        val state = _tradingState.value
+        val session = tokens.tradingSession
+        slipQuotesJob?.cancel()
+        if (picks.isEmpty() || state !is TradingState.Ready || session.isNullOrBlank()) {
+            _sportsSlipQuotes.value = emptyMap()
+            return
+        }
+        slipQuotesJob = viewModelScope.launch {
+            val quotes = picks.map { pick ->
+                async {
+                    val quote = if (pick.tokenId.isBlank()) {
+                        null
+                    } else {
+                        tradingRepo.loadFeeQuote(
+                            state.address, session, pick.tokenId, amount, pick.marketId
+                        )
+                    }
+                    SlipQuote(
+                        tokenId = pick.tokenId,
+                        amount = amount,
+                        shares = quote?.shares?.toDoubleOrNull(),
+                        fillable = quote?.fillable == true,
+                        fetchedAtMs = System.currentTimeMillis()
+                    )
+                }
+            }.map { it.await() }
+            _sportsSlipQuotes.value = quotes.associateBy { it.tokenId }
+        }
     }
 
     /**
