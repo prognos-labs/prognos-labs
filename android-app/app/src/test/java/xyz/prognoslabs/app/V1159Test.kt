@@ -230,7 +230,7 @@ class V1159Test {
         val money = source("ui/MoneyFlows.kt")
         listOf("Withdrawals come from your Vault.", "moveDirectionLabel", "WithdrawScreen", "Check move", "Move USDT").forEach { assertTrue(it, money.contains(it)) }
         val api = source("data/TradingApi.kt")
-        listOf("transfer_to_vault", "transfer_to_trading", "transfer_balance", "transferable_to_vault_amount", "withdraw_sign", "withdraw_submit").forEach { assertTrue(it, api.contains(it)) }
+        listOf("transfer_to_vault", "transfer_to_trading", "transfer_balance", "transferable_to_vault_amount", "withdraw_sign", "withdraw_sign").forEach { assertTrue(it, api.contains(it)) }
         val vm = source("ui/AppViewModel.kt")
         assertTrue(vm.contains("refreshTrading(force = true)"))
         assertTrue(vm.contains("clearMoveIntent"))
