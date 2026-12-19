@@ -399,7 +399,7 @@ fun SportsBasketPanel(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(amountError, fontSize = 13.sp, color = slipError)
             }
-            val total = basketTotal(amountValue, basket.size)
+            val total = basketTotal(amountValue ?: 0.0, basket.size)
             val totalWinning = basketTotalWinningUsdt(wins)
             Spacer(modifier = Modifier.height(6.dp))
             Row(
@@ -433,7 +433,7 @@ fun SportsBasketPanel(
                     )
                     val quotePrice = quote.price.toDoubleOrNull()
                     if (amountValue != null &&
-                        !tradeAmountMeetsMinimum(activeSplitValue, quotePrice)
+                        !tradeAmountMeetsMinimum(activeSplitValue ?: 0.0, quotePrice)
                     ) {
                         Text(
                             "Min total " + formatUsdtAmount(basketMinimumTotalUsdt(pickMinimums)) + " USDT",

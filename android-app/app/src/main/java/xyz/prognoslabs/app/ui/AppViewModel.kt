@@ -609,7 +609,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             shares,
                             quote?.fillableShares?.toDoubleOrNull(),
                             cost,
-                            amount.toDoubleOrNull()
+                            (amount.toDoubleOrNull() ?: 0.0)
                         ),
                         fetchedAtMs = System.currentTimeMillis(),
                         cost = cost

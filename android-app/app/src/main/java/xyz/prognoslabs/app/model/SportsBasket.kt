@@ -304,3 +304,6 @@ fun basketSlipAnyUnavailable(
     if (tradeable.size != freshUnfillable.size) return true
     return tradeable.indices.any { !tradeable[it] || freshUnfillable[it] }
 }
+
+fun formatUsdtAmount(value: Double): String = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? = if (fillable && fresh && shares != null && shares > 0.0) shares else null

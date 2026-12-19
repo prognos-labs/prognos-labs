@@ -123,6 +123,10 @@ class TokenStore(
         prefs.edit().remove("trading_session").apply()
     }
 
+    var referralCode: String?
+        get() = prefs.getString("referral_code", null)
+        set(value) { prefs.edit().putString("referral_code", value).apply() }
+
     fun clearPendingLinkAddress() {
         prefs.edit().remove("pending_link_address").apply()
     }

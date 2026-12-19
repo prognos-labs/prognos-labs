@@ -1396,6 +1396,8 @@ class TradingRepository(
     private val api: TradingApi = createTradingApi(),
     private val tokens: TokenStore? = null
 ) {
+    fun sessionToken(): String? = tokens.tradingSession
+
     /** Runs one call and keeps the server error text with its HTTP code. */
     private suspend fun call(block: suspend () -> Response<JsonObject>): ApiResult<JsonObject?> =
         try {
