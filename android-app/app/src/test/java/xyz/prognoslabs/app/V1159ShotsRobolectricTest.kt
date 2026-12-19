@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText; import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.graphics.asAndroidBitmap; import androidx.compose.ui.test.captureToImage; import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
@@ -50,7 +50,7 @@ class V1159ShotsRobolectricTest {
         val f = AppViewModel::class.java.getDeclaredField("authStore"); f.isAccessible = true; val store = f.get(vm()); val sf = store.javaClass.getDeclaredField("_state"); sf.isAccessible = true; (sf.get(store) as MutableStateFlow<AuthState>).value = AuthState(loading = false, loggedIn = true, name = "Daniel O", email = "daniel@example.com", createdAtEpochSec = 1796083200L); composeRule.waitForIdle()
     }
 
-    private fun seedTrading(state: TradingState, text: String) { repeat(40) { setFlow("_tradingState", state); if (composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return; Thread.sleep(150) } }; private fun capture(name: String) {
+    private fun seedTrading(state: TradingState, text: String) { repeat(40) { setFlow("_tradingState", state); if (composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) return; Thread.sleep(150) } }; private fun captureMenu(name: String) { composeRule.waitForIdle(); val bitmap = composeRule.onNodeWithText("Move USDT").captureToImage().asAndroidBitmap(); val dir = File("build/v1159-shots"); dir.mkdirs(); val out = File(dir, name); FileOutputStream(out).use { stream -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream) }; assertTrue(out.isFile && out.length() > 0) }; private fun capture(name: String) {
         composeRule.waitForIdle()
         val decor = composeRule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(
@@ -95,7 +95,7 @@ class V1159ShotsRobolectricTest {
         var opened = false; repeat(10) { if (!opened) { seedTrading(TradingState.Ready(address), "0x1234"); composeRule.onNodeWithText("0x1234", substring = true).performClick(); composeRule.waitForIdle(); opened = composeRule.onAllNodesWithText("prognoslabs.xyz", substring = true).fetchSemanticsNodes().isNotEmpty() } }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("prognoslabs.xyz", substring = true).assertIsDisplayed(); composeRule.onNodeWithText("Move USDT").assertIsDisplayed()
-        capture("wallet-menu-linked.png")
+        captureMenu("wallet-menu-linked.png")
     }
 
     @Test fun withdrawMoveToVault() {
