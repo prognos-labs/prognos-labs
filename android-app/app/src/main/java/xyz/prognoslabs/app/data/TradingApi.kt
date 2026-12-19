@@ -1381,10 +1381,40 @@ fun tradingStateFor(serverReachable: Boolean, linked: Boolean, address: String?,
     return TradingState.Ready(address)
 }
 
+/** One API call outcome: the parsed data, or the server error with its HTTP code. */
+sealed interface ApiResult<out T> {
+    data class Success<T>(val data: T) : ApiResult<T>
+    data class Error(val code: Int?, val message: String) : ApiResult<Nothing>
+}
+
+fun <T, R> ApiResult<T>.map(transform: (T) -> R): ApiResult<R> = when (this) {
+    is ApiResult.Success -> ApiResult.Success(transform(data))
+    is ApiResult.Error -> this
+}
+
 class TradingRepository(
     private val api: TradingApi = createTradingApi(),
     private val tokens: TokenStore? = null
 ) {
+    /** Runs one call and keeps the server error text with its HTTP code. */
+    private suspend fun call(block: suspend () -> Response<JsonObject>): ApiResult<JsonObject?> =
+        try {
+            val response = block()
+            if (response.isSuccessful) {
+                ApiResult.Success(response.body())
+            } else {
+                val raw = try { response.errorBody()?.string() } catch (e: Exception) { null }
+                val parsed = raw?.let {
+                    try { com.google.gson.JsonParser.parseString(it).asJsonObject } catch (e: Exception) { null }
+                }
+                val message = parsed?.let { jsonString(it, "error") ?: jsonString(it, "message") }
+                    ?: "The server could not do that. Try again."
+                ApiResult.Error(response.code(), message)
+            }
+        } catch (e: Exception) {
+            ApiResult.Error(null, "Could not reach the server. Check your connection and try again.")
+        }
+
     /** Current trading state. Never throws; trouble means Unreachable. */
     suspend fun tradingState(serverReachable: Boolean): TradingState {
         val address = tokens?.linkedWallet
@@ -1460,27 +1490,6 @@ class TradingRepository(
             null
         }
     }
-
-    suspend fun registerStatus(address: String, session: String): ApiResult<RegisterStatus> =
-        api.registerStatus(address, session)
-
-    suspend fun registerMessage(address: String, session: String): ApiResult<String> =
-        api.registerMessage(address, session)
-
-    suspend fun registerSubmit(address: String, session: String, message: String, signature: String): ApiResult<Boolean> =
-        api.registerSubmit(address, session, message, signature)
-
-    suspend fun transferBalance(address: String, session: String): ApiResult<TransferBalances> =
-        api.transferBalance(address, session)
-
-    suspend fun transfer(address: String, session: String, amount: String, idempotencyKey: String, direction: TransferDirection): ApiResult<TransferOutcome> =
-        api.transfer(address, session, amount, idempotencyKey, direction)
-
-    suspend fun withdrawSign(address: String, session: String, chainId: Int, amount: String): ApiResult<WithdrawSignReply> =
-        api.withdrawSign(address, session, chainId, amount)
-
-    suspend fun withdrawSubmit(address: String, session: String, chainId: Int, amount: String, signature: String): ApiResult<WithdrawSignReply> =
-        api.withdrawSubmit(address, session, chainId, amount, signature)
 
     suspend fun loadBalances(address: String, session: String): Balances? {
         return try {

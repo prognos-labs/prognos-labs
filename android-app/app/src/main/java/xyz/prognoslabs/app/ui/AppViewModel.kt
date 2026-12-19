@@ -191,6 +191,22 @@ data class DetailState(
     val chart: ChartResponse? = null
 )
 
+/** Move and withdraw screen state. */
+data class MoneyFlowState(
+    val transferBalances: TransferBalances? = null,
+    val balancesLoading: Boolean = false,
+    val moveIntent: MoveIntent? = null,
+    val moveBusy: Boolean = false,
+    val moveProcessing: Boolean = false,
+    val moveMessage: String? = null,
+    val withdrawBusy: Boolean = false,
+    val withdrawMessage: String? = null,
+    val serverMoveAmount: String? = null,
+    val signReply: WithdrawSignReply? = null,
+    val signError: String? = null,
+    val withdrawReviewReady: Boolean = false
+)
+
 data class WalletLinkState(
     val address: String = "",
     val linkedAddress: String? = null,
@@ -3885,6 +3901,158 @@ private fun restartListening() {
      * registration runs in the same flow. A live session skips every
      * signature prompt. [pendingAction] continues after linking.
      */
+    /** Move and withdraw screen state. */
+    private val _money = MutableStateFlow(MoneyFlowState())
+    val money: StateFlow<MoneyFlowState> = _money.asStateFlow()
+
+    /** Loads the balances the move and withdraw screens show. */
+    fun refreshTransferBalances() {
+        val state = _tradingState.value as? TradingState.Ready ?: return
+        val session = tradingRepo.sessionToken() ?: return
+        _money.value = _money.value.copy(balancesLoading = true)
+        viewModelScope.launch {
+            when (val r = tradingRepo.transferBalance(state.address, session)) {
+                is ApiResult.Success -> _money.value = _money.value.copy(
+                    transferBalances = r.data, balancesLoading = false
+                )
+                is ApiResult.Error -> {
+                    val balances = tradingRepo.loadBalances(state.address, session)
+                    _money.value = _money.value.copy(
+                        transferBalances = TransferBalances(balances?.trading, balances?.vault, null),
+                        balancesLoading = false
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs a move under one idempotency key per intent. Success
+     * refreshes balances and continues the withdrawal review. A
+     * processing or unknown outcome keeps the key and offers Check
+     * move. A settled refusal clears the key. A link or register
+     * error runs that step once, then retries the move once with the
+     * same key.
+     */
+    fun startMove(direction: TransferDirection, amount: String, fromWithdraw: Boolean = false) {
+        val state = _tradingState.value as? TradingState.Ready ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val session = tradingRepo.sessionToken() ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val existing = _money.value.moveIntent
+        val intent = if (existing != null && existing.direction == direction &&
+            existing.amount == amount && existing.walletAddress == state.address
+        ) existing else MoveIntent(direction, amount, java.util.UUID.randomUUID().toString(), state.address)
+        _money.value = _money.value.copy(moveIntent = intent, moveBusy = true, moveMessage = null)
+        viewModelScope.launch { runMove(state.address, session, intent, fromWithdraw, retriedAfterLink = false) }
+    }
+
+    /** Checks a processing move again under the same key. */
+    fun checkMove() {
+        val intent = _money.value.moveIntent ?: return
+        startMove(intent.direction, intent.amount, fromWithdraw = true)
+    }
+
+    private suspend fun runMove(address: String, session: String, intent: MoveIntent, fromWithdraw: Boolean, retriedAfterLink: Boolean) {
+        when (val r = tradingRepo.transfer(address, session, intent.amount, intent.idempotencyKey, intent.direction)) {
+            is ApiResult.Success -> {
+                val outcome = moveKeyOutcome(httpStatus = 200, processing = r.data.processing, ok = r.data.ok)
+                when (outcome) {
+                    MoveKeyOutcome.Done -> {
+                        _money.value = _money.value.copy(
+                            moveIntent = null, moveBusy = false, moveProcessing = false,
+                            moveMessage = r.data.message.ifBlank { null },
+                            withdrawReviewReady = fromWithdraw
+                        )
+                        refreshTransferBalances()
+                        refreshTrading(force = true)
+                    }
+                    MoveKeyOutcome.KeepKey -> _money.value = _money.value.copy(
+                        moveBusy = false, moveProcessing = true,
+                        moveMessage = r.data.message.ifBlank { null }
+                    )
+                    MoveKeyOutcome.ClearKey -> _money.value = _money.value.copy(
+                        moveIntent = null, moveBusy = false, moveProcessing = false,
+                        moveMessage = r.data.message.ifBlank { null }
+                    )
+                }
+            }
+            is ApiResult.Error -> {
+                val linkError = r.code == 401 || r.code == 403 ||
+                    r.message.contains("link", ignoreCase = true) ||
+                    r.message.contains("register", ignoreCase = true) ||
+                    r.message.contains("session", ignoreCase = true)
+                if (linkError && !retriedAfterLink) {
+                    finishWalletLink(address, session)
+                    runMove(address, session, intent, fromWithdraw, retriedAfterLink = true)
+                    return
+                }
+                when (moveKeyOutcome(httpStatus = r.code, processing = false, ok = false)) {
+                    MoveKeyOutcome.KeepKey -> _money.value = _money.value.copy(
+                        moveBusy = false, moveProcessing = true, moveMessage = r.message
+                    )
+                    else -> _money.value = _money.value.copy(
+                        moveIntent = null, moveBusy = false, moveProcessing = false, moveMessage = r.message
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Asks for withdrawal sign data and checks it before any signing.
+     * A server refusal with action transfer_to_vault offers its move
+     * amount. The server error text always shows.
+     */
+    fun requestWithdrawReview(amount: String, chainId: Int) {
+        val state = _tradingState.value as? TradingState.Ready ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val session = tradingRepo.sessionToken() ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        _money.value = _money.value.copy(withdrawBusy = true, withdrawMessage = null, signError = null)
+        viewModelScope.launch {
+            when (val r = tradingRepo.withdrawSign(state.address, session, chainId, amount)) {
+                is ApiResult.Success -> {
+                    val reply = r.data
+                    val serverMove = serverMoveAmount(reply.action, reply.moveAmount)
+                    if (serverMove != null) {
+                        _money.value = _money.value.copy(
+                            withdrawBusy = false,
+                            serverMoveAmount = serverMove,
+                            withdrawMessage = reply.message.ifBlank { null },
+                            signReply = reply
+                        )
+                        return@launch
+                    }
+                    val error = withdrawSignDataError(reply, chainId, state.address, amount)
+                    _money.value = _money.value.copy(
+                        withdrawBusy = false,
+                        signReply = if (error == null) reply else null,
+                        signError = error,
+                        withdrawMessage = reply.message.ifBlank { null },
+                        withdrawReviewReady = error == null
+                    )
+                }
+                is ApiResult.Error -> _money.value = _money.value.copy(
+                    withdrawBusy = false, withdrawMessage = r.message
+                )
+            }
+        }
+    }
+
+    /** Clears a held move when the wallet changes or disconnects. */
+    fun clearMoveIntent() {
+        _money.value = _money.value.copy(moveIntent = null, moveProcessing = false)
+    }
+
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
         when (val state = _tradingState.value) {
             is TradingState.Ready -> {
