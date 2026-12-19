@@ -156,7 +156,7 @@ class V1159Test {
             at = next
         }
         assertTrue(header.contains("MENU_ITEM_HEIGHT"))
-        assertTrue(header.contains("BackHandler"))
+        assertTrue(header.contains("DropdownMenu"))
     }
 
     @Test fun withdrawGuardMoveAmounts() {
