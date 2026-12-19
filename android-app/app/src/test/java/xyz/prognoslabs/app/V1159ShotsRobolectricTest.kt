@@ -47,7 +47,7 @@ class V1159ShotsRobolectricTest {
     }
 
     private fun seedSignedIn() {
-        val f = AppViewModel::class.java.getDeclaredField("authStore"); f.isAccessible = true; val store = f.get(vm()); val sf = store.javaClass.getDeclaredField("_state"); sf.isAccessible = true; (sf.get(store) as MutableStateFlow<AuthState>).value = AuthState(loading = false, loggedIn = true, name = "Daniel O", email = "daniel@example.com", createdAtEpochSec = 1796083200L); composeRule.waitForIdle()
+        val f = AppViewModel::class.java.getDeclaredField("authStore"); f.isAccessible = true; val store = f.get(vm()); val sf = store.javaClass.getDeclaredField("_state"); sf.isAccessible = true; (sf.get(store) as MutableStateFlow<AuthState>).value = AuthState(loading = false, loggedIn = true, name = "Daniel O", email = "daniel@example.com", createdAtEpochSec = 1796083200L); composeRule.waitForIdle(); Thread.sleep(4000); composeRule.waitForIdle()
     }
 
     private fun capture(name: String) {
@@ -94,7 +94,7 @@ class V1159ShotsRobolectricTest {
         )
         composeRule.onNodeWithText("0x1234", substring = true).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Move USDT").assertIsDisplayed()
+        composeRule.onNodeWithText("prognoslabs.xyz", substring = true).assertIsDisplayed(); composeRule.onNodeWithText("Move USDT").assertIsDisplayed()
         capture("wallet-menu-linked.png")
     }
 
