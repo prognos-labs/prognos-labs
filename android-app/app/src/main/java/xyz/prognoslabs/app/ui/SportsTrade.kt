@@ -508,10 +508,12 @@ fun SportsBasketPanel(
             )
             Button(
                 onClick = {
-                    if (ready && !needsDeposit) {
-                        vm.requestBasketOrders(amount)
-                    } else {
-                        vm.openTradingSite()
+                    when {
+                        ready && !needsDeposit -> vm.requestBasketOrders(amount)
+                        ready && needsDeposit -> vm.requestWalletConnect("deposit")
+                        tradingState is TradingState.NotLinked || tradingState is TradingState.Linked ->
+                            vm.requestWalletConnect("basket", amount)
+                        else -> vm.openTradingSite()
                     }
                 },
                 enabled = !tradeBusy && when {
@@ -533,11 +535,8 @@ fun SportsBasketPanel(
                         tradeBusy -> "Placing trades."
                         tradingState is TradingState.NotLinked -> "Connect wallet"
                         tradingState is TradingState.Linked -> "Link wallet"
-                        !ready -> "Trading unavailable. Try again"
                         needsDeposit -> "Deposit"
-                        basketPlaceLabel(basket.size, total)
-                        basket.size == 1 -> "Place 1 trade"
-                        else -> "Place " + basket.size + " trades"
+                        else -> basketPlaceLabel(basket.size, total)
                     },
                     fontSize = 16.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis

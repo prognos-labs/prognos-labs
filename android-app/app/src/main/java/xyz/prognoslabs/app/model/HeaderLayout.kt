@@ -16,7 +16,7 @@ object HeaderSizes {
     const val CONNECT_CHIP_WIDTH = 112
     const val LINK_CHIP_WIDTH = 104
     const val LINKED_CHIP_WIDTH = 108
-    const val TITLE_MIN = 40
+    const val TITLE_MIN = 64
 }
 
 /** The chip width a wallet state needs. */
@@ -34,11 +34,13 @@ data class HeaderAudit(val overflowDp: Int, val clipped: Int, val smallTargets: 
  * the wallet chip, inside the screen padding. The title takes what is
  * left and truncates, so nothing clips and nothing overflows.
  */
-fun headerAudit(widthDp: Int, state: HeaderWalletState, withMic: Boolean = true, withAvatar: Boolean = false): HeaderAudit {
-    val fixed = HeaderSizes.LOGO + HeaderSizes.BELL + headerChipWidth(state) +
+fun headerAudit(widthDp: Int, state: HeaderWalletState, withMic: Boolean = false, withAvatar: Boolean = false): HeaderAudit {
+    val titleOrLogo = if (withAvatar) HeaderSizes.LOGO else HeaderSizes.TITLE_MIN
+    val fixed = titleOrLogo + HeaderSizes.BELL + headerChipWidth(state) +
         (if (withMic) HeaderSizes.MIC else 0) + (if (withAvatar) HeaderSizes.AVATAR else 0)
-    val gaps = HeaderSizes.GAP * (if (withMic) 4 else 3) + (if (withAvatar) HeaderSizes.GAP else 0)
-    val needed = fixed + gaps + HeaderSizes.TITLE_MIN + HeaderSizes.SCREEN_PADDING * 2
+    val items = 3 + (if (withMic) 1 else 0) + (if (withAvatar) 1 else 0)
+    val gaps = HeaderSizes.GAP * (items - 1)
+    val needed = fixed + gaps + HeaderSizes.SCREEN_PADDING * 2
     val overflow = maxOf(0, needed - widthDp)
     val targets = listOf(HeaderSizes.BELL, HeaderSizes.CHIP_HEIGHT, HeaderSizes.MENU_ITEM_HEIGHT) +
         (if (withMic) listOf(HeaderSizes.MIC) else emptyList()) +

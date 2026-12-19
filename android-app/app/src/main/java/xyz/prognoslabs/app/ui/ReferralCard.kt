@@ -181,3 +181,13 @@ private fun ReferralStatRow(
         }
     }
 }
+
+
+/** Opens the system share sheet with the exact referral link. */
+fun shareReferralLink(context: android.content.Context, link: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, link)
+    }
+    context.startActivity(android.content.Intent.createChooser(intent, "Share"))
+}

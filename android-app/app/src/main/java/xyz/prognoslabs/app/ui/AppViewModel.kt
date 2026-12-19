@@ -3901,6 +3901,28 @@ private fun restartListening() {
      * registration runs in the same flow. A live session skips every
      * signature prompt. [pendingAction] continues after linking.
      */
+    /** Which money screen is open over the tabs: withdraw or transfer. */
+    private val _moneyScreen = MutableStateFlow<String?>(null)
+    val moneyScreen: StateFlow<String?> = _moneyScreen.asStateFlow()
+
+    fun openMoneyScreen(screen: String) {
+        if (_tradingState.value is TradingState.Ready) {
+            _moneyScreen.value = screen
+            refreshTransferBalances()
+        } else {
+            requestWalletConnect(screen)
+        }
+    }
+
+    fun closeMoneyScreen() {
+        _moneyScreen.value = null
+    }
+
+    /** Opens a page in the browser, such as the withdrawal signing page. */
+    fun openBrowser(url: String) {
+        viewModelScope.launch { _openBrowser.emit(url) }
+    }
+
     /** Move and withdraw screen state. */
     private val _money = MutableStateFlow(MoneyFlowState())
     val money: StateFlow<MoneyFlowState> = _money.asStateFlow()
@@ -4049,6 +4071,19 @@ private fun restartListening() {
     }
 
     /** Clears a held move when the wallet changes or disconnects. */
+    /** Disconnects the wallet: session and link go, and any held move clears. */
+    fun disconnectWallet() {
+        tokens.clearTradingSession()
+        tokens.linkedWallet = null
+        tokens.clearPendingLinkAddress()
+        tokens.clearPendingLinkNonce()
+        clearMoveIntent()
+        pendingAfterLink = null
+        pendingBasketAmount = null
+        _link.value = WalletLinkState()
+        refreshTrading(force = true)
+    }
+
     fun clearMoveIntent() {
         _money.value = _money.value.copy(moveIntent = null, moveProcessing = false)
     }
@@ -4102,6 +4137,7 @@ private fun restartListening() {
             "deposit" -> openTradingSite()
             "basket" -> basketAmount?.let { loadSlipQuotes(it) }
             "referral" -> refreshTrading(force = true)
+            "withdraw", "transfer" -> openMoneyScreen(action)
             else -> Unit
         }
     }
