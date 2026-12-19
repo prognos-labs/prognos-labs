@@ -69,6 +69,7 @@ import xyz.prognoslabs.app.model.basketPickTradeable
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.BasketQuoteBlock
 import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
+import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
 import xyz.prognoslabs.app.model.basketPlacedBeforeStop
 import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.sportsLiveBookUsable

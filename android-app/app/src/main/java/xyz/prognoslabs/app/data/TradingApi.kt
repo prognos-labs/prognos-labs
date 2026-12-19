@@ -1836,6 +1836,15 @@ fun buildRegisterSubmitBody(
     "timestamp" to timestamp
 )
 
+/** Reads register_status: a registered flag or a plain status word. */
+fun registerStatusFromJson(root: JsonObject?): RegisterStatus {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return RegisterStatus(false)
+    val flag = jsonBoolean(data, "registered")
+    if (flag != null) return RegisterStatus(flag)
+    val status = (jsonString(data, "register_status") ?: jsonString(data, "status") ?: "").lowercase()
+    return RegisterStatus(status == "registered")
+}
+
 /** Reads the setup message from register_message. */
 fun registerMessageFromJson(root: JsonObject?): RegisterMessage {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
@@ -1850,7 +1859,7 @@ fun registerMessageFromJson(root: JsonObject?): RegisterMessage {
 
 fun okFromJson(root: JsonObject?): Boolean {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return false
-    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok") || jsonNumber(root, "code")?.toInt() == 0 || jsonNumber(data, "code")?.toInt() == 0
+    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok") || root?.let { jsonNumber(it, "code") }?.toInt() == 0 || jsonNumber(data, "code")?.toInt() == 0
 }
 
 // ---- Move between Vault and trading (v1.1.59) ----
