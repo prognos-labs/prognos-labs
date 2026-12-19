@@ -1529,7 +1529,7 @@ class TradingRepository(
             // 202 and 409 already-processing are not settled: the
             // outcome stays processing, the key is kept and Check
             // move shows.
-            is ApiResult.Error -> if (r.code == 202 || r.code == 409) {
+            is ApiResult.Error -> if (transferErrorIsProcessing(r.code, r.message, r.body)) {
                 ApiResult.Success(TransferOutcome(ok = false, processing = true, message = r.message))
             } else r
         }
@@ -1859,7 +1859,12 @@ fun registerMessageFromJson(root: JsonObject?): RegisterMessage {
 
 fun okFromJson(root: JsonObject?): Boolean {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return false
-    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok") || root?.let { jsonNumber(it, "code") }?.toInt() == 0 || jsonNumber(data, "code")?.toInt() == 0
+    if (jsonBoolean(data, "ok") == true) return true
+    // A register reply of {"registered":true} is a success.
+    if (jsonBoolean(data, "registered") == true) return true
+    if (jsonBoolean(data, "success") == true) return true
+    if (jsonString(data, "status")?.lowercase() == "ok") return true
+    return root?.let { jsonNumber(it, "code") }?.toInt() == 0 || jsonNumber(data, "code")?.toInt() == 0
 }
 
 // ---- Move between Vault and trading (v1.1.59) ----
@@ -1914,6 +1919,20 @@ fun transferBalancesFromJson(root: JsonObject?): TransferBalances {
     )
 }
 
+/** True only for an already-processing conflict, never a settled 409. */
+fun transferErrorIsProcessing(code: Int, message: String, body: JsonObject?): Boolean {
+    if (code == 202) return true
+    if (code != 409) return false
+    if (message.contains("processing", ignoreCase = true)) return true
+    if (body == null) return false
+    val data = body.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: body
+    val status = (jsonString(data, "status") ?: "").lowercase()
+    val errorText = jsonString(data, "error") ?: jsonString(body, "error") ?: ""
+    return jsonBoolean(data, "processing") == true ||
+        status == "processing" || status == "pending" ||
+        errorText.contains("processing", ignoreCase = true)
+}
+
 fun transferOutcomeFromJson(root: JsonObject?): TransferOutcome {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
         ?: return TransferOutcome(false, false, "")
@@ -1921,10 +1940,14 @@ fun transferOutcomeFromJson(root: JsonObject?): TransferOutcome {
     val status = (jsonString(data, "status") ?: "").lowercase()
     val errorText = jsonString(data, "error") ?: root?.let { jsonString(it, "error") } ?: ""
     val message = jsonString(data, "message") ?: errorText
+    // A 409 counts as processing only when the reply says the
+    // transfer is already processing. A settled conflict is a
+    // settled answer: the key clears and the server text shows.
     val processing = jsonBoolean(data, "processing") == true ||
         status == "processing" || status == "pending" ||
-        code == 202 || code == 409 ||
-        message.contains("processing", ignoreCase = true)
+        code == 202 ||
+        message.contains("processing", ignoreCase = true) ||
+        errorText.contains("processing", ignoreCase = true)
     val hasBalances = listOf("trading_balance", "vault_balance", "trading", "vault")
         .any { name -> data.get(name)?.isJsonNull == false }
     // Live success is code 0 with balances only: no ok flag, no
@@ -1958,11 +1981,19 @@ data class WithdrawSignReply(
     val message: String
 )
 
+/** The chain word the server reads in withdraw_sign. */
+fun withdrawChainWord(chainId: Int): String = when (chainId) {
+    56 -> "bsc"
+    1 -> "ethereum"
+    42161 -> "arbitrum"
+    else -> chainId.toString()
+}
+
 fun buildWithdrawSignBody(address: String, session: String, chainId: Int, amount: String): Map<String, String> =
     linkedMapOf(
         "address" to address,
         "session" to session,
-        "chain" to chainId.toString(),
+        "chain" to withdrawChainWord(chainId),
         "token_amount" to amount
     )
 
@@ -2024,8 +2055,8 @@ fun withdrawSignFromJson(root: JsonObject?): WithdrawSignReply {
             .ifBlank { text(data, "verifying_contract", "verifyingContract") },
         contractAddress = text(data, "contract_address", "contractAddress")
             .ifBlank { root?.let { text(it, "contract_address", "contractAddress") } ?: "" },
-        receiver = text(messageObj, "receiver", "to", "wallet", "address", "user", "recipient")
-            .ifBlank { text(data, "receiver", "to") },
+        receiver = text(messageObj, "receiver", "to_address", "to", "wallet", "address", "user", "recipient")
+            .ifBlank { text(data, "receiver", "to_address", "to") },
         amount18 = text(messageObj, "amount", "value", "token_amount", "amount_18", "amount18")
             .ifBlank { text(data, "amount_18", "amount18") },
         action = text(data, "action").ifBlank { root?.let { text(it, "action") } ?: "" },

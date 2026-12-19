@@ -52,6 +52,10 @@ import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
 import xyz.prognoslabs.app.data.IGBO_CANNOT_HEAR_YET
 import xyz.prognoslabs.app.data.LeaderboardData
 import xyz.prognoslabs.app.data.LinkedReturn
+import xyz.prognoslabs.app.data.RegisterMessage
+import xyz.prognoslabs.app.data.WalletSetupStep
+import xyz.prognoslabs.app.data.setupPageUrl
+import xyz.prognoslabs.app.data.walletSetupStep
 import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.MarketCategoryStore
@@ -729,7 +733,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 quotes[blockIndex].quote?.price?.toDoubleOrNull()
                             )
                             val minTotal = basketMinimumTotalUsdt(
-                                List(picks.size) { minimum }
+                                quotes.map { minimumTradeAmount(it.quote?.price?.toDoubleOrNull()) }
                             )
                             "No trades placed. " + blocked.outcomeLabel +
                                 " needs at least " + formatUsdtAmount(minimum) +
@@ -3919,6 +3923,7 @@ private fun restartListening() {
     // intent, and so the same idempotency key, retries once.
     private var pendingMoveRetry: MoveIntent? = null
     private var pendingMoveFromWithdraw: Boolean = false
+    private var setupSigningOpened: Boolean = false
 
     /**
      * One tap from no wallet to linked: the link page connects the
@@ -4039,9 +4044,14 @@ private fun restartListening() {
                     // once with its idempotency key when the fresh
                     // session lands. The key is kept meanwhile.
                     tokens.clearTradingSession()
+                    // Refresh to the unlinked state first, or the
+                    // stale Ready state makes connect continue at
+                    // once with no session and the move is dropped.
+                    _tradingState.value = TradingState.Linked(intent.walletAddress)
                     pendingMoveRetry = intent
                     pendingMoveFromWithdraw = fromWithdraw
                     _money.value = _money.value.copy(
+                        moveIntent = intent,
                         moveBusy = false, moveProcessing = true,
                         moveMessage = "Link your wallet again to finish this move."
                     )
@@ -4126,8 +4136,17 @@ private fun restartListening() {
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
         when (val state = _tradingState.value) {
             is TradingState.Ready -> {
-                pendingAfterLink = null
-                continueAfterLink(pendingAction, basketAmount)
+                if (_link.value.setupNeeded) {
+                    // A live session with setup incomplete runs
+                    // setup first; the money flow continues only
+                    // after registered is true.
+                    pendingAfterLink = pendingAction
+                    pendingBasketAmount = basketAmount
+                    runWalletSetup()
+                } else {
+                    pendingAfterLink = null
+                    continueAfterLink(pendingAction, basketAmount)
+                }
             }
             is TradingState.Linked -> {
                 pendingAfterLink = pendingAction
@@ -4177,12 +4196,16 @@ private fun restartListening() {
                 val intent = pendingMoveRetry
                 val fromWithdraw = pendingMoveFromWithdraw
                 pendingMoveRetry = null
-                val state = _tradingState.value as? TradingState.Ready
                 val session = tradingRepo.sessionToken()
-                if (intent != null && state != null && session != null) {
+                // The fresh session just landed; the trading state
+                // refresh may not have caught up, so the intent
+                // wallet address is the fallback, never a drop.
+                val address = (_tradingState.value as? TradingState.Ready)?.address
+                    ?: intent?.walletAddress
+                if (intent != null && address != null && session != null) {
                     _money.value = _money.value.copy(moveBusy = true, moveProcessing = false)
                     viewModelScope.launch {
-                        runMove(state.address, session, intent, fromWithdraw, retriedAfterLink = true)
+                        runMove(address, session, intent, fromWithdraw, retriedAfterLink = true)
                     }
                 }
             }
@@ -4215,7 +4238,7 @@ private fun restartListening() {
                 return
             }
         }
-        if (!registered) {
+        if (walletSetupStep(registered) == WalletSetupStep.SignSetup) {
             val setup = when (val m = tradingRepo.registerMessage(address, session)) {
                 is ApiResult.Success -> m.data
                 is ApiResult.Error -> null
@@ -4223,13 +4246,24 @@ private fun restartListening() {
             _link.value = _link.value.copy(
                 linkedAddress = address,
                 setupNeeded = true,
-                setupUnknown = false,
+                setupUnknown = setup == null,
                 setupMessage = setup?.message,
                 setupTimestamp = setup?.timestamp,
-                message = "Sign the setup message to finish. No transaction. No gas.",
-                isError = false
+                message = if (setup == null) {
+                    "We could not load wallet setup. Tap Finish wallet setup to try again."
+                } else {
+                    "Sign the setup message to finish. No transaction. No gas."
+                },
+                isError = setup == null
             )
             refreshTrading(force = true)
+            // Run the setup signature in the same flow as linking,
+            // once. A cancelled signature returns without a sign
+            // and leaves the Finish wallet setup retry in place.
+            if (setup != null && !setupSigningOpened) {
+                setupSigningOpened = true
+                openSetupSigning(setup)
+            }
             return
         }
         _link.value = _link.value.copy(
@@ -4241,6 +4275,7 @@ private fun restartListening() {
             message = "Wallet linked",
             isError = false
         )
+        setupSigningOpened = false
         refreshTrading(force = true)
         val action = pendingAfterLink
         val amount = pendingBasketAmount
@@ -4259,11 +4294,42 @@ private fun restartListening() {
     fun runWalletSetup() {
         val address = _link.value.linkedAddress ?: tokens.linkedWallet
         val session = tradingRepo.sessionToken()
-        if (_link.value.setupUnknown && address != null && session != null) {
-            viewModelScope.launch { finishWalletLink(address, session) }
+        if (address == null || session == null) {
+            // No live session yet: link first, then setup runs.
+            requestWalletConnect(pendingAfterLink, pendingBasketAmount)
             return
         }
-        requestWalletConnect(pendingAfterLink, pendingBasketAmount)
+        // A live session must not skip setup through the Ready
+        // shortcut. Re-check registration here: registered skips
+        // the signature, unregistered signs, a failed read retries.
+        setupSigningOpened = false
+        viewModelScope.launch { finishWalletLink(address, session) }
+    }
+
+    /**
+     * Opens the setup signature page. The wallet signs the setup
+     * message there and returns through /linked with setup_sign,
+     * which submitSetupSignature sends with its timestamp.
+     */
+    private suspend fun openSetupSigning(setup: RegisterMessage) {
+        val nonce = tradingRepo.requestLinkNonce()
+        if (nonce == null) {
+            _link.value = _link.value.copy(
+                setupNeeded = true,
+                setupUnknown = true,
+                message = "Could not start wallet setup. Tap Finish wallet setup to try again.",
+                isError = true
+            )
+            return
+        }
+        tokens.pendingLinkNonce = nonce
+        val url = setupPageUrl(nonce, setup.timestamp, setup.message)
+        _link.value = _link.value.copy(
+            linkUrl = url,
+            message = "Sign the setup message to finish. No transaction. No gas.",
+            isError = false
+        )
+        _openBrowser.emit(url)
     }
 
     /**
@@ -4276,16 +4342,24 @@ private fun restartListening() {
         val session = tradingRepo.sessionToken() ?: return
         val timestamp = _link.value.setupTimestamp?.takeIf { it.isNotBlank() }
             ?: (System.currentTimeMillis() / 1000).toString()
-        viewModelScope.launch {
-            when (val r = tradingRepo.registerSubmit(address, session, signature, timestamp)) {
-                is ApiResult.Success -> finishWalletLink(address, session)
-                is ApiResult.Error -> _link.value = _link.value.copy(
-                    setupNeeded = true,
-                    setupUnknown = true,
-                    message = r.message,
-                    isError = true
-                )
-            }
+        viewModelScope.launch { submitSetupSignature(address, session, signature, timestamp) }
+    }
+
+    /**
+     * Sends a setup signature with its timestamp (sign and
+     * timestamp, the fields the server reads), then re-checks
+     * registration so the waiting flow can continue only once
+     * registered is true.
+     */
+    private suspend fun submitSetupSignature(address: String, session: String, signature: String, timestamp: String) {
+        when (val r = tradingRepo.registerSubmit(address, session, signature, timestamp)) {
+            is ApiResult.Success -> finishWalletLink(address, session)
+            is ApiResult.Error -> _link.value = _link.value.copy(
+                setupNeeded = true,
+                setupUnknown = true,
+                message = r.message,
+                isError = true
+            )
         }
     }
 
@@ -4471,14 +4545,30 @@ private fun restartListening() {
                 return@launch
             }
             tokens.saveTradingSession(address, session)
-            finishWalletLink(address, session)
+            val setupSign = parsed.setupSign?.trim()
+            if (!setupSign.isNullOrBlank()) {
+                // Setup signature returned: submit sign and
+                // timestamp, then re-check registration before
+                // any waiting money flow continues.
+                val timestamp = parsed.setupTimestamp?.takeIf { it.isNotBlank() }
+                    ?: _link.value.setupTimestamp?.takeIf { it.isNotBlank() }
+                    ?: (System.currentTimeMillis() / 1000).toString()
+                submitSetupSignature(address, session, setupSign, timestamp)
+            } else {
+                finishWalletLink(address, session)
+            }
             _link.value = _link.value.copy(
                 linkedAddress = normalizedWalletAddress(address),
                 address = address,
                 pendingAddress = null,
                 linkUrl = null,
-                message = "Wallet linked",
-                isError = false
+                message = if (_link.value.setupNeeded) {
+                    _link.value.message
+                        ?: "Sign the setup message to finish. No transaction. No gas."
+                } else {
+                    "Wallet linked"
+                },
+                isError = _link.value.setupNeeded && _link.value.isError
             )
             refreshTrading(force = true)
         }

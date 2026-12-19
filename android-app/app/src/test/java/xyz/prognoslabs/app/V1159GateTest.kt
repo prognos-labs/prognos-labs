@@ -9,7 +9,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.WITHDRAW_VERIFYING_CONTRACT
 import xyz.prognoslabs.app.data.buildRegisterSubmitBody
+import xyz.prognoslabs.app.data.WalletSetupStep
 import xyz.prognoslabs.app.data.buildWithdrawSignBody
+import xyz.prognoslabs.app.data.okFromJson
+import xyz.prognoslabs.app.data.parseLinkedReturn
+import xyz.prognoslabs.app.data.transferErrorIsProcessing
+import xyz.prognoslabs.app.data.walletSetupStep
+import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
 import xyz.prognoslabs.app.data.registerMessageFromJson
 import xyz.prognoslabs.app.data.transferOutcomeFromJson
 import xyz.prognoslabs.app.data.withdrawSignDataError
@@ -56,13 +62,15 @@ class V1159GateTest {
         assertTrue(conflict.processing)
         assertEquals(MoveKeyOutcome.KeepKey, moveKeyOutcome(200, conflict.processing, conflict.ok))
         val api = source("data/TradingApi.kt")
-        assertTrue(api.contains("r.code == 202 || r.code == 409"))
+        assertTrue(api.contains("transferErrorIsProcessing(r.code, r.message, r.body)"))
         assertTrue(api.contains("processing = true"))
     }
 
     @Test fun withdrawSignBodySendsChainAndTokenAmount() {
         val body = buildWithdrawSignBody(wallet, "session", 56, "4")
-        assertEquals("56", body["chain"])
+        assertEquals("bsc", body["chain"])
+        assertEquals("ethereum", buildWithdrawSignBody(wallet, "session", 1, "4")["chain"])
+        assertEquals("arbitrum", buildWithdrawSignBody(wallet, "session", 42161, "4")["chain"])
         assertEquals("4", body["token_amount"])
         assertFalse(body.containsKey("chain_id"))
         assertFalse(body.containsKey("amount"))
@@ -153,7 +161,13 @@ class V1159GateTest {
         assertTrue(runMove.contains("pendingMoveRetry = intent"))
         assertTrue(runMove.contains("requestWalletConnect(\"move-retry\")"))
         assertFalse(runMove.contains("finishWalletLink(address, session)"))
-        assertTrue(vm.contains("runMove(state.address, session, intent, fromWithdraw, retriedAfterLink = true)"))
+        assertTrue(runMove.contains("_tradingState.value = TradingState.Linked(intent.walletAddress)"))
+        assertTrue(runMove.indexOf("TradingState.Linked(intent.walletAddress)") < runMove.indexOf("requestWalletConnect(\"move-retry\")"))
+        assertTrue(runMove.contains("moveIntent = intent"))
+        assertTrue(vm.contains("runMove(address, session, intent, fromWithdraw, retriedAfterLink = true)"))
+        val retry = vm.substringAfter("\"move-retry\" -> {").substringBefore("else -> Unit")
+        assertTrue(retry.contains("intent?.walletAddress"))
+        assertTrue(retry.contains("tradingRepo.sessionToken()"))
     }
 
     @Test fun belowMinimumNamesMinTotalAndQuoteArgsNamed() {
@@ -168,5 +182,77 @@ class V1159GateTest {
         val api = source("data/TradingApi.kt")
         assertFalse(api.contains("withdraw_submit"))
         assertFalse(api.contains("buildWithdrawSubmitBody"))
+    }
+
+    @Test fun settled409ClearsKeyAlreadyProcessingKeepsKey() {
+        val settled = transferOutcomeFromJson(json("{\"code\":409,\"error\":\"Amount exceeds balance\"}"))
+        assertFalse(settled.processing)
+        assertFalse(settled.ok)
+        assertEquals(MoveKeyOutcome.ClearKey, moveKeyOutcome(409, settled.processing, settled.ok))
+        assertFalse(transferErrorIsProcessing(409, "Amount exceeds balance", json("{\"code\":409,\"error\":\"Amount exceeds balance\"}")))
+        assertTrue(transferErrorIsProcessing(409, "Transfer already processing", json("{\"code\":409,\"error\":\"Transfer already processing\"}")))
+        assertTrue(transferErrorIsProcessing(202, "Transfer processing", json("{\"code\":202,\"error\":\"Transfer processing\"}")))
+    }
+
+    @Test fun okFromJsonRegisteredTrueReadsTrue() {
+        assertTrue(okFromJson(json("{\"registered\":true}")))
+        assertTrue(okFromJson(json("{\"code\":0,\"data\":{\"registered\":true}}")))
+        assertFalse(okFromJson(json("{\"registered\":false}")))
+    }
+
+    @Test fun withdrawSignReceiverToAddressKeyPasses() {
+        val typed = "{\"types\":{\"EIP712Domain\":[],\"Withdraw\":[]},\"primaryType\":\"Withdraw\"," +
+            "\"domain\":{\"name\":\"Prognos\",\"version\":\"1\"," +
+            "\"chainId\":56,\"verifyingContract\":\"" + WITHDRAW_VERIFYING_CONTRACT + "\"}," +
+            "\"message\":{\"to_address\":\"" + wallet + "\"," +
+            "\"amount\":\"4000000000000000000\"}}"
+        val hex = "0x" + typed.toByteArray(Charsets.UTF_8)
+            .joinToString("") { String.format("%02x", it.toInt() and 0xff) }
+        val reply = withdrawSignFromJson(json("{\"code\":0,\"data\":{\"data\":\"" + hex + "\",\"contract_address\":\"0x1111111111111111111111111111111111111111\"}}"))
+        assertEquals(wallet, reply.receiver)
+        assertNull(withdrawSignDataError(reply, 56, wallet, "4"))
+    }
+
+    @Test fun setupStepRegisteredSkipsSignatureUnregisteredSigns() {
+        assertEquals(WalletSetupStep.SignSetup, walletSetupStep(false))
+        assertEquals(WalletSetupStep.AlreadyRegistered, walletSetupStep(true))
+        assertEquals(WalletSetupStep.RetryCheck, walletSetupStep(null))
+    }
+
+    @Test fun finishWalletSetupBypassesReadyAndSubmitsSignature() {
+        val vm = source("ui/AppViewModel.kt")
+        val connect = vm.substringAfter("fun requestWalletConnect").substringBefore("private fun linkPageUrl")
+        assertTrue(connect.contains("if (_link.value.setupNeeded)"))
+        val runSetup = vm.substringAfter("fun runWalletSetup()").substringBefore("fun submitWalletSetup")
+        assertTrue(runSetup.contains("finishWalletLink(address, session)"))
+        assertTrue(runSetup.contains("openSetupSigning"))
+        val finish = vm.substringAfter("private suspend fun finishWalletLink").substringBefore("fun runWalletSetup()")
+        assertTrue(finish.contains("WalletSetupStep.SignSetup"))
+        assertTrue(finish.contains("openSetupSigning(setup)"))
+        assertTrue(vm.contains("submitSetupSignature(address, session, setupSign, timestamp)"))
+        assertTrue(vm.contains("tradingRepo.registerSubmit(address, session, signature, timestamp)"))
+        val submit = vm.substringAfter("private suspend fun submitSetupSignature").substringBefore("fun setLinkAddress")
+        assertTrue(submit.contains("finishWalletLink(address, session)"))
+        val walletLink = source("data/WalletLink.kt")
+        assertTrue(walletLink.contains("\"setup_sign\""))
+        assertTrue(walletLink.contains("\"setup_timestamp\""))
+    }
+
+    @Test fun linkedReturnCarriesSetupSignature() {
+        val parsed = parseLinkedReturn(
+            "https://prognoslabs.xyz/linked#session=" + "a".repeat(64) +
+                "&address=" + wallet + "&setup_sign=0xabc123&setup_timestamp=1796700000"
+        )
+        assertEquals("0xabc123", parsed.setupSign)
+        assertEquals("1796700000", parsed.setupTimestamp)
+        assertEquals(wallet, parsed.address)
+    }
+
+    @Test fun minTotalUsesEachPickExactMinimum() {
+        assertEquals(17.82, basketMinimumTotalUsdt(listOf(3.0, 5.94, 3.0)), 0.001)
+        assertEquals(17.82, basketMinimumTotalUsdt(listOf(5.94, 3.0, 3.0)), 0.001)
+        val vm = source("ui/AppViewModel.kt")
+        assertTrue(vm.contains("quotes.map { minimumTradeAmount(it.quote?.price?.toDoubleOrNull()) }"))
+        assertFalse(vm.contains("List(picks.size) { minimum }"))
     }
 }

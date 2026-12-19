@@ -4,6 +4,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +76,24 @@ class V1159Header320Test {
             chip.right <= root.right + 1f)
         assertTrue("chip has width", chip.width > 0f)
         assertTrue("root is 320dp wide in px: " + root.width, root.width > 0f)
+        // The chip is a real button: its touch target measures at
+        // least 44dp tall and wide at this 320dp width.
+        var target: SemanticsNode? = composeRule.onNodeWithText(text, substring = true)
+            .fetchSemanticsNode()
+        while (target != null && !target.config.contains(SemanticsActions.OnClick)) {
+            target = target.parent
+        }
+        assertTrue("chip has a click target", target != null)
+        val bounds = target!!.boundsInRoot
+        val minTargetPx = root.width * 44f / 320f
+        assertTrue(
+            "chip target at least 44dp tall: " + bounds.height + " >= " + minTargetPx,
+            bounds.height >= minTargetPx - 1f
+        )
+        assertTrue(
+            "chip target at least 44dp wide: " + bounds.width + " >= " + minTargetPx,
+            bounds.width >= minTargetPx - 1f
+        )
     }
 
     @Test fun header320Disconnected() {
