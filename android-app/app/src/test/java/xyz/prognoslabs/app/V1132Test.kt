@@ -44,7 +44,7 @@ class V1132Test {
     fun versionIs1132() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 68"))
-        assertTrue(gradle.contains("versionName = \"1.1.58\""))
+        assertTrue(gradle.contains("versionName = \"1.1.59\""))
     }
 
     @Test
@@ -67,7 +67,7 @@ class V1132Test {
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
-        val start = vm.indexOf("fun startWalletLink()")
+        val start = vm.indexOf("fun startWalletLink(")
         val open = vm.indexOf("fun openLinkPage()")
         assertTrue(start > 0)
         assertTrue(open > start)

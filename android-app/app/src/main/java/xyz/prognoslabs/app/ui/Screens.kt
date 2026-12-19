@@ -725,7 +725,7 @@ fun DashboardScreen(
             // never a floating button over content. The theme
             // toggle lives in Settings only (v1.1.49).
             // v1.1.52: shown only with Header placement.
-            WalletHeaderChip(vm)
+            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
             Spacer(modifier = Modifier.width(8.dp))
             val (avatarScale, avatarSource) = rememberPressScale()
             // The avatar opens Settings. 48dp touch target, 40dp
@@ -1433,7 +1433,7 @@ fun MarketsScreen(
         ) {
             Text("Markets", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
             // v1.1.52: shown only with Header placement.
-            WalletHeaderChip(vm)
+            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
         MarketCategoryToggle(
             selected = category,
@@ -1703,7 +1703,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         ) {
             Text("Portfolio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
             // v1.1.52: shown only with Header placement.
-            WalletHeaderChip(vm)
+            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
         Spacer(modifier = Modifier.height(16.dp))
         BalanceCard(
@@ -3802,7 +3802,7 @@ fun WalletScreen(vm: AppViewModel) {
             ) {
                 Text("Wallet", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
                 // v1.1.52: shown only with Header placement.
-                WalletHeaderChip(vm)
+                TabScreenHeaderMic(vm); WalletHeaderChip(vm)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(

@@ -178,7 +178,7 @@ class V1156ReferralSportsMoneyTest {
     }
 
     @Test fun feeQuoteParsing() {
-        val quote = feeQuoteFromJson(json("""{"ok":true,"fee":"0.20","price":"0.45","shares":"21.78","max_price":"0.47","fillable_shares":"500"}"""))!!
+        val quote = feeQuoteFromJson(json("""{"ok":true,"fee":"0.20","price":"0.45","shares":"21.78","max_price":"0.47","fillable_shares":"500","fully_fillable":true,"cost":"10"}"""))!!
         assertTrue(quote.fee.contains("0.2"))
         assertEquals("0.45", quote.price)
         assertTrue(quote.shares.contains("21.78"))

@@ -147,7 +147,7 @@ class V1159Test {
     }
 
     @Test fun walletMenuOrderAndTargetsSource() {
-        val header = source("ui/WalletHeader.kt")
+        val header = source("ui/WalletHeader.kt").substringAfter("WalletMenu")
         val order = listOf("Trading balance", "Vault balance", "Referral", "Deposit", "Withdraw", "Move USDT", "Disconnect")
         var at = -1
         for (word in order) {
@@ -155,7 +155,7 @@ class V1159Test {
             assertTrue(word, next > at)
             at = next
         }
-        assertTrue(header.contains("44.dp"))
+        assertTrue(header.contains("CHIP_HEIGHT"))
         assertTrue(header.contains("BackHandler"))
     }
 
@@ -228,7 +228,7 @@ class V1159Test {
 
     @Test fun moneyScreensSource() {
         val money = source("ui/MoneyFlows.kt")
-        listOf("Withdrawals come from your Vault.", "To Vault", "To trading", "Check move", "Move USDT").forEach { assertTrue(it, money.contains(it)) }
+        listOf("Withdrawals come from your Vault.", "moveDirectionLabel", "WithdrawScreen", "Check move", "Move USDT").forEach { assertTrue(it, money.contains(it)) }
         val api = source("data/TradingApi.kt")
         listOf("transfer_to_vault", "transfer_to_trading", "transfer_balance", "transferable_to_vault_amount", "withdraw_sign", "withdraw_submit").forEach { assertTrue(it, api.contains(it)) }
         val vm = source("ui/AppViewModel.kt")

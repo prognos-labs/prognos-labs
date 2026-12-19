@@ -88,7 +88,7 @@ class V1116Test {
     @Test
     fun versionIs1123() {
         assertEquals(68, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.58", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.59", BuildConfig.VERSION_NAME)
     }
 
     // ---- 1. On-device only: the built-in recognizer is gone ----

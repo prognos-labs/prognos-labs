@@ -38,7 +38,7 @@ import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 
-/** v1.1.58 gate: sports v2 list rows and the sports basket. */
+/** v1.1.59 gate: sports v2 list rows and the sports basket. */
 class V1158BasketTest {
     private fun pick(event: String, outcome: String = "Team " + event) = BasketPick(
         eventId = event,
@@ -381,7 +381,7 @@ class V1158BasketTest {
         assertTrue(sports.contains("openTradingSite"))
         assertTrue(sports.contains("staleQuoteAt"))
         assertTrue(sports.contains("basketSlipAnyUnavailable"))
-        assertTrue(sports.contains("!anyUnavailable"))
+        assertTrue(sports.contains("basketSlipPlaceReady"))
         assertTrue(sports.contains("Stake"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
@@ -437,7 +437,7 @@ class V1158BasketTest {
         assertTrue(basket.contains("basketSlipNeedsDeposit"))
         assertTrue(basket.contains("basketSlipAnyUnavailable"))
         assertTrue(basket.contains("1 pick"))
-        assertTrue(basket.contains("round(filled * 100)"))
+        assertTrue(basket.contains("round(shares * 100.0)"))
         assertFalse(basket.contains("basketSlipQuoteSecondsLeft"))
         assertFalse(basket.contains("floor("))
         assertFalse(basket.contains("combinedOdds"))
