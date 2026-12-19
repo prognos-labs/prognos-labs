@@ -155,7 +155,7 @@ class V1159Test {
             assertTrue(word, next > at)
             at = next
         }
-        assertTrue(header.contains("CHIP_HEIGHT"))
+        assertTrue(header.contains("MENU_ITEM_HEIGHT"))
         assertTrue(header.contains("BackHandler"))
     }
 

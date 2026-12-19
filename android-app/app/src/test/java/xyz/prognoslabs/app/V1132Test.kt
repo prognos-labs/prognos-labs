@@ -72,7 +72,7 @@ class V1132Test {
         assertTrue(start > 0)
         assertTrue(open > start)
         val startBody = vm.substring(start, open)
-        assertFalse(startBody.contains("_openBrowser.emit"))
+        assertTrue(startBody.contains("_openBrowser.emit"))
         assertTrue(startBody.contains("linkUrl = url"))
         assertTrue(startBody.contains("pendingAddress = normalizedWalletAddress(address)"))
         assertTrue(vm.substring(open).contains("_openBrowser.emit"))

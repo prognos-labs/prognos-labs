@@ -725,7 +725,7 @@ fun DashboardScreen(
             // never a floating button over content. The theme
             // toggle lives in Settings only (v1.1.49).
             // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
+            TabScreenHeaderMic(vm, leadingGap = true); WalletHeaderChip(vm)
             Spacer(modifier = Modifier.width(8.dp))
             val (avatarScale, avatarSource) = rememberPressScale()
             // The avatar opens Settings. 48dp touch target, 40dp
