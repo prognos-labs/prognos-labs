@@ -232,8 +232,12 @@ fun SportsBasketPanel(
     val pickMinimums = basket.map { minimumTradeAmount(it.price) }
     val amountError = basketSlipAmountError(amount, pickMinimums, balance)
     val amountValue = amount.toDoubleOrNull()
-    val quotes = basket.map { pick ->
-        slipQuotes[pick.tokenId]?.takeIf { it.amount == amount }
+    val splits = basketSplitAmounts(amount, basket.size)
+    val splitTexts = splits.map { String.format(java.util.Locale.US, "%.2f", it) }
+    val activeSplitText = splitTexts.lastOrNull() ?: amount
+    val activeSplitValue = splits.lastOrNull()
+    val quotes = basket.mapIndexed { index, pick ->
+        slipQuotes[pick.tokenId]?.takeIf { it.amount == splitTexts.getOrNull(index) }
     }
     val tradeable = basket.map { basketPickTradeable(it, nowMs / 1000) }
     val wins = quotes.mapIndexed { index, quote ->
@@ -270,7 +274,7 @@ fun SportsBasketPanel(
         val pick = activePick
         if (pick != null && pick.tokenId.isNotBlank() && amountError == null) {
             delay(400)
-            vm.loadFeeQuote(pick.marketId, pick.tokenId, amount)
+            vm.loadFeeQuote(pick.marketId, pick.tokenId, activeSplitText)
         }
     }
     LaunchedEffect(basket.map { it.tokenId }, amount, amountError) {
@@ -318,9 +322,9 @@ fun SportsBasketPanel(
                             maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                         val pickMinimum = minimumTradeAmount(pick.price)
-                        if (amountValue != null && amountValue < pickMinimum) {
+                        if (splits.getOrNull(index)?.let { it < pickMinimum } == true) {
                             Text(
-                                "Min " + formatUsdtAmount(pickMinimum) + " USDT",
+                                "Min total " + formatUsdtAmount(basketMinimumTotalUsdt(pickMinimums)) + " USDT",
                                 fontSize = 12.sp, color = slipGrey
                             )
                         }
@@ -329,7 +333,7 @@ fun SportsBasketPanel(
                         val quote = quotes[index]
                         val win = wins[index]
                         val multiplier = if (win != null) {
-                            basketEffectiveMultiplier(quote?.shares, quote?.cost ?: amountValue)
+                            basketEffectiveMultiplier(quote?.shares, quote?.cost ?: splits.getOrNull(index))
                         } else {
                             null
                         }
@@ -414,9 +418,9 @@ fun SportsBasketPanel(
                 val bookReady = (sportsBook as? SportsBookState.Ready)
                     ?.takeIf { it.tokenId == activePick.tokenId }
                 val quoteReady = (feeQuote as? FeeQuoteState.Ready)
-                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
+                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == activeSplitText }
                 val quoteError = (feeQuote as? FeeQuoteState.Error)
-                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == amount }
+                    ?.takeIf { it.tokenId == activePick.tokenId && it.amount == activeSplitText }
                 if (quoteReady != null) {
                     val quote = quoteReady.quote
                     Text(
@@ -425,12 +429,10 @@ fun SportsBasketPanel(
                     )
                     val quotePrice = quote.price.toDoubleOrNull()
                     if (amountValue != null &&
-                        !tradeAmountMeetsMinimum(amountValue, quotePrice)
+                        !tradeAmountMeetsMinimum(activeSplitValue, quotePrice)
                     ) {
                         Text(
-                            "This pick needs at least " +
-                                formatUsdtAmount(minimumTradeAmount(quotePrice)) +
-                                " USDT at its quote price.",
+                            "Min total " + formatUsdtAmount(basketMinimumTotalUsdt(pickMinimums)) + " USDT",
                             fontSize = 13.sp, color = slipError
                         )
                     }
@@ -450,7 +452,7 @@ fun SportsBasketPanel(
                 TextAction(text = "Refresh price", color = slipGrey, center = false, onClick = {
                     vm.loadSportsBook(activePick.tokenId)
                     if (amountError == null) {
-                        vm.loadFeeQuote(activePick.marketId, activePick.tokenId, amount)
+                        vm.loadFeeQuote(activePick.marketId, activePick.tokenId, activeSplitText)
                         vm.loadSlipQuotes(amount)
                     }
                 })
