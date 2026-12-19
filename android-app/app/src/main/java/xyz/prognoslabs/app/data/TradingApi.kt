@@ -1920,7 +1920,7 @@ fun transferBalancesFromJson(root: JsonObject?): TransferBalances {
 }
 
 /** True only for an already-processing conflict, never a settled 409. */
-fun transferErrorIsProcessing(code: Int, message: String, body: JsonObject?): Boolean {
+fun transferErrorIsProcessing(code: Int?, message: String, body: JsonObject?): Boolean {
     if (code == 202) return true
     if (code != 409) return false
     if (message.contains("processing", ignoreCase = true)) return true
