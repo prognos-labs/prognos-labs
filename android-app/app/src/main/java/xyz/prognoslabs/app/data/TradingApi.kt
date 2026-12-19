@@ -1102,7 +1102,7 @@ fun feeQuoteFromJson(root: JsonObject?): FeeQuote? {
         maxPrice = moneyString(data, "max_price"),
         fillableShares = moneyString(data, "fillable_shares"),
         cost = jsonString(data, "fillable_cost") ?: jsonString(data, "cost")
-            ?: jsonNumber(data, "fillable_cost") ?: jsonNumber(data, "cost")?.let {
+            ?: (jsonNumber(data, "fillable_cost") ?: jsonNumber(data, "cost"))?.let {
                 String.format(java.util.Locale.US, "%.2f", it)
             } ?: "",
         fullyFillable = jsonBoolean(data, "fully_fillable")
@@ -1396,7 +1396,7 @@ class TradingRepository(
     private val api: TradingApi = createTradingApi(),
     private val tokens: TokenStore? = null
 ) {
-    fun sessionToken(): String? = tokens.tradingSession
+    fun sessionToken(): String? = tokens?.tradingSession
 
     /** Runs one call and keeps the server error text with its HTTP code. */
     private suspend fun call(block: suspend () -> Response<JsonObject>): ApiResult<JsonObject?> =
@@ -1425,7 +1425,7 @@ class TradingRepository(
             val r = api.linkStatus(address = address)
             if (!r.isSuccessful) return TradingState.Unreachable
             val linked = r.body()?.linked == true
-            var hasSession = tokens.tradingSession?.isNotBlank() == true
+            var hasSession = tokens?.tradingSession?.isNotBlank() == true
             if (hasSession && sessionStatusCode(address, tokens.tradingSession ?: "") == 403) {
                 // An expired session is dropped at once, so Link
                 // wallet shows and a fresh link stores a new session.
