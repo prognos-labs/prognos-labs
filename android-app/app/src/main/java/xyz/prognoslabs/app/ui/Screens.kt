@@ -151,6 +151,7 @@ import xyz.prognoslabs.app.model.ASSET_LABELS
 import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
 
 @Composable
 fun SplashScreen() {

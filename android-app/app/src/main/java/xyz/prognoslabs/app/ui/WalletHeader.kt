@@ -64,13 +64,14 @@ fun WalletHeaderChip(
     vm: AppViewModel,
     modifier: Modifier = Modifier
 ) {
-    val tradingState by vm.tradingState.collectAsState()
+    val tradingStateState by vm.tradingState.collectAsState()
+    val tradingState = tradingStateState
     val balance by vm.balance.collectAsState()
     val vault by vm.vaultBalance.collectAsState()
     val referralState by vm.referral.collectAsState()
     val tradingBalance = balance?.let { String.format(java.util.Locale.US, "%.2f", it) }
     val vaultBalance = vault?.let { String.format(java.util.Locale.US, "%.2f", it) }
-    val referral = (referralState as? ReferralUiState.Loaded)?.data
+    val referral = (referralState as? ReferralUiState.Content)?.data
     val onDeposit: () -> Unit = { vm.requestWalletConnect("deposit") }
     val onWithdraw: () -> Unit = { vm.openMoneyScreen("withdraw") }
     val onMoveUsdt: () -> Unit = { vm.openMoneyScreen("transfer") }

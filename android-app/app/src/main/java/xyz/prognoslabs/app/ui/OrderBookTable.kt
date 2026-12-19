@@ -50,9 +50,9 @@ import xyz.prognoslabs.app.model.orderBookState
 private val CardBg = Color(0xFF111827)
 private val Line = Color(0xFF263244)
 private val Ink = Color(0xFFF4F7FA)
-private val Muted = Color(0xFF9AA7B4)
+val Muted = Color(0xFF9AA7B4)
 private val Accent = Color(0xFFB7F04A)
-private val Bg = Color(0xFF0B1018)
+val Bg = Color(0xFF0B1018)
 private val Up = Color(0xFF3DDC84)
 private val Down = Color(0xFFFF6B6B)
 
@@ -222,3 +222,6 @@ private fun SpreadRow(outcome: OrderBookOutcome) {
         )
     }
 }
+
+val Panel = Color(0xFF14181F)
+val PanelBorder = Color(0xFF262D38)

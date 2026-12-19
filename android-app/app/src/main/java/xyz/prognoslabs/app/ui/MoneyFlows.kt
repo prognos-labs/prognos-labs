@@ -48,6 +48,8 @@ import xyz.prognoslabs.app.model.withdrawBalanceLine
 import xyz.prognoslabs.app.model.withdrawGuard
 import xyz.prognoslabs.app.model.withdrawMoveButtonText
 import xyz.prognoslabs.app.model.withdrawOverTotalText
+import xyz.prognoslabs.app.model.serverMoveAmount
+import java.math.BigDecimal
 
 /** Chains the withdraw screen offers, with their chain ids. */
 val WITHDRAW_CHAINS: List<Pair<String, Int>> = listOf("BSC" to 56, "Ethereum" to 1, "Arbitrum" to 42161)

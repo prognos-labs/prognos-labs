@@ -79,6 +79,10 @@ import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
 import xyz.prognoslabs.app.model.sportsTradeable
+import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
+import xyz.prognoslabs.app.model.basketPlaceLabel
+import xyz.prognoslabs.app.model.basketSlipPlaceReady
+import xyz.prognoslabs.app.model.basketSplitAmounts
 
 /**
  * Sports event detail (v1.1.58). The list rows are the sports

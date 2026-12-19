@@ -2,6 +2,11 @@ package xyz.prognoslabs.app.model
 
 import java.util.Locale
 import kotlin.math.round
+import java.math.BigDecimal
+val BASKET_MIN_USDT: BigDecimal = BigDecimal("3")
+const val BASKET_SLIP_QUOTE_MAX_AGE_MS: Long = 15000L
+fun formatUsdtAmount(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
+
 
 /**
  * v1.1.58 sports basket: the user collects picks from several

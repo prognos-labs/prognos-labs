@@ -86,6 +86,16 @@ import xyz.prognoslabs.app.data.Repository
 import xyz.prognoslabs.app.data.resolvePlatformAnswer
 import xyz.prognoslabs.app.data.ThemeStore
 import xyz.prognoslabs.app.data.TokenStore
+import xyz.prognoslabs.app.model.serverMoveAmount
+import xyz.prognoslabs.app.model.moveKeyOutcome
+import xyz.prognoslabs.app.model.basketSplitAmounts
+import xyz.prognoslabs.app.model.MoveKeyOutcome
+import xyz.prognoslabs.app.model.MoveIntent
+import xyz.prognoslabs.app.data.withdrawSignDataError
+import xyz.prognoslabs.app.data.WithdrawSignReply
+import xyz.prognoslabs.app.data.TransferDirection
+import xyz.prognoslabs.app.data.TransferBalances
+import xyz.prognoslabs.app.data.ApiResult
 import xyz.prognoslabs.app.data.TradeSizeStore
 import xyz.prognoslabs.app.data.TradingRepository
 import xyz.prognoslabs.app.data.TradingState
@@ -219,7 +229,9 @@ data class WalletLinkState(
     val linkUrl: String? = null,
     // v1.1.32: the address the app is waiting to verify. Shown on
     // screen so a mismatch with the signing wallet is visible.
-    val pendingAddress: String? = null
+    val pendingAddress: String? = null,
+    val setupNeeded: Boolean = false,
+    val setupMessage: String? = null
 )
 
 /**
@@ -4126,7 +4138,7 @@ private fun restartListening() {
     /** The link page address for a nonce, carrying a stored referral code. */
     private fun linkPageUrl(nonce: String): String {
         var url = AppConfig.LINK_PAGE_URL + "?app_link_nonce=" + nonce
-        val ref = tokens.pendingReferralCode
+        val ref = tokens.referralCode
         if (!ref.isNullOrBlank()) url += "&ref=" + ref
         return url
     }

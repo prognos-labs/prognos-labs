@@ -160,16 +160,7 @@ class TokenStore(
             .apply()
     }
 
-    /**
-     * Drops only the trading session, keeping the linked wallet. Used
-     * when a wallet change is confirmed for a different address: the old
-     * session belongs to the old wallet and must never be reused for the
-     * new one. Trading stays locked until the new link hands back its
-     * own session.
-     */
-    fun clearTradingSession() {
-        prefs.edit().remove("trading_session").apply()
-    }
+
 
     fun clearAll() {
         prefs.edit().clear().apply()
