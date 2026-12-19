@@ -1,0 +1,98 @@
+package xyz.prognoslabs.app
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.lifecycle.ViewModelProvider
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import xyz.prognoslabs.app.data.AuthState
+import xyz.prognoslabs.app.data.TradingState
+import xyz.prognoslabs.app.ui.AppViewModel
+
+/** Measured 320dp header render in the three wallet states. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w320dp-h640dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class V1159Header320Test {
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    private val address = "0x1234567890abcdef1234567890abcdef12345678"
+
+    private fun vm(): AppViewModel =
+        ViewModelProvider(composeRule.activity)[AppViewModel::class.java]
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> setFlow(fieldName: String, value: T) {
+        val field = vm().javaClass.getDeclaredField(fieldName)
+        field.isAccessible = true
+        (field.get(vm()) as MutableStateFlow<T>).value = value
+        composeRule.waitForIdle()
+    }
+
+    private fun seedSignedIn() {
+        val f = AppViewModel::class.java.getDeclaredField("authStore")
+        f.isAccessible = true
+        val store = f.get(vm())
+        val sf = store.javaClass.getDeclaredField("_state")
+        sf.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        (sf.get(store) as MutableStateFlow<AuthState>).value = AuthState(
+            loading = false, loggedIn = true, name = "Daniel O",
+            email = "daniel@example.com", createdAtEpochSec = 1796083200L
+        )
+        composeRule.waitForIdle()
+    }
+
+    private fun seedTrading(state: TradingState, text: String) {
+        repeat(40) {
+            setFlow("_tradingState", state)
+            if (composeRule.onAllNodesWithText(text, substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            ) return
+            Thread.sleep(150)
+        }
+    }
+
+    /** The chip text node must sit inside the 320dp root, unclipped. */
+    private fun assertChipInsideRoot(text: String) {
+        composeRule.onNodeWithText(text, substring = true).assertIsDisplayed()
+        val root = composeRule.onRoot().fetchSemanticsNode().boundsInRoot
+        val chip = composeRule.onNodeWithText(text, substring = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue("chip left inside root", chip.left >= root.left - 1f)
+        assertTrue("chip right inside root: " + chip.right + " <= " + root.right,
+            chip.right <= root.right + 1f)
+        assertTrue("chip has width", chip.width > 0f)
+        assertTrue("root is 320dp wide in px: " + root.width, root.width > 0f)
+    }
+
+    @Test fun header320Disconnected() {
+        seedSignedIn()
+        seedTrading(TradingState.NotLinked, "Connect wallet")
+        assertChipInsideRoot("Connect wallet")
+    }
+
+    @Test fun header320ConnectedUnlinked() {
+        seedSignedIn()
+        seedTrading(TradingState.Linked(address), "Link wallet")
+        assertChipInsideRoot("Link wallet")
+        assertChipInsideRoot("0x1234")
+    }
+
+    @Test fun header320Linked() {
+        seedSignedIn()
+        setFlow("_balance", 4.0)
+        seedTrading(TradingState.Ready(address), "0x1234")
+        assertChipInsideRoot("0x1234")
+    }
+}

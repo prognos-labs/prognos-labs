@@ -2519,6 +2519,25 @@ fun SettingsScreen(
                 LinkedWalletRow(link.linkedAddress!!)
                 Spacer(modifier = Modifier.height(12.dp))
             }
+            if (link.setupNeeded) {
+                Text(
+                    link.message ?: "Sign the setup message to finish. No transaction. No gas.",
+                    fontSize = 13.sp, color = c.grey
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { vm.runWalletSetup() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Lime,
+                        contentColor = Color(0xFF111111)
+                    )
+                ) {
+                    Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             AuthField(
                 label = "Wallet address",
                 value = link.address,
@@ -3887,6 +3906,25 @@ fun WalletScreen(vm: AppViewModel) {
                             },
                             fontSize = 13.sp, color = c.grey
                         )
+                        if (link.setupNeeded) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                link.message ?: "Sign the setup message to finish. No transaction. No gas.",
+                                fontSize = 13.sp, color = c.grey
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { vm.runWalletSetup() },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Lime,
+                                    contentColor = Color(0xFF111111)
+                                )
+                            ) {
+                                Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                         if (tradingState is TradingState.Linked) {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedButton(

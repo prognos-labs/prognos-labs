@@ -105,10 +105,11 @@ interface TradingApi {
         @Header("X-Prognos-Session") session: String
     ): Response<JsonObject>
 
-    @POST("api.php")
+    @GET("api.php")
     suspend fun registerMessage(
         @Query("action") action: String = "register_message",
-        @Body body: Map<String, String>
+        @Query("address") address: String,
+        @Header("X-Prognos-Session") session: String
     ): Response<JsonObject>
 
     @POST("api.php")
@@ -139,12 +140,6 @@ interface TradingApi {
     @POST("api.php")
     suspend fun withdrawSign(
         @Query("action") action: String = "withdraw_sign",
-        @Body body: Map<String, String>
-    ): Response<JsonObject>
-
-    @POST("api.php")
-    suspend fun withdrawSubmit(
-        @Query("action") action: String = "withdraw_submit",
         @Body body: Map<String, String>
     ): Response<JsonObject>
 
@@ -1383,7 +1378,7 @@ fun tradingStateFor(serverReachable: Boolean, linked: Boolean, address: String?,
 /** One API call outcome: the parsed data, or the server error with its HTTP code. */
 sealed interface ApiResult<out T> {
     data class Success<T>(val data: T) : ApiResult<T>
-    data class Error(val code: Int?, val message: String) : ApiResult<Nothing>
+    data class Error(val code: Int?, val message: String, val body: JsonObject? = null) : ApiResult<Nothing>
 }
 
 fun <T, R> ApiResult<T>.map(transform: (T) -> R): ApiResult<R> = when (this) {
@@ -1410,7 +1405,7 @@ class TradingRepository(
                 }
                 val message = parsed?.let { jsonString(it, "error") ?: jsonString(it, "message") }
                     ?: "The server could not do that. Try again."
-                ApiResult.Error(response.code(), message)
+                ApiResult.Error(response.code(), message, parsed)
             }
         } catch (e: Exception) {
             ApiResult.Error(null, "Could not reach the server. Check your connection and try again.")
@@ -1506,12 +1501,12 @@ class TradingRepository(
         call { api.registerStatus(address = address, session = session) }.map { registerStatusFromJson(it) }
 
     /** The plain setup message the wallet signs once. No transaction, no gas. */
-    suspend fun registerMessage(address: String, session: String): ApiResult<String> =
-        call { api.registerMessage(body = buildRegisterBody(address, session)) }.map { registerMessageFromJson(it) }
+    suspend fun registerMessage(address: String, session: String): ApiResult<RegisterMessage> =
+        call { api.registerMessage(address = address, session = session) }.map { registerMessageFromJson(it) }
 
     /** Sends the signed setup message back to the server. */
-    suspend fun registerSubmit(address: String, session: String, message: String, signature: String): ApiResult<Boolean> =
-        call { api.registerSubmit(body = buildRegisterSubmitBody(address, session, message, signature)) }.map { okFromJson(it) }
+    suspend fun registerSubmit(address: String, session: String, signature: String, timestamp: String): ApiResult<Boolean> =
+        call { api.registerSubmit(body = buildRegisterSubmitBody(address, session, signature, timestamp)) }.map { okFromJson(it) }
 
     /** Trading, Vault and move-to-Vault amounts for the move and withdraw screens. */
     suspend fun transferBalance(address: String, session: String): ApiResult<TransferBalances> =
@@ -1525,25 +1520,34 @@ class TradingRepository(
         idempotencyKey: String,
         direction: TransferDirection
     ): ApiResult<TransferOutcome> =
-        call {
+        when (val r = call {
             val body = buildTransferBody(address, session, amount, idempotencyKey, direction)
             if (direction == TransferDirection.ToVault) api.transferToVault(body = body)
             else api.transferToTrading(body = body)
-        }.map { transferOutcomeFromJson(it) }
+        }) {
+            is ApiResult.Success -> ApiResult.Success(transferOutcomeFromJson(r.data))
+            // 202 and 409 already-processing are not settled: the
+            // outcome stays processing, the key is kept and Check
+            // move shows.
+            is ApiResult.Error -> if (r.code == 202 || r.code == 409) {
+                ApiResult.Success(TransferOutcome(ok = false, processing = true, message = r.message))
+            } else r
+        }
 
     /** Asks the server for withdrawal sign data. The reply is checked before any signing. */
     suspend fun withdrawSign(address: String, session: String, chainId: Int, amount: String): ApiResult<WithdrawSignReply> =
-        call { api.withdrawSign(body = buildWithdrawSignBody(address, session, chainId, amount)) }.map { withdrawSignFromJson(it) }
-
-    /** Sends a signed withdrawal. The server guard runs again here. */
-    suspend fun withdrawSubmit(
-        address: String,
-        session: String,
-        chainId: Int,
-        amount: String,
-        signature: String
-    ): ApiResult<WithdrawSignReply> =
-        call { api.withdrawSubmit(body = buildWithdrawSubmitBody(address, session, chainId, amount, signature)) }.map { withdrawSignFromJson(it) }
+        when (val r = call { api.withdrawSign(body = buildWithdrawSignBody(address, session, chainId, amount)) }) {
+            is ApiResult.Success -> ApiResult.Success(withdrawSignFromJson(r.data))
+            // A Vault-short refusal is HTTP 400 with action and
+            // move_amount in the body. Keep it as a reply so the
+            // server move amount renders and wins.
+            is ApiResult.Error -> {
+                val reply = r.body?.let { withdrawSignFromJson(it) }
+                if (reply != null && (reply.action.isNotBlank() || reply.moveAmount.isNotBlank())) {
+                    ApiResult.Success(reply.copy(message = reply.message.ifBlank { r.message }))
+                } else r
+            }
+        }
 
     suspend fun loadPositions(address: String, session: String): List<PositionItem>? {
         return try {
@@ -1817,39 +1821,36 @@ class TradingRepository(
 /** Whether a linked wallet finished the one-time setup signature. */
 data class RegisterStatus(val registered: Boolean)
 
-fun buildRegisterBody(address: String, session: String): Map<String, String> =
-    linkedMapOf("address" to address, "session" to session)
+/** The setup message and timestamp the wallet signs once. */
+data class RegisterMessage(val message: String, val timestamp: String)
 
 fun buildRegisterSubmitBody(
     address: String,
     session: String,
-    message: String,
-    signature: String
+    signature: String,
+    timestamp: String
 ): Map<String, String> = linkedMapOf(
     "address" to address,
     "session" to session,
-    "message" to message,
-    "signature" to signature
+    "sign" to signature,
+    "timestamp" to timestamp
 )
 
-/** Reads register_status: a registered flag or a plain status word. */
-fun registerStatusFromJson(root: JsonObject?): RegisterStatus {
-    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return RegisterStatus(false)
-    val flag = jsonBoolean(data, "registered")
-    if (flag != null) return RegisterStatus(flag)
-    val status = (jsonString(data, "register_status") ?: jsonString(data, "status") ?: "").lowercase()
-    return RegisterStatus(status == "registered")
-}
-
 /** Reads the setup message from register_message. */
-fun registerMessageFromJson(root: JsonObject?): String {
-    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return ""
-    return jsonString(data, "message") ?: jsonString(data, "register_message") ?: ""
+fun registerMessageFromJson(root: JsonObject?): RegisterMessage {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
+        ?: return RegisterMessage("", "")
+    val timestamp = jsonString(data, "timestamp")
+        ?: jsonNumber(data, "timestamp")?.toLong()?.toString() ?: ""
+    return RegisterMessage(
+        message = jsonString(data, "message") ?: jsonString(data, "register_message") ?: "",
+        timestamp = timestamp
+    )
 }
 
 fun okFromJson(root: JsonObject?): Boolean {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return false
-    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok")
+    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok") || jsonNumber(root, "code")?.toInt() == 0 || jsonNumber(data, "code")?.toInt() == 0
 }
 
 // ---- Move between Vault and trading (v1.1.59) ----
@@ -1907,10 +1908,22 @@ fun transferBalancesFromJson(root: JsonObject?): TransferBalances {
 fun transferOutcomeFromJson(root: JsonObject?): TransferOutcome {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
         ?: return TransferOutcome(false, false, "")
+    val code = jsonNumber(data, "code")?.toInt() ?: root?.let { jsonNumber(it, "code")?.toInt() }
     val status = (jsonString(data, "status") ?: "").lowercase()
-    val processing = jsonBoolean(data, "processing") == true || status == "processing" || status == "pending"
-    val ok = jsonBoolean(data, "ok") ?: (status == "ok" || status == "done" || status == "settled")
-    return TransferOutcome(ok = ok && !processing, processing = processing, message = jsonString(data, "message") ?: "")
+    val errorText = jsonString(data, "error") ?: root?.let { jsonString(it, "error") } ?: ""
+    val message = jsonString(data, "message") ?: errorText
+    val processing = jsonBoolean(data, "processing") == true ||
+        status == "processing" || status == "pending" ||
+        code == 202 || code == 409 ||
+        message.contains("processing", ignoreCase = true)
+    val hasBalances = listOf("trading_balance", "vault_balance", "trading", "vault")
+        .any { name -> data.get(name)?.isJsonNull == false }
+    // Live success is code 0 with balances only: no ok flag, no
+    // status word. Balances with no error also prove success.
+    val ok = !processing && (jsonBoolean(data, "ok") == true || code == 0 ||
+        status == "ok" || status == "done" || status == "settled" || status == "success" ||
+        (hasBalances && errorText.isBlank()))
+    return TransferOutcome(ok = ok, processing = processing, message = message)
 }
 
 // ---- Withdrawal sign pin (v1.1.59) ----
@@ -1940,47 +1953,79 @@ fun buildWithdrawSignBody(address: String, session: String, chainId: Int, amount
     linkedMapOf(
         "address" to address,
         "session" to session,
-        "chain_id" to chainId.toString(),
-        "amount" to amount
+        "chain" to chainId.toString(),
+        "token_amount" to amount
     )
 
-fun buildWithdrawSubmitBody(
-    address: String,
-    session: String,
-    chainId: Int,
-    amount: String,
-    signature: String
-): Map<String, String> = linkedMapOf(
-    "address" to address,
-    "session" to session,
-    "chain_id" to chainId.toString(),
-    "amount" to amount,
-    "signature" to signature
-)
+/** Decodes hex text (with or without 0x) to a JSON object, or null. */
+fun decodeHexJson(hex: String): JsonObject? {
+    val clean = hex.trim().removePrefix("0x").removePrefix("0X")
+    if (clean.isEmpty() || clean.length % 2 != 0) return null
+    val bytes = try {
+        ByteArray(clean.length / 2) { i ->
+            clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        }
+    } catch (e: NumberFormatException) { return null }
+    val text = String(bytes, Charsets.UTF_8)
+    return try {
+        com.google.gson.JsonParser.parseString(text).takeIf { it.isJsonObject }?.asJsonObject
+    } catch (e: Exception) { null }
+}
 
 fun withdrawSignFromJson(root: JsonObject?): WithdrawSignReply {
     val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
         ?: return WithdrawSignReply(false, null, "", "", "", "", "", "", "", "", "")
-    fun text(vararg names: String): String {
+    fun text(obj: JsonObject?, vararg names: String): String {
+        if (obj == null) return ""
         for (name in names) {
-            jsonString(data, name)?.let { return it }
-            jsonNumber(data, name)?.let { return String.format(java.util.Locale.US, "%.6f", it).trimEnd('0').trimEnd('.') }
+            val el = obj.get(name) ?: continue
+            if (el.isJsonNull || !el.isJsonPrimitive) continue
+            val prim = el.asJsonPrimitive
+            return when {
+                prim.isString -> prim.asString
+                prim.isNumber -> prim.asBigDecimal.toPlainString()
+                else -> prim.asString
+            }
         }
         return ""
     }
-    val chain = jsonNumber(data, "chain_id")?.toInt() ?: jsonString(data, "chain_id")?.toIntOrNull()
+    fun obj(obj: JsonObject?, name: String): JsonObject? =
+        obj?.get(name)?.takeIf { it.isJsonObject }?.asJsonObject
+    // Live shape: data.data is the EIP-712 typed data as hex JSON.
+    val typedElement = data.get("data")
+    val typed = when {
+        typedElement == null || typedElement.isJsonNull -> null
+        typedElement.isJsonObject -> typedElement.asJsonObject
+        typedElement.isJsonPrimitive && typedElement.asJsonPrimitive.isString ->
+            decodeHexJson(typedElement.asString)
+        else -> null
+    }
+    val domain = obj(typed, "domain")
+    val messageObj = obj(typed, "message")
+    val chainText = text(domain, "chainId", "chain_id", "chain")
+        .ifBlank { text(data, "chain_id", "chain") }
+    val chain = chainText.removePrefix("0x").toIntOrNull(if (chainText.startsWith("0x")) 16 else 10)
+    val guardMessage = text(data, "message", "error")
+        .ifBlank { root?.let { text(it, "message", "error") } ?: "" }
     return WithdrawSignReply(
-        ok = jsonBoolean(data, "ok") ?: false,
+        ok = typed != null || jsonBoolean(data, "ok") == true ||
+            root?.let { jsonNumber(it, "code")?.toInt() } == 0,
         chainId = chain,
-        verifyingContract = text("verifying_contract", "verifyingContract"),
-        contractAddress = text("contract_address", "contractAddress"),
-        receiver = text("receiver", "to"),
-        amount18 = text("amount_18", "amount18", "amount"),
-        action = text("action"),
-        moveAmount = text("move_amount"),
-        vaultBalance = text("vault_balance"),
-        tradingBalance = text("trading_balance"),
-        message = text("message", "error")
+        verifyingContract = text(domain, "verifyingContract", "verifying_contract")
+            .ifBlank { text(data, "verifying_contract", "verifyingContract") },
+        contractAddress = text(data, "contract_address", "contractAddress")
+            .ifBlank { root?.let { text(it, "contract_address", "contractAddress") } ?: "" },
+        receiver = text(messageObj, "receiver", "to", "wallet", "address", "user", "recipient")
+            .ifBlank { text(data, "receiver", "to") },
+        amount18 = text(messageObj, "amount", "value", "token_amount", "amount_18", "amount18")
+            .ifBlank { text(data, "amount_18", "amount18") },
+        action = text(data, "action").ifBlank { root?.let { text(it, "action") } ?: "" },
+        moveAmount = text(data, "move_amount").ifBlank { root?.let { text(it, "move_amount") } ?: "" },
+        vaultBalance = text(data, "vault_balance")
+            .ifBlank { root?.let { text(it, "vault_balance") } ?: "" },
+        tradingBalance = text(data, "trading_balance")
+            .ifBlank { root?.let { text(it, "trading_balance") } ?: "" },
+        message = guardMessage
     )
 }
 
