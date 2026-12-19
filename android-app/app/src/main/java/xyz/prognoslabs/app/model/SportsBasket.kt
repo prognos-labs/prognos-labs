@@ -74,7 +74,7 @@ fun basketTotal(amount: Double, count: Int): Double? =
 fun basketAmountError(amountText: String, count: Int, balance: Double?): String? {
     if (count <= 0) return "Add a pick to your basket first."
     val cents = stakeTotalCents(amountText) ?: return "Enter an amount."
-    val floorCents = (BASKET_MIN_USDT * 100.0).toLong() * count
+    val floorCents = (BASKET_MIN_USDT.toDouble() * 100.0).toLong() * count
     if (cents < floorCents) return "Min total " + formatUsdtAmount(floorCents / 100.0) + " USDT"
     val amount = cents / 100.0
     if (balance != null && amount > balance + 0.0000001) {
