@@ -2468,7 +2468,14 @@ fun SettingsScreen(
             onRetry = { vm.retryLeaderboardAndPoints() }
         )
         Spacer(modifier = Modifier.height(12.dp))
-        ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() })
+                    Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.requestWalletConnect("referral") },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Referral", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text("›", color = Muted, fontSize = 20.sp)
+            }
+            ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onConnect = { vm.requestWalletConnect("referral") })
         Spacer(modifier = Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -3728,7 +3735,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                     when {
                         !tradingOpen -> AppConfig.TRADING_OPENS_SOON
                         tradingReady -> if (selectedSide == TradeSide.UP) "Buy Up" else "Buy Down"
-                        tradingState is TradingState.NotLinked -> "Link wallet to trade"
+                        tradingState is TradingState.NotLinked -> "Connect wallet"
                         tradingState is TradingState.Linked -> "Finish linking to trade"
                         else -> "Trading unavailable. Try again"
                     },
