@@ -3855,7 +3855,7 @@ fun WalletScreen(vm: AppViewModel) {
                         contentDescription = null, modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Withdraw", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) } } Spacer(modifier = Modifier.height(12.dp)) OutlinedButton(onClick = { vm.openMoneyScreen("transfer") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PanelBorder)) { Text("Move USDT", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text("Withdraw", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); }; }; Spacer(modifier = Modifier.height(12.dp)); OutlinedButton(onClick = { vm.openMoneyScreen("transfer") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PanelBorder)) { Text("Move USDT", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (!TradingLock.depositsOpen || !TradingLock.withdrawalsOpen) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
