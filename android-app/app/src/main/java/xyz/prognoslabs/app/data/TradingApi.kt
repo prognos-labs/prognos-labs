@@ -1075,10 +1075,9 @@ data class FeeQuote(
         get() {
             val want = shares.toDoubleOrNull() ?: return false
             if (want <= 0.0) return false
-            val full = fullyFillable
-                ?: ((fillableShares.toDoubleOrNull() ?: 0.0) >= want)
+            val full = fullyFillable == true
             if (!full) return false
-            if (cost.isNotBlank()) {
+            if (cost.isBlank()) return false; if (cost.isNotBlank()) {
                 val paid = cost.toDoubleOrNull() ?: return false
                 if (paid <= 0.0) return false
             }
