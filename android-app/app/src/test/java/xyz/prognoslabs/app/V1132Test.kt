@@ -43,8 +43,8 @@ class V1132Test {
     @Test
     fun versionIs1132() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 68"))
-        assertTrue(gradle.contains("versionName = \"1.1.58\""))
+        assertTrue(gradle.contains("versionCode = 69"))
+        assertTrue(gradle.contains("versionName = \"1.1.59\""))
     }
 
     @Test
@@ -67,12 +67,12 @@ class V1132Test {
         val vm = readSource(
             "app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt"
         )
-        val start = vm.indexOf("fun startWalletLink()")
+        val start = vm.indexOf("fun startWalletLink(")
         val open = vm.indexOf("fun openLinkPage()")
         assertTrue(start > 0)
         assertTrue(open > start)
         val startBody = vm.substring(start, open)
-        assertFalse(startBody.contains("_openBrowser.emit"))
+        assertTrue(startBody.contains("_openBrowser.emit"))
         assertTrue(startBody.contains("linkUrl = url"))
         assertTrue(startBody.contains("pendingAddress = normalizedWalletAddress(address)"))
         assertTrue(vm.substring(open).contains("_openBrowser.emit"))

@@ -73,6 +73,8 @@ import xyz.prognoslabs.app.ui.CrashReporter
 import xyz.prognoslabs.app.ui.AuthScreen
 import xyz.prognoslabs.app.ui.ChangePasswordScreen
 import xyz.prognoslabs.app.ui.DashboardScreen
+import xyz.prognoslabs.app.ui.WithdrawScreen
+import xyz.prognoslabs.app.ui.TransferScreen
 import xyz.prognoslabs.app.ui.Lime
 import xyz.prognoslabs.app.ui.MarketDetailScreen
 import xyz.prognoslabs.app.ui.MarketsScreen
@@ -379,6 +381,11 @@ fun MainScaffold(vm: AppViewModel) {
             }
         }
     ) { padding ->
+        val moneyScreen by vm.moneyScreen.collectAsState()
+        LaunchedEffect(moneyScreen) {
+            val screen = moneyScreen ?: return@LaunchedEffect
+            if (nav.currentDestination?.route != screen) nav.navigate(screen)
+        }
         NavHost(
             navController = nav,
             startDestination = "dashboard",
@@ -424,6 +431,21 @@ fun MainScaffold(vm: AppViewModel) {
                     vm,
                     onBack = { nav.popBackStack() },
                     onOpenMarket = { id -> nav.navigate("market/$id") }
+                )
+            }
+            composable("withdraw") {
+                WithdrawScreen(
+                    vm = vm,
+                    onBack = { vm.closeMoneyScreen(); nav.popBackStack() },
+                    onMoveUsdt = { nav.navigate("transfer") }
+                )
+            }
+            composable("transfer") {
+                TransferScreen(
+                    vm = vm,
+                    initialDirection = xyz.prognoslabs.app.data.TransferDirection.ToVault,
+                    initialAmount = "",
+                    onBack = { vm.closeMoneyScreen(); nav.popBackStack() }
                 )
             }
             composable("settings") {

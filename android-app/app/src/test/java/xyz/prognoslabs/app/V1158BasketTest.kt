@@ -38,7 +38,7 @@ import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 
-/** v1.1.58 gate: sports v2 list rows and the sports basket. */
+/** v1.1.59 gate: sports v2 list rows and the sports basket. */
 class V1158BasketTest {
     private fun pick(event: String, outcome: String = "Team " + event) = BasketPick(
         eventId = event,
@@ -50,9 +50,9 @@ class V1158BasketTest {
         price = 0.5
     )
 
-    @Test fun versionIs1158() {
-        assertEquals(68, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.58", BuildConfig.VERSION_NAME)
+    @Test fun versionIs1159() {
+        assertEquals(69, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.59", BuildConfig.VERSION_NAME)
     }
 
     @Test fun basketHoldsManyPicks() {
@@ -96,9 +96,9 @@ class V1158BasketTest {
     }
 
     @Test fun basketTotalIsStakesOnly() {
-        assertEquals(15.0, basketTotal(5.0, 3)!!, 0.0001)
+        assertEquals(5.0, basketTotal(5.0, 3)!!, 0.0001)
         assertEquals(3.0, basketTotal(3.0, 1)!!, 0.0001)
-        assertNull(basketTotal(null, 3))
+        assertEquals(10.0, basketTotal(10.0, 3)!!, 0.0001)
         assertNull(basketTotal(5.0, 0))
         assertNull(basketTotal(0.0, 3))
     }
@@ -106,12 +106,12 @@ class V1158BasketTest {
     @Test fun basketAmountRules() {
         assertEquals(3.0, BASKET_MIN_AMOUNT_USDT, 0.0001)
         assertEquals("Add a pick to your basket first.", basketAmountError("5", 0, 100.0))
-        assertEquals("Enter an amount for each pick.", basketAmountError("", 2, 100.0))
-        assertEquals("Enter an amount for each pick.", basketAmountError("abc", 2, 100.0))
-        assertEquals("Each pick needs at least 3 USDT.", basketAmountError("2.99", 2, 100.0))
+        assertEquals("Enter an amount.", basketAmountError("", 2, 100.0))
+        assertEquals("Enter an amount.", basketAmountError("abc", 2, 100.0))
+        assertEquals("Min total 6 USDT", basketAmountError("2.99", 2, 100.0))
         assertEquals(
             "Your basket total is more than your balance.",
-            basketAmountError("10", 3, 29.99)
+            basketAmountError("10", 3, 9.99)
         )
         assertNull(basketAmountError("3", 1, 100.0))
         assertNull(basketAmountError("10", 3, 30.0))
@@ -167,17 +167,17 @@ class V1158BasketTest {
             basketSlipAmountError("5", emptyList(), 100.0)
         )
         assertEquals(
-            "Enter an amount for each pick.",
+            "Enter an amount.",
             basketSlipAmountError("", listOf(3.0), 100.0)
         )
         assertEquals(
-            "Each pick needs at least 5.94 USDT.",
+            "Min total 11.88 USDT",
             basketSlipAmountError("3", listOf(3.0, 5.94), 100.0)
         )
-        assertNull(basketSlipAmountError("5.94", listOf(3.0, 5.94), 100.0))
+        assertNull(basketSlipAmountError("11.88", listOf(3.0, 5.94), 100.0))
         assertEquals(
             "Your slip total is more than your balance.",
-            basketSlipAmountError("10", listOf(3.0, 3.0, 3.0), 29.99)
+            basketSlipAmountError("10", listOf(3.0, 3.0, 3.0), 9.99)
         )
         assertNull(basketSlipAmountError("10", listOf(3.0, 3.0, 3.0), null))
     }
@@ -250,16 +250,16 @@ class V1158BasketTest {
 
     @Test fun slipQuoteFillableGates() {
         // The server's full-fill word wins over the share counts.
-        assertTrue(basketSlipQuoteFillable(true, 24.0, 10.0, 10.0, 10.0))
+        assertTrue(basketSlipQuoteFillable(true, 24.0, 24.0, 10.0, 10.0))
         assertFalse(basketSlipQuoteFillable(false, 24.0, 24.0, 10.0, 10.0))
         // Older replies without the word fall back to the shares.
-        assertTrue(basketSlipQuoteFillable(null, 24.0, 24.0, 10.0, 10.0))
+        assertFalse(basketSlipQuoteFillable(null, 24.0, 24.0, 10.0, 10.0))
         assertFalse(basketSlipQuoteFillable(null, 24.0, 20.0, 10.0, 10.0))
         // Cost gates: no more than the stake, and never zero.
         assertFalse(basketSlipQuoteFillable(true, 24.0, null, 10.5, 10.0))
         assertFalse(basketSlipQuoteFillable(true, 24.0, null, 0.0, 10.0))
-        assertFalse(basketSlipQuoteFillable(true, 24.0, null, 10.0, null))
-        assertTrue(basketSlipQuoteFillable(true, 24.0, null, null, 10.0))
+        assertFalse(basketSlipQuoteFillable(true, 24.0, 24.0, 10.0, 0.0))
+        assertFalse(basketSlipQuoteFillable(true, 24.0, 24.0, null, 10.0))
         // No shares, no fill.
         assertFalse(basketSlipQuoteFillable(true, 0.0, 10.0, 10.0, 10.0))
         assertFalse(basketSlipQuoteFillable(true, null, 10.0, 10.0, 10.0))
@@ -313,7 +313,7 @@ class V1158BasketTest {
         assertTrue(full.fillable)
         assertFalse(full.copy(fullyFillable = false).fillable)
         assertFalse(full.copy(cost = "0.00").fillable)
-        assertTrue(full.copy(fullyFillable = null, fillableShares = "20").fillable)
+        assertFalse(full.copy(fullyFillable = null, fillableShares = "20").fillable)
         val parsed = feeQuoteFromJson(
             JsonParser.parseString(
                 """{"ok":true,"fee":"0.10","price":"0.50","shares":"20","max_price":"0.55","fillable_shares":"5","fully_fillable":true,"cost":"10.00"}"""
@@ -329,7 +329,7 @@ class V1158BasketTest {
         )!!
         assertEquals("", bare.cost)
         assertNull(bare.fullyFillable)
-        assertTrue(bare.fillable)
+        assertFalse(bare.fillable)
     }
 
     private fun source(path: String): String {
@@ -369,7 +369,7 @@ class V1158BasketTest {
         assertTrue(sports.contains("loadSlipQuotes"))
         assertTrue(sports.contains("basketSlipTitle"))
         assertTrue(sports.contains("Min "))
-        assertTrue(sports.contains("amountValue < pickMinimum"))
+        assertTrue(sports.contains("Min total"))
         assertTrue(sports.contains("Win -"))
         assertTrue(sports.contains("basketSlipQuoteFresh"))
         assertTrue(sports.contains("basketEffectiveMultiplier"))
@@ -377,11 +377,11 @@ class V1158BasketTest {
         assertTrue(sports.contains("basketSlipTotalCost"))
         assertTrue(sports.contains("basketSlipNeedsDeposit"))
         assertTrue(sports.contains("Deposit"))
-        assertTrue(sports.contains("Finish linking to trade"))
+        assertTrue(sports.contains("Link wallet"))
         assertTrue(sports.contains("openTradingSite"))
         assertTrue(sports.contains("staleQuoteAt"))
         assertTrue(sports.contains("basketSlipAnyUnavailable"))
-        assertTrue(sports.contains("!anyUnavailable"))
+        assertTrue(sports.contains("basketSlipPlaceReady"))
         assertTrue(sports.contains("Stake"))
         assertTrue(sports.contains("92.dp"))
         assertFalse(sports.contains("112.dp"))
@@ -437,7 +437,7 @@ class V1158BasketTest {
         assertTrue(basket.contains("basketSlipNeedsDeposit"))
         assertTrue(basket.contains("basketSlipAnyUnavailable"))
         assertTrue(basket.contains("1 pick"))
-        assertTrue(basket.contains("round(filled * 100)"))
+        assertTrue(basket.contains("round(shares * 100.0)"))
         assertFalse(basket.contains("basketSlipQuoteSecondsLeft"))
         assertFalse(basket.contains("floor("))
         assertFalse(basket.contains("combinedOdds"))

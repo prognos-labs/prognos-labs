@@ -37,7 +37,7 @@ import xyz.prognoslabs.app.data.fmtUsdWhole
  * figures, and recent rows stay masked as sent.
  */
 @Composable
-fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit) {
+fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit, onConnect: () -> Unit = {}) {
     val c = appColors()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -86,6 +86,10 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit) {
                         fontFamily = PrognosMonoFamily,
                         color = c.ink
                     )
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
+                    Text("Connect wallet", fontWeight = FontWeight.Bold)
+                }
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -101,7 +105,7 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit) {
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
                         ) {
                             Text(
-                                if (copied) "Copied" else "Copy",
+                                if (copied) "Referral link copied" else "Copy",
                                 fontWeight = FontWeight.Bold, fontSize = 14.sp
                             )
                         }
@@ -111,7 +115,7 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit) {
                                     type = "text/plain"
                                     putExtra(
                                         Intent.EXTRA_TEXT,
-                                        "Join me on Prognos Labs: " + data.link
+                                        data.link
                                     )
                                 }
                                 context.startActivity(
@@ -180,4 +184,14 @@ private fun ReferralStatRow(
             Text(rightLabel, fontSize = 12.sp, color = c.grey)
         }
     }
+}
+
+
+/** Opens the system share sheet with the exact referral link. */
+fun shareReferralLink(context: android.content.Context, link: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_TEXT, link)
+    }
+    context.startActivity(android.content.Intent.createChooser(intent, "Share"))
 }

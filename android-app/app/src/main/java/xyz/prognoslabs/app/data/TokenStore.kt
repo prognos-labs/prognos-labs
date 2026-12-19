@@ -105,6 +105,28 @@ class TokenStore(
         get() = prefs.getString("pending_link_address", null)
         set(v) = prefs.edit().putString("pending_link_address", v?.let { normalizedWalletAddress(it) }).apply()
 
+    /**
+     * The link nonce this device asked for in a Connect flow, where the
+     * wallet address is only known after the wallet approves on the
+     * link page. A return is only accepted while this is outstanding.
+     */
+    var pendingLinkNonce: String?
+        get() = prefs.getString("pending_link_nonce", null)
+        set(v) = prefs.edit().putString("pending_link_nonce", v).apply()
+
+    fun clearPendingLinkNonce() {
+        prefs.edit().remove("pending_link_nonce").apply()
+    }
+
+    /** Drops the stored trading session, keeping the linked wallet. */
+    fun clearTradingSession() {
+        prefs.edit().remove("trading_session").apply()
+    }
+
+    var referralCode: String?
+        get() = prefs.getString("referral_code", null)
+        set(value) { prefs.edit().putString("referral_code", value).apply() }
+
     fun clearPendingLinkAddress() {
         prefs.edit().remove("pending_link_address").apply()
     }
@@ -142,16 +164,7 @@ class TokenStore(
             .apply()
     }
 
-    /**
-     * Drops only the trading session, keeping the linked wallet. Used
-     * when a wallet change is confirmed for a different address: the old
-     * session belongs to the old wallet and must never be reused for the
-     * new one. Trading stays locked until the new link hands back its
-     * own session.
-     */
-    fun clearTradingSession() {
-        prefs.edit().remove("trading_session").apply()
-    }
+
 
     fun clearAll() {
         prefs.edit().clear().apply()

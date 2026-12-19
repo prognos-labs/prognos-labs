@@ -2,6 +2,11 @@ package xyz.prognoslabs.app.model
 
 import java.util.Locale
 import kotlin.math.round
+import java.math.BigDecimal
+val BASKET_MIN_USDT: BigDecimal = BigDecimal("3")
+const val BASKET_SLIP_QUOTE_MAX_AGE_MS: Long = 15000L
+fun formatUsdtAmount(value: BigDecimal): String = value.stripTrailingZeros().toPlainString()
+
 
 /**
  * v1.1.58 sports basket: the user collects picks from several
@@ -58,23 +63,21 @@ fun basketPickForEvent(current: List<BasketPick>, eventId: String): BasketPick? 
     current.firstOrNull { it.eventId == eventId }
 
 /** The basket total is the sum of the separate stakes only. */
-fun basketTotal(amountEach: Double?, pickCount: Int): Double? {
-    if (amountEach == null || amountEach <= 0.0 || pickCount <= 0) return null
-    return amountEach * pickCount
-}
+fun basketTotal(amount: Double, count: Int): Double? =
+    if (amount > 0.0 && count > 0) amount else null
 
 /**
  * One amount applies to each pick, and every pick trades at
  * 3 USDT or more. The balance check uses the basket total,
  * because each separate trade draws on the same balance.
  */
-fun basketAmountError(amountText: String, pickCount: Int, balance: Double?): String? {
-    if (pickCount <= 0) return "Add a pick to your basket first."
-    val amount = amountText.trim().toDoubleOrNull()
-    if (amount == null || amount <= 0.0) return "Enter an amount for each pick."
-    if (amount < BASKET_MIN_AMOUNT_USDT) return "Each pick needs at least 3 USDT."
-    val total = basketTotal(amount, pickCount)
-    if (balance != null && total != null && total > balance + 1e-9) {
+fun basketAmountError(amountText: String, count: Int, balance: Double?): String? {
+    if (count <= 0) return "Add a pick to your basket first."
+    val cents = stakeTotalCents(amountText) ?: return "Enter an amount."
+    val floorCents = (BASKET_MIN_USDT.toDouble() * 100.0).toLong() * count
+    if (cents < floorCents) return "Min total " + formatUsdtAmount(floorCents / 100.0) + " USDT"
+    val amount = cents / 100.0
+    if (balance != null && amount > balance + 0.0000001) {
         return "Your basket total is more than your balance."
     }
     return null
@@ -143,24 +146,13 @@ private fun basketFormatUsdt(amount: Double): String =
  * highest minimum on the slip, and the slip total must fit
  * the balance when it is known.
  */
-fun basketSlipAmountError(
-    amountText: String,
-    pickMinimumsUsdt: List<Double>,
-    balanceUsdt: Double?
-): String? {
-    if (pickMinimumsUsdt.isEmpty()) return "Add a pick to your slip first."
-    val amount = amountText.trim().toDoubleOrNull()
-    if (amount == null || !amount.isFinite() || amount <= 0.0) {
-        return "Enter an amount for each pick."
-    }
-    val required = basketSlipMinimumUsdt(pickMinimumsUsdt)
-    if (amount < required - 1e-9) {
-        return "Each pick needs at least " + basketFormatUsdt(required) + " USDT."
-    }
-    val total = amount * pickMinimumsUsdt.size
-    if (balanceUsdt != null && balanceUsdt.isFinite() && total > balanceUsdt) {
-        return "Your slip total is more than your balance."
-    }
+fun basketSlipAmountError(amountText: String, minimums: List<Double>, balance: Double?): String? {
+    if (minimums.isEmpty()) return "Add a pick to your slip first."
+    val cents = stakeTotalCents(amountText) ?: return "Enter an amount."
+    val minTotalCents = basketMinimumTotalCents(minimums)
+    if (cents < minTotalCents) return "Min total " + formatUsdtAmount(minTotalCents / 100.0) + " USDT"
+    val amount = cents / 100.0
+    if (balance != null && amount > balance + 0.0000001) return "Your slip total is more than your balance."
     return null
 }
 
@@ -169,20 +161,7 @@ const val SLIP_QUOTE_FRESH_MS = 15_000L
 
 /** True while a slip fee quote is younger than 15 seconds. */
 fun basketSlipQuoteFresh(fetchedAtMs: Long, nowMs: Long): Boolean =
-    fetchedAtMs > 0 && nowMs - fetchedAtMs in 0 until SLIP_QUOTE_FRESH_MS
-
-
-/**
- * What one pick wins if it wins, from its fee quote: the
- * shares the quote fills, paid out at 1 USDT a share and
- * rounded to whole cents. Only a fresh quote that fills
- * in full counts; a thin or stale quote wins nothing.
- */
-fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? {
-    val filled = shares ?: return null
-    if (!fillable || !fresh || !filled.isFinite() || filled <= 0.0) return null
-    return round(filled * 100) / 100
-}
+    fetchedAtMs > 0L && nowMs - fetchedAtMs < BASKET_SLIP_QUOTE_MAX_AGE_MS
 
 /**
  * What the slip wins if every pick wins: the sum of the
@@ -191,12 +170,8 @@ fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Doubl
  * total.
  */
 fun basketTotalWinningUsdt(wins: List<Double?>): Double? {
-    if (wins.isEmpty()) return null
-    var total = 0.0
-    for (win in wins) {
-        total += win ?: return null
-    }
-    return total
+    if (wins.isEmpty() || wins.any { it == null }) return null
+    return wins.sumOf { it ?: 0.0 }
 }
 /**
  * True when a fee quote fills the whole stake: the server
@@ -206,20 +181,16 @@ fun basketTotalWinningUsdt(wins: List<Double?>): Double? {
  */
 fun basketSlipQuoteFillable(
     fullyFillable: Boolean?,
-    shares: Double?,
     fillableShares: Double?,
+    shares: Double?,
     cost: Double?,
-    amount: Double?
+    amount: Double
 ): Boolean {
-    val filled = shares ?: return false
-    if (!filled.isFinite() || filled <= 0.0) return false
-    val full = fullyFillable ?: ((fillableShares ?: 0.0) >= filled)
-    if (!full) return false
-    if (cost != null) {
-        if (!cost.isFinite() || cost <= 0.0) return false
-        if (amount == null || !amount.isFinite() || cost > amount + 0.01) return false
-    }
-    return true
+    if (fullyFillable != true) return false
+    val got = shares ?: return false
+    if (got <= amount) return false
+    val paid = cost ?: return false
+    return kotlin.math.abs(paid - amount) <= 0.01 + 0.0000001
 }
 
 /**
@@ -239,6 +210,64 @@ fun basketSlipTitle(count: Int): String = when {
     count == 1 -> "Slip · 1 pick"
     else -> "Slip · " + count + " picks"
 }
+
+/** The entered stake as whole cents, or null when it is not a plain amount to cents. */
+fun stakeTotalCents(amountText: String): Long? {
+    val text = amountText.trim()
+    if (text.isEmpty()) return null
+    val value = try { java.math.BigDecimal(text) } catch (e: NumberFormatException) { return null }
+    if (value.signum() <= 0) return null
+    return try {
+        value.setScale(2, java.math.RoundingMode.UNNECESSARY).movePointRight(2).longValueExact()
+    } catch (e: ArithmeticException) { null }
+}
+
+/** Splits a total in cents equally; remainder cents go to the first picks. */
+fun splitStakeCents(totalCents: Long, count: Int): List<Long> {
+    if (count <= 0 || totalCents <= 0L) return emptyList()
+    val base = totalCents / count
+    val remainder = (totalCents % count).toInt()
+    return List(count) { index -> base + if (index < remainder) 1L else 0L }
+}
+
+/** The per-pick splits of an entered total, summing exactly to the total. */
+fun basketSplitAmounts(amountText: String, count: Int): List<Double> {
+    val cents = stakeTotalCents(amountText) ?: return emptyList()
+    return splitStakeCents(cents, count).map { it / 100.0 }
+}
+
+/** The split for one pick index, or null when the total or index is unusable. */
+fun basketSplitAmount(amountText: String, count: Int, index: Int): Double? =
+    basketSplitAmounts(amountText, count).getOrNull(index)
+
+/**
+ * The smallest total, in cents, whose equal split gives every pick at
+ * least its exact minimum: the largest minimum, to cents, times the
+ * pick count.
+ */
+fun basketMinimumTotalCents(minimums: List<Double>): Long {
+    if (minimums.isEmpty()) return 0L
+    val requiredCents = minimums.maxOf { minimum ->
+        kotlin.math.ceil(minimum * 100.0 - 0.0000001).toLong()
+    }
+    return requiredCents * minimums.size
+}
+
+/** The smallest total stake that covers every pick minimum. */
+fun basketMinimumTotalUsdt(minimums: List<Double>): Double = basketMinimumTotalCents(minimums) / 100.0
+
+/** The place button words: the trade count and the entered total. */
+fun basketPlaceLabel(count: Int, total: Double?): String {
+    val amount = total?.let { formatUsdtAmount(it) } ?: "0"
+    return if (count == 1) "Place 1 trade " + amount + " USDT" else "Place " + count + " trades " + amount + " USDT"
+}
+
+/**
+ * True only when every pick holds a fresh full-fill Win and the stake
+ * passes, so the place button can be used.
+ */
+fun basketSlipPlaceReady(wins: List<Double?>, amountError: String?): Boolean =
+    amountError == null && wins.isNotEmpty() && wins.all { it != null }
 
 /**
  * What the slip costs in total from fresh quotes: the sum
@@ -275,3 +304,6 @@ fun basketSlipAnyUnavailable(
     if (tradeable.size != freshUnfillable.size) return true
     return tradeable.indices.any { !tradeable[it] || freshUnfillable[it] }
 }
+
+fun formatUsdtAmount(value: Double): String = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+fun basketSlipWinUsdt(shares: Double?, fillable: Boolean, fresh: Boolean): Double? = if (fillable && fresh && shares != null && shares > 0.0) round(shares * 100.0) / 100.0 else null

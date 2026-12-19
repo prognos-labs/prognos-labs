@@ -52,6 +52,10 @@ import xyz.prognoslabs.app.data.GREETING_HOW_ARE_YOU_ANSWER
 import xyz.prognoslabs.app.data.IGBO_CANNOT_HEAR_YET
 import xyz.prognoslabs.app.data.LeaderboardData
 import xyz.prognoslabs.app.data.LinkedReturn
+import xyz.prognoslabs.app.data.RegisterMessage
+import xyz.prognoslabs.app.data.WalletSetupStep
+import xyz.prognoslabs.app.data.setupPageUrl
+import xyz.prognoslabs.app.data.walletSetupStep
 import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.TradingLock
 import xyz.prognoslabs.app.data.MarketCategoryStore
@@ -69,6 +73,7 @@ import xyz.prognoslabs.app.model.basketPickTradeable
 import xyz.prognoslabs.app.model.basketRemove
 import xyz.prognoslabs.app.model.BasketQuoteBlock
 import xyz.prognoslabs.app.model.basketFirstQuoteBlockIndex
+import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
 import xyz.prognoslabs.app.model.basketPlacedBeforeStop
 import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
@@ -86,6 +91,16 @@ import xyz.prognoslabs.app.data.Repository
 import xyz.prognoslabs.app.data.resolvePlatformAnswer
 import xyz.prognoslabs.app.data.ThemeStore
 import xyz.prognoslabs.app.data.TokenStore
+import xyz.prognoslabs.app.model.serverMoveAmount
+import xyz.prognoslabs.app.model.moveKeyOutcome
+import xyz.prognoslabs.app.model.basketSplitAmounts
+import xyz.prognoslabs.app.model.MoveKeyOutcome
+import xyz.prognoslabs.app.model.MoveIntent
+import xyz.prognoslabs.app.data.withdrawSignDataError
+import xyz.prognoslabs.app.data.WithdrawSignReply
+import xyz.prognoslabs.app.data.TransferDirection
+import xyz.prognoslabs.app.data.TransferBalances
+import xyz.prognoslabs.app.data.ApiResult
 import xyz.prognoslabs.app.data.TradeSizeStore
 import xyz.prognoslabs.app.data.TradingRepository
 import xyz.prognoslabs.app.data.TradingState
@@ -191,6 +206,22 @@ data class DetailState(
     val chart: ChartResponse? = null
 )
 
+/** Move and withdraw screen state. */
+data class MoneyFlowState(
+    val transferBalances: TransferBalances? = null,
+    val balancesLoading: Boolean = false,
+    val moveIntent: MoveIntent? = null,
+    val moveBusy: Boolean = false,
+    val moveProcessing: Boolean = false,
+    val moveMessage: String? = null,
+    val withdrawBusy: Boolean = false,
+    val withdrawMessage: String? = null,
+    val serverMoveAmount: String? = null,
+    val signReply: WithdrawSignReply? = null,
+    val signError: String? = null,
+    val withdrawReviewReady: Boolean = false
+)
+
 data class WalletLinkState(
     val address: String = "",
     val linkedAddress: String? = null,
@@ -203,7 +234,13 @@ data class WalletLinkState(
     val linkUrl: String? = null,
     // v1.1.32: the address the app is waiting to verify. Shown on
     // screen so a mismatch with the signing wallet is visible.
-    val pendingAddress: String? = null
+    val pendingAddress: String? = null,
+    val setupNeeded: Boolean = false,
+    val setupMessage: String? = null,
+    val setupTimestamp: String? = null,
+    // A register read error is unknown, never registered: setup
+    // stays needed with a retry path.
+    val setupUnknown: Boolean = false
 )
 
 /**
@@ -554,13 +591,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val state = _tradingState.value
         val session = tokens.tradingSession
         slipQuotesJob?.cancel()
-        if (picks.isEmpty() || state !is TradingState.Ready || session.isNullOrBlank()) {
+        val splits = basketSplitAmounts(amount, picks.size)
+        if (picks.isEmpty() || splits.size != picks.size || state !is TradingState.Ready || session.isNullOrBlank()) {
             _sportsSlipQuotes.value = emptyMap()
             return
         }
         slipQuotesJob = viewModelScope.launch {
-            val quotes = picks.map { pick ->
+            val quotes = picks.mapIndexed { index, pick ->
                 async {
+                    val amount = String.format(java.util.Locale.US, "%.2f", splits[index])
                     val quote = if (pick.tokenId.isBlank()) {
                         null
                     } else {
@@ -575,11 +614,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         amount = amount,
                         shares = shares,
                         fillable = basketSlipQuoteFillable(
-                            quote?.fullyFillable,
-                            shares,
-                            quote?.fillableShares?.toDoubleOrNull(),
-                            cost,
-                            amount.toDoubleOrNull()
+                            fullyFillable = quote?.fullyFillable,
+                            fillableShares = quote?.fillableShares?.toDoubleOrNull(),
+                            shares = shares,
+                            cost = cost,
+                            amount = (amount.toDoubleOrNull() ?: 0.0)
                         ),
                         fetchedAtMs = System.currentTimeMillis(),
                         cost = cost
@@ -595,7 +634,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * pick then trades on its own: its own book check, fee quote
      * and order, at the amount each. Nothing is combined.
      */
-    fun requestBasketOrders(amountEach: String) {
+    fun requestBasketOrders(totalAmount: String) {
         if (_tradeBusy.value) return
         if (_tradingState.value !is TradingState.Ready) {
             _tradeMessage.value = tradingNotReadyReason(_voiceLanguage.value)
@@ -609,7 +648,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val picks = _sportsBasket.value
         val amountError = basketSlipAmountError(
-            amountEach,
+            totalAmount,
             picks.map { minimumTradeAmount(it.price) },
             _balance.value
         )
@@ -620,7 +659,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         val requestId = ++pendingBiometricRequestId
         setPendingBiometricTrade(
-            PendingBiometricTrade.Basket(picks = picks, amountEach = amountEach)
+            PendingBiometricTrade.Basket(picks = picks, totalAmount = totalAmount)
         )
         _biometricTradeRequest.tryEmit(BiometricTradeRequest(requestId))
     }
@@ -640,7 +679,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun quoteBasketPick(
         pick: BasketPick,
-        amountEach: String
+        totalAmount: String
     ): BasketQuoteResult {
         val failed = BasketQuoteResult(BasketQuoteBlock.QUOTE_FAILED, null, 0.0)
         val state = _tradingState.value
@@ -656,16 +695,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val bestBid = sportsBestBid(book.bids.orEmpty().map { it.price?.toDoubleOrNull() })
         if (!sportsLiveBookUsable(bestBid, bestAsk)) return failed
         val quote = tradingRepo.loadFeeQuote(
-            state.address, session, pick.tokenId, amountEach, pick.marketId
+            state.address, session, pick.tokenId, totalAmount, pick.marketId
         ) ?: return failed
         val maxPrice = quote.maxPrice.toDoubleOrNull() ?: 0.0
-        val amountValue = amountEach.trim().toDoubleOrNull() ?: return failed
+        val amountValue = totalAmount.trim().toDoubleOrNull() ?: return failed
         val fillable = basketSlipQuoteFillable(
-            quote.fullyFillable,
-            quote.shares.toDoubleOrNull(),
-            quote.fillableShares.toDoubleOrNull(),
-            quote.cost.toDoubleOrNull(),
-            amountValue
+            fullyFillable = quote.fullyFillable,
+            fillableShares = quote.fillableShares.toDoubleOrNull(),
+            shares = quote.shares.toDoubleOrNull(),
+            cost = quote.cost.toDoubleOrNull(),
+            amount = amountValue
         )
         if (!fillable || (maxPrice > 0.0 && bestAsk > maxPrice)) return failed
         if (!tradeAmountMeetsMinimum(amountValue, quote.price.toDoubleOrNull())) {
@@ -674,14 +713,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return BasketQuoteResult(null, quote, bestAsk)
     }
 
-    private fun executeBasketOrders(picks: List<BasketPick>, amountEach: String) {
+    private fun executeBasketOrders(picks: List<BasketPick>, totalAmount: String) {
         if (_tradeBusy.value) return
         _tradeBusy.value = true
         viewModelScope.launch {
             try {
                 // Quote every pick first. One blocked quote aborts
                 // the whole slip: nothing is placed.
-                val quotes = picks.map { quoteBasketPick(it, amountEach) }
+                val splits = basketSplitAmounts(totalAmount, picks.size)
+            if (splits.size != picks.size) return@launch
+            val splitTexts = splits.map { String.format(java.util.Locale.US, "%.2f", it) }
+            val quotes = picks.mapIndexed { index, pick -> quoteBasketPick(pick, splitTexts[index]) }
                 val blockIndex = basketFirstQuoteBlockIndex(quotes.map { it.block })
                 if (blockIndex >= 0) {
                     val blocked = picks[blockIndex]
@@ -690,9 +732,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             val minimum = minimumTradeAmount(
                                 quotes[blockIndex].quote?.price?.toDoubleOrNull()
                             )
+                            val minTotal = basketMinimumTotalUsdt(
+                                quotes.map { minimumTradeAmount(it.quote?.price?.toDoubleOrNull()) }
+                            )
                             "No trades placed. " + blocked.outcomeLabel +
                                 " needs at least " + formatUsdtAmount(minimum) +
-                                " USDT at its quote price. Raise the amount each."
+                                " USDT at its quote price. Stake at least Min total " +
+                                formatUsdtAmount(minTotal) + " USDT."
                         }
                         else ->
                             "No trades placed. " + blocked.outcomeLabel +
@@ -706,7 +752,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 // stay on the slip.
                 val outcomes = mutableListOf<Boolean>()
                 for (pick in picks) {
-                    val placedPick = placeBasketPick(pick, amountEach)
+                    val placedPick = placeBasketPick(pick, splitTexts[picks.indexOf(pick)])
                     outcomes += placedPick
                     if (!placedPick) break
                     _sportsBasket.value = basketRemove(_sportsBasket.value, pick.eventId)
@@ -733,18 +779,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * rechecked first; an accepted order is never retried, so
      * it cannot double. False stops the slip sequence.
      */
-    private suspend fun placeBasketPick(pick: BasketPick, amountEach: String): Boolean {
+    private suspend fun placeBasketPick(pick: BasketPick, totalAmount: String): Boolean {
         val state = _tradingState.value
         if (state !is TradingState.Ready) return false
         val session = tokens.tradingSession
         if (session.isNullOrBlank()) return false
         if (!TradingLock.sportsTradingOpen) return false
-        if (orderAmountErrorForBalance(amountEach, _balance.value) != null) return false
+        if (orderAmountErrorForBalance(totalAmount, _balance.value) != null) return false
         val clientOrderId = clientOrderIds.idFor(
-            "${pick.marketId}|${pick.tokenId}|${TradeSide.UP}|$amountEach"
+            "${pick.marketId}|${pick.tokenId}|${TradeSide.UP}|$totalAmount"
         )
         val result = tradingRepo.placeOrder(
-            state.address, session, pick.tokenId, TradeSide.UP, amountEach, clientOrderId,
+            state.address, session, pick.tokenId, TradeSide.UP, totalAmount, clientOrderId,
             marketId = pick.marketId
         )
         if (result.orderId != null || (result.error != null && !result.ambiguous)) {
@@ -3297,7 +3343,7 @@ private fun restartListening() {
     private sealed class PendingBiometricTrade {
         data class Basket(
             val picks: List<BasketPick>,
-            val amountEach: String
+            val totalAmount: String
         ) : PendingBiometricTrade()
 
 
@@ -3522,7 +3568,7 @@ private fun restartListening() {
 
         when (pending) {
             is PendingBiometricTrade.Voice -> executeConfirmedVoiceOrder(pending)
-            is PendingBiometricTrade.Basket -> executeBasketOrders(pending.picks, pending.amountEach)
+            is PendingBiometricTrade.Basket -> executeBasketOrders(pending.picks, pending.totalAmount)
             is PendingBiometricTrade.Tapped -> {
                 placeOrder(
                     pending.marketId,
@@ -3870,6 +3916,453 @@ private fun restartListening() {
 
     // ---- Wallet linking ----
 
+    /** Money flow waiting on a wallet link: deposit, withdraw, trade, basket or referral. */
+    private var pendingAfterLink: String? = null
+    private var pendingBasketAmount: String? = null
+    // A move waiting on a fresh link after a 401 or 403. The same
+    // intent, and so the same idempotency key, retries once.
+    private var pendingMoveRetry: MoveIntent? = null
+    private var pendingMoveFromWithdraw: Boolean = false
+    private var setupSigningOpened: Boolean = false
+
+    /**
+     * One tap from no wallet to linked: the link page connects the
+     * wallet, the link signature starts at once there, and setup
+     * registration runs in the same flow. A live session skips every
+     * signature prompt. [pendingAction] continues after linking.
+     */
+    /** Which money screen is open over the tabs: withdraw or transfer. */
+    private val _moneyScreen = MutableStateFlow<String?>(null)
+    val moneyScreen: StateFlow<String?> = _moneyScreen.asStateFlow()
+
+    fun openMoneyScreen(screen: String) {
+        if (_tradingState.value is TradingState.Ready) {
+            _moneyScreen.value = screen
+            refreshTransferBalances()
+        } else {
+            requestWalletConnect(screen)
+        }
+    }
+
+    fun closeMoneyScreen() {
+        _moneyScreen.value = null
+    }
+
+    /** Opens a page in the browser, such as the withdrawal signing page. */
+    fun openBrowser(url: String) {
+        viewModelScope.launch { _openBrowser.emit(url) }
+    }
+
+    /** Move and withdraw screen state. */
+    private val _money = MutableStateFlow(MoneyFlowState())
+    val money: StateFlow<MoneyFlowState> = _money.asStateFlow()
+
+    /** Loads the balances the move and withdraw screens show. */
+    fun refreshTransferBalances() {
+        val state = _tradingState.value as? TradingState.Ready ?: return
+        val session = tradingRepo.sessionToken() ?: return
+        _money.value = _money.value.copy(balancesLoading = true)
+        viewModelScope.launch {
+            when (val r = tradingRepo.transferBalance(state.address, session)) {
+                is ApiResult.Success -> _money.value = _money.value.copy(
+                    transferBalances = r.data, balancesLoading = false
+                )
+                is ApiResult.Error -> {
+                    val balances = tradingRepo.loadBalances(state.address, session)
+                    _money.value = _money.value.copy(
+                        transferBalances = TransferBalances(balances?.trading, balances?.vault, null),
+                        balancesLoading = false
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Runs a move under one idempotency key per intent. Success
+     * refreshes balances and continues the withdrawal review. A
+     * processing or unknown outcome keeps the key and offers Check
+     * move. A settled refusal clears the key. A link or register
+     * error runs that step once, then retries the move once with the
+     * same key.
+     */
+    fun startMove(direction: TransferDirection, amount: String, fromWithdraw: Boolean = false) {
+        val state = _tradingState.value as? TradingState.Ready ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val session = tradingRepo.sessionToken() ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val existing = _money.value.moveIntent
+        val intent = if (existing != null && existing.direction == direction &&
+            existing.amount == amount && existing.walletAddress == state.address
+        ) existing else MoveIntent(direction, amount, java.util.UUID.randomUUID().toString(), state.address)
+        _money.value = _money.value.copy(moveIntent = intent, moveBusy = true, moveMessage = null)
+        viewModelScope.launch { runMove(state.address, session, intent, fromWithdraw, retriedAfterLink = false) }
+    }
+
+    /** Checks a processing move again under the same key. */
+    fun checkMove() {
+        val intent = _money.value.moveIntent ?: return
+        startMove(intent.direction, intent.amount, fromWithdraw = true)
+    }
+
+    private suspend fun runMove(address: String, session: String, intent: MoveIntent, fromWithdraw: Boolean, retriedAfterLink: Boolean) {
+        when (val r = tradingRepo.transfer(address, session, intent.amount, intent.idempotencyKey, intent.direction)) {
+            is ApiResult.Success -> {
+                val outcome = moveKeyOutcome(httpStatus = 200, processing = r.data.processing, ok = r.data.ok)
+                when (outcome) {
+                    MoveKeyOutcome.Done -> {
+                        _money.value = _money.value.copy(
+                            moveIntent = null, moveBusy = false, moveProcessing = false,
+                            moveMessage = r.data.message.ifBlank { null },
+                            withdrawReviewReady = fromWithdraw
+                        )
+                        refreshTransferBalances()
+                        refreshTrading(force = true)
+                    }
+                    MoveKeyOutcome.KeepKey -> _money.value = _money.value.copy(
+                        moveBusy = false, moveProcessing = true,
+                        moveMessage = r.data.message.ifBlank { null }
+                    )
+                    MoveKeyOutcome.ClearKey -> _money.value = _money.value.copy(
+                        moveIntent = null, moveBusy = false, moveProcessing = false,
+                        moveMessage = r.data.message.ifBlank { null }
+                    )
+                }
+            }
+            is ApiResult.Error -> {
+                val linkError = r.code == 401 || r.code == 403 ||
+                    r.message.contains("link", ignoreCase = true) ||
+                    r.message.contains("register", ignoreCase = true) ||
+                    r.message.contains("session", ignoreCase = true)
+                if (linkError && !retriedAfterLink) {
+                    // The stored session is dead. Clear it, run the
+                    // full link flow, and retry this same intent
+                    // once with its idempotency key when the fresh
+                    // session lands. The key is kept meanwhile.
+                    tokens.clearTradingSession()
+                    // Refresh to the unlinked state first, or the
+                    // stale Ready state makes connect continue at
+                    // once with no session and the move is dropped.
+                    _tradingState.value = TradingState.Linked(intent.walletAddress)
+                    pendingMoveRetry = intent
+                    pendingMoveFromWithdraw = fromWithdraw
+                    _money.value = _money.value.copy(
+                        moveIntent = intent,
+                        moveBusy = false, moveProcessing = true,
+                        moveMessage = "Link your wallet again to finish this move."
+                    )
+                    requestWalletConnect("move-retry")
+                    return
+                }
+                when (moveKeyOutcome(httpStatus = r.code, processing = false, ok = false)) {
+                    MoveKeyOutcome.KeepKey -> _money.value = _money.value.copy(
+                        moveBusy = false, moveProcessing = true, moveMessage = r.message
+                    )
+                    else -> _money.value = _money.value.copy(
+                        moveIntent = null, moveBusy = false, moveProcessing = false, moveMessage = r.message
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Asks for withdrawal sign data and checks it before any signing.
+     * A server refusal with action transfer_to_vault offers its move
+     * amount. The server error text always shows.
+     */
+    fun requestWithdrawReview(amount: String, chainId: Int) {
+        val state = _tradingState.value as? TradingState.Ready ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        val session = tradingRepo.sessionToken() ?: run {
+            requestWalletConnect("withdraw")
+            return
+        }
+        _money.value = _money.value.copy(withdrawBusy = true, withdrawMessage = null, signError = null)
+        viewModelScope.launch {
+            when (val r = tradingRepo.withdrawSign(state.address, session, chainId, amount)) {
+                is ApiResult.Success -> {
+                    val reply = r.data
+                    val serverMove = serverMoveAmount(reply.action, reply.moveAmount)
+                    if (serverMove != null) {
+                        _money.value = _money.value.copy(
+                            withdrawBusy = false,
+                            serverMoveAmount = serverMove,
+                            withdrawMessage = reply.message.ifBlank { null },
+                            signReply = reply
+                        )
+                        return@launch
+                    }
+                    val error = withdrawSignDataError(reply, chainId, state.address, amount)
+                    _money.value = _money.value.copy(
+                        withdrawBusy = false,
+                        signReply = if (error == null) reply else null,
+                        signError = error,
+                        withdrawMessage = reply.message.ifBlank { null },
+                        withdrawReviewReady = error == null
+                    )
+                }
+                is ApiResult.Error -> _money.value = _money.value.copy(
+                    withdrawBusy = false, withdrawMessage = r.message
+                )
+            }
+        }
+    }
+
+    /** Clears a held move when the wallet changes or disconnects. */
+    /** Disconnects the wallet: session and link go, and any held move clears. */
+    fun disconnectWallet() {
+        tokens.clearTradingSession()
+        tokens.linkedWallet = null
+        tokens.clearPendingLinkAddress()
+        tokens.clearPendingLinkNonce()
+        clearMoveIntent()
+        pendingAfterLink = null
+        pendingBasketAmount = null
+        _link.value = WalletLinkState()
+        refreshTrading(force = true)
+    }
+
+    fun clearMoveIntent() {
+        _money.value = _money.value.copy(moveIntent = null, moveProcessing = false)
+    }
+
+    fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
+        when (val state = _tradingState.value) {
+            is TradingState.Ready -> {
+                if (_link.value.setupNeeded) {
+                    // A live session with setup incomplete runs
+                    // setup first; the money flow continues only
+                    // after registered is true.
+                    pendingAfterLink = pendingAction
+                    pendingBasketAmount = basketAmount
+                    runWalletSetup()
+                } else {
+                    pendingAfterLink = null
+                    continueAfterLink(pendingAction, basketAmount)
+                }
+            }
+            is TradingState.Linked -> {
+                pendingAfterLink = pendingAction
+                pendingBasketAmount = basketAmount
+                tokens.pendingLinkAddress = state.address
+                _link.value = _link.value.copy(address = state.address)
+                startWalletLink(openAtOnce = true)
+            }
+            else -> {
+                pendingAfterLink = pendingAction
+                pendingBasketAmount = basketAmount
+                viewModelScope.launch {
+                    val nonce = tradingRepo.requestLinkNonce()
+                    if (nonce == null) {
+                        _link.value = _link.value.copy(
+                            message = "Could not start wallet linking. Check your connection and try again.",
+                            isError = true
+                        )
+                        return@launch
+                    }
+                    tokens.pendingLinkNonce = nonce
+                    tokens.clearPendingLinkAddress()
+                    val url = linkPageUrl(nonce)
+                    _link.value = _link.value.copy(linkUrl = url, message = null, isError = false)
+                    _openBrowser.emit(url)
+                }
+            }
+        }
+    }
+
+    /** The link page address for a nonce, carrying a stored referral code. */
+    private fun linkPageUrl(nonce: String): String {
+        var url = AppConfig.LINK_PAGE_URL + "?app_link_nonce=" + nonce
+        val ref = tokens.referralCode
+        if (!ref.isNullOrBlank()) url += "&ref=" + ref
+        return url
+    }
+
+    /** Continues the money flow that asked for a wallet. */
+    private fun continueAfterLink(action: String?, basketAmount: String?) {
+        when (action) {
+            "deposit" -> openTradingSite()
+            "basket" -> basketAmount?.let { loadSlipQuotes(it) }
+            "referral" -> refreshTrading(force = true)
+            "withdraw", "transfer" -> openMoneyScreen(action)
+            "move-retry" -> {
+                val intent = pendingMoveRetry
+                val fromWithdraw = pendingMoveFromWithdraw
+                pendingMoveRetry = null
+                val session = tradingRepo.sessionToken()
+                // The fresh session just landed; the trading state
+                // refresh may not have caught up, so the intent
+                // wallet address is the fallback, never a drop.
+                val address = (_tradingState.value as? TradingState.Ready)?.address
+                    ?: intent?.walletAddress
+                if (intent != null && address != null && session != null) {
+                    _money.value = _money.value.copy(moveBusy = true, moveProcessing = false)
+                    viewModelScope.launch {
+                        runMove(address, session, intent, fromWithdraw, retriedAfterLink = true)
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    /**
+     * After a link lands: setup registration when the server says the
+     * wallet is not registered yet, then balances load at once and
+     * the waiting money flow continues.
+     */
+    private suspend fun finishWalletLink(address: String, session: String) {
+        tokens.clearPendingLinkNonce()
+        tokens.clearPendingLinkAddress()
+        val registered = when (val r = tradingRepo.registerStatus(address, session)) {
+            is ApiResult.Success -> r.data.registered
+            is ApiResult.Error -> {
+                // Unknown, never registered: setup stays needed
+                // with a retry path, and the waiting money flow
+                // does not continue into a wallet-not-bound error.
+                _link.value = _link.value.copy(
+                    linkedAddress = address,
+                    setupNeeded = true,
+                    setupUnknown = true,
+                    message = "We could not check wallet setup. Tap Finish wallet setup to try again.",
+                    isError = true
+                )
+                refreshTrading(force = true)
+                return
+            }
+        }
+        if (walletSetupStep(registered) == WalletSetupStep.SignSetup) {
+            val setup = when (val m = tradingRepo.registerMessage(address, session)) {
+                is ApiResult.Success -> m.data
+                is ApiResult.Error -> null
+            }
+            _link.value = _link.value.copy(
+                linkedAddress = address,
+                setupNeeded = true,
+                setupUnknown = setup == null,
+                setupMessage = setup?.message,
+                setupTimestamp = setup?.timestamp,
+                message = if (setup == null) {
+                    "We could not load wallet setup. Tap Finish wallet setup to try again."
+                } else {
+                    "Sign the setup message to finish. No transaction. No gas."
+                },
+                isError = setup == null
+            )
+            refreshTrading(force = true)
+            // Run the setup signature in the same flow as linking,
+            // once. A cancelled signature returns without a sign
+            // and leaves the Finish wallet setup retry in place.
+            if (setup != null && !setupSigningOpened) {
+                setupSigningOpened = true
+                openSetupSigning(setup)
+            }
+            return
+        }
+        _link.value = _link.value.copy(
+            linkedAddress = address,
+            setupNeeded = false,
+            setupUnknown = false,
+            setupMessage = null,
+            setupTimestamp = null,
+            message = "Wallet linked",
+            isError = false
+        )
+        setupSigningOpened = false
+        refreshTrading(force = true)
+        val action = pendingAfterLink
+        val amount = pendingBasketAmount
+        pendingAfterLink = null
+        pendingBasketAmount = null
+        continueAfterLink(action, amount)
+    }
+
+    /**
+     * Screen flow for setupNeeded. An unknown register read is
+     * checked again. A known unregistered wallet runs the setup
+     * signature on the link page in the same flow as linking, and
+     * the return re-checks registration before any money flow
+     * continues.
+     */
+    fun runWalletSetup() {
+        val address = _link.value.linkedAddress ?: tokens.linkedWallet
+        val session = tradingRepo.sessionToken()
+        if (address == null || session == null) {
+            // No live session yet: link first, then setup runs.
+            requestWalletConnect(pendingAfterLink, pendingBasketAmount)
+            return
+        }
+        // A live session must not skip setup through the Ready
+        // shortcut. Re-check registration here: registered skips
+        // the signature, unregistered signs, a failed read retries.
+        setupSigningOpened = false
+        viewModelScope.launch { finishWalletLink(address, session) }
+    }
+
+    /**
+     * Opens the setup signature page. The wallet signs the setup
+     * message there and returns through /linked with setup_sign,
+     * which submitSetupSignature sends with its timestamp.
+     */
+    private suspend fun openSetupSigning(setup: RegisterMessage) {
+        val nonce = tradingRepo.requestLinkNonce()
+        if (nonce == null) {
+            _link.value = _link.value.copy(
+                setupNeeded = true,
+                setupUnknown = true,
+                message = "Could not start wallet setup. Tap Finish wallet setup to try again.",
+                isError = true
+            )
+            return
+        }
+        tokens.pendingLinkNonce = nonce
+        val url = setupPageUrl(nonce, setup.timestamp, setup.message)
+        _link.value = _link.value.copy(
+            linkUrl = url,
+            message = "Sign the setup message to finish. No transaction. No gas.",
+            isError = false
+        )
+        _openBrowser.emit(url)
+    }
+
+    /**
+     * Sends a setup signature with its timestamp (sign and
+     * timestamp, the fields the server reads), then re-checks
+     * registration so the waiting flow can continue.
+     */
+    fun submitWalletSetup(signature: String) {
+        val address = _link.value.linkedAddress ?: tokens.linkedWallet ?: return
+        val session = tradingRepo.sessionToken() ?: return
+        val timestamp = _link.value.setupTimestamp?.takeIf { it.isNotBlank() }
+            ?: (System.currentTimeMillis() / 1000).toString()
+        viewModelScope.launch { submitSetupSignature(address, session, signature, timestamp) }
+    }
+
+    /**
+     * Sends a setup signature with its timestamp (sign and
+     * timestamp, the fields the server reads), then re-checks
+     * registration so the waiting flow can continue only once
+     * registered is true.
+     */
+    private suspend fun submitSetupSignature(address: String, session: String, signature: String, timestamp: String) {
+        when (val r = tradingRepo.registerSubmit(address, session, signature, timestamp)) {
+            is ApiResult.Success -> finishWalletLink(address, session)
+            is ApiResult.Error -> _link.value = _link.value.copy(
+                setupNeeded = true,
+                setupUnknown = true,
+                message = r.message,
+                isError = true
+            )
+        }
+    }
+
     fun setLinkAddress(address: String) {
         // A new address invalidates any link already started for the
         // old one, so the shown link and pending address go with it.
@@ -3882,7 +4375,7 @@ private fun restartListening() {
      * browser, or copies the link and pastes it in their own wallet
      * app. The app never opens a wallet for them.
      */
-    fun startWalletLink() {
+    fun startWalletLink(openAtOnce: Boolean = false) {
         viewModelScope.launch {
             val address = _link.value.address.trim()
             if (!isValidWalletAddress(address)) {
@@ -3908,6 +4401,7 @@ private fun restartListening() {
                 null
             }
             val url = linkPageUrl(nonce, referralRef)
+            if (openAtOnce) _openBrowser.emit(url)
             _link.value = _link.value.copy(
                 linkUrl = url,
                 pendingAddress = normalizedWalletAddress(address),
@@ -4022,7 +4516,7 @@ private fun restartListening() {
             val parsed: LinkedReturn = parseLinkedReturn(url)
             val session = parsed.session?.trim()
             val address = parsed.address?.trim()
-            if (!isAcceptableLinkedReturn(session, address, tokens.pendingLinkAddress, tokens.linkedWallet)) {
+            if (!isAcceptableLinkedReturn(session, address, tokens.pendingLinkAddress, tokens.linkedWallet, connectOutstanding = !tokens.pendingLinkNonce.isNullOrBlank())) {
                 // A return for a different wallet is not ours: it
                 // must not clear the pending link this device is
                 // waiting on, or show an error for a flow the user
@@ -4051,13 +4545,30 @@ private fun restartListening() {
                 return@launch
             }
             tokens.saveTradingSession(address, session)
+            val setupSign = parsed.setupSign?.trim()
+            if (!setupSign.isNullOrBlank()) {
+                // Setup signature returned: submit sign and
+                // timestamp, then re-check registration before
+                // any waiting money flow continues.
+                val timestamp = parsed.setupTimestamp?.takeIf { it.isNotBlank() }
+                    ?: _link.value.setupTimestamp?.takeIf { it.isNotBlank() }
+                    ?: (System.currentTimeMillis() / 1000).toString()
+                submitSetupSignature(address, session, setupSign, timestamp)
+            } else {
+                finishWalletLink(address, session)
+            }
             _link.value = _link.value.copy(
                 linkedAddress = normalizedWalletAddress(address),
                 address = address,
                 pendingAddress = null,
                 linkUrl = null,
-                message = "Wallet linked and verified.",
-                isError = false
+                message = if (_link.value.setupNeeded) {
+                    _link.value.message
+                        ?: "Sign the setup message to finish. No transaction. No gas."
+                } else {
+                    "Wallet linked"
+                },
+                isError = _link.value.setupNeeded && _link.value.isError
             )
             refreshTrading(force = true)
         }

@@ -64,7 +64,7 @@ fun linkPageUrl(nonce: String?, referralRef: String? = null): String {
 }
 
 /** Parses the redirect the link page sends back: session + address. */
-data class LinkedReturn(val session: String?, val address: String?)
+data class LinkedReturn(val session: String?, val address: String?, val setupSign: String? = null, val setupTimestamp: String? = null)
 
 fun parseLinkedReturn(url: String?): LinkedReturn {
     if (url.isNullOrBlank()) return LinkedReturn(null, null)
@@ -78,6 +78,8 @@ fun parseLinkedReturn(url: String?): LinkedReturn {
     if (query.isBlank()) return LinkedReturn(null, null)
     var session: String? = null
     var address: String? = null
+    var setupSign: String? = null
+    var setupTimestamp: String? = null
     for (part in query.split("&")) {
         val kv = part.split("=", limit = 2)
         if (kv.size != 2) continue
@@ -89,9 +91,37 @@ fun parseLinkedReturn(url: String?): LinkedReturn {
         when (kv[0].lowercase()) {
             "session" -> session = value.takeIf { it.isNotBlank() }
             "address" -> address = value.takeIf { it.isNotBlank() }
+            "setup_sign" -> setupSign = value.takeIf { it.isNotBlank() }
+            "setup_timestamp" -> setupTimestamp = value.takeIf { it.isNotBlank() }
         }
     }
-    return LinkedReturn(session, address)
+    return LinkedReturn(session, address, setupSign, setupTimestamp)
+}
+
+/** What wallet setup does next for a register_status answer. */
+enum class WalletSetupStep { SignSetup, AlreadyRegistered, RetryCheck }
+
+/**
+ * A registered wallet skips the setup signature. An unregistered
+ * wallet signs. A failed register read is unknown, never
+ * registered, so setup retries the check instead of continuing.
+ */
+fun walletSetupStep(registered: Boolean?): WalletSetupStep = when (registered) {
+    true -> WalletSetupStep.AlreadyRegistered
+    false -> WalletSetupStep.SignSetup
+    null -> WalletSetupStep.RetryCheck
+}
+
+/** The link page address that runs the setup signature for a wallet. */
+fun setupPageUrl(nonce: String?, timestamp: String?, message: String?): String {
+    var url = linkPageUrl(nonce)
+    val sep = if (url.contains("?")) "&" else "?"
+    url += sep + "setup=1"
+    if (!timestamp.isNullOrBlank()) url += "&setup_timestamp=" + timestamp
+    if (!message.isNullOrBlank()) {
+        url += "&setup_message=" + java.net.URLEncoder.encode(message, "UTF-8")
+    }
+    return url
 }
 
 /** True when a URL is the link-page return the app should catch. */
@@ -173,7 +203,8 @@ fun isAcceptableLinkedReturn(
     session: String?,
     address: String?,
     pendingLinkAddress: String?,
-    linkedWallet: String?
+    linkedWallet: String?,
+    connectOutstanding: Boolean = false
 ): Boolean {
     if (!isValidTradingSession(session)) return false
     if (address.isNullOrBlank() || !isValidWalletAddress(address)) return false
@@ -181,5 +212,9 @@ fun isAcceptableLinkedReturn(
     // lowercasing a Solana address changes the address.
     if (walletAddressEquals(address, pendingLinkAddress)) return true
     if (walletAddressEquals(address, linkedWallet)) return true
-    return false
+    // Connect flow: the address is learned from the wallet approval on
+    // the link page. Accept it only while this device has a connect
+    // nonce outstanding; the session_status check still binds the
+    // token to this address before anything is stored.
+    return connectOutstanding && pendingLinkAddress.isNullOrBlank()
 }

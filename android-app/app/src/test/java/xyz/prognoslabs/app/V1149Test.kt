@@ -59,11 +59,11 @@ class V1149Test {
 
     @Test
     fun versionIs1149() {
-        assertEquals(68, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.58", BuildConfig.VERSION_NAME)
+        assertEquals(69, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.59", BuildConfig.VERSION_NAME)
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 68"))
-        assertTrue(gradle.contains("versionName = \"1.1.58\""))
+        assertTrue(gradle.contains("versionCode = 69"))
+        assertTrue(gradle.contains("versionName = \"1.1.59\""))
     }
 
     // ---- Amount input: one dot, capped decimals and length ----
@@ -205,8 +205,8 @@ class V1149Test {
     @Test
     fun tradeButtonNamesTheState() {
         val screens = readSource("app/src/main/java/xyz/prognoslabs/app/ui/Screens.kt")
-        assertTrue(screens.contains("\"Link wallet to trade\""))
-        assertTrue(screens.contains("\"Finish linking to trade\""))
+        assertTrue(screens.contains("\"Connect wallet\""))
+        assertTrue(screens.contains("\"Link wallet\""))
         assertTrue(screens.contains("\"Trading unavailable. Try again\""))
         // The closed notice stays the one global-lock label.
         assertEquals(

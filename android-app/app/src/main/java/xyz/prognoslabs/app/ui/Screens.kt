@@ -151,6 +151,7 @@ import xyz.prognoslabs.app.model.ASSET_LABELS
 import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.BorderStroke
 
 @Composable
 fun SplashScreen() {
@@ -724,7 +725,7 @@ fun DashboardScreen(
             // never a floating button over content. The theme
             // toggle lives in Settings only (v1.1.49).
             // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm, leadingGap = true)
+            TabScreenHeaderMic(vm, leadingGap = true); WalletHeaderChip(vm)
             Spacer(modifier = Modifier.width(8.dp))
             val (avatarScale, avatarSource) = rememberPressScale()
             // The avatar opens Settings. 48dp touch target, 40dp
@@ -742,7 +743,7 @@ fun DashboardScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(44.dp)
                         .background(
                             if (dark) Lime else Color(0xFF111111),
                             RoundedCornerShape(20.dp)
@@ -805,8 +806,8 @@ fun DashboardScreen(
                     vaultText = vaultText,
                     onVaultClick = { showVaultInfo = true },
                     showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
-                    onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
-                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
+                    onDeposit = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
+                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }
                 )
                 Spacer(modifier = Modifier.height(20.dp))
             }
@@ -817,13 +818,13 @@ fun DashboardScreen(
                 ) {
                     QuickAction(
                         if (TradingLock.depositsOpen) Icons.Filled.ArrowDownward else Icons.Filled.Lock, "Deposit",
-                        { if (TradingLock.depositsOpen) vm.openTradingSite() }, enabled = TradingLock.depositsOpen,
+                        { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") }, enabled = TradingLock.depositsOpen,
                         bg = if (dark) Color(0xFF232B12) else Color(0xFFF1F6DE),
                         tint = if (dark) Lime else c.grey
                     )
                     QuickAction(
                         if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock, "Withdraw",
-                        { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }, enabled = TradingLock.withdrawalsOpen,
+                        { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }, enabled = TradingLock.withdrawalsOpen,
                         bg = if (dark) Color(0xFF1C1C1C) else Color(0xFFF1F6DE),
                         tint = if (dark) Color.White else c.grey
                     )
@@ -1432,7 +1433,7 @@ fun MarketsScreen(
         ) {
             Text("Markets", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
             // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm)
+            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
         MarketCategoryToggle(
             selected = category,
@@ -1702,7 +1703,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         ) {
             Text("Portfolio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
             // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm)
+            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
         Spacer(modifier = Modifier.height(16.dp))
         BalanceCard(
@@ -1715,8 +1716,8 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
             vaultText = vaultText,
             onVaultClick = { showVaultInfo = true },
             showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
-            onDeposit = { if (TradingLock.depositsOpen) vm.openTradingSite() },
-            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openWithdrawSite() }
+            onDeposit = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
+            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }
         )
         Spacer(modifier = Modifier.height(SectionGap))
         SectionHeader("Holdings")
@@ -1784,7 +1785,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
                 "No holdings yet",
                 "Your assets will show here once you deposit.",
                 "Deposit",
-                { vm.openTradingSite() },
+                { vm.requestWalletConnect("deposit") },
                 actionEnabled = TradingLock.depositsOpen,
                 actionPrimary = false
             )
@@ -2468,7 +2469,14 @@ fun SettingsScreen(
             onRetry = { vm.retryLeaderboardAndPoints() }
         )
         Spacer(modifier = Modifier.height(12.dp))
-        ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() })
+                    Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.requestWalletConnect("referral") },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Referral", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text("›", color = Muted, fontSize = 20.sp)
+            }
+            ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onConnect = { vm.requestWalletConnect("referral") })
         Spacer(modifier = Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
@@ -2509,6 +2517,25 @@ fun SettingsScreen(
             if (link.linkedAddress != null) {
                 Text("Linked wallet", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                 LinkedWalletRow(link.linkedAddress!!)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+            if (link.setupNeeded) {
+                Text(
+                    link.message ?: "Sign the setup message to finish. No transaction. No gas.",
+                    fontSize = 13.sp, color = c.grey
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { vm.runWalletSetup() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Lime,
+                        contentColor = Color(0xFF111111)
+                    )
+                ) {
+                    Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
             AuthField(
@@ -3399,7 +3426,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(44.dp)
                         .border(1.dp, c.border, RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -3698,8 +3725,8 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 when {
                     !tradingOpen -> Unit
                     tradingReady -> vm.requestTappedOrder(market.id, tokenId, selectedSide, amount)
-                    tradingState is TradingState.NotLinked -> onOpenWallet()
-                    tradingState is TradingState.Linked -> onOpenWallet()
+                    tradingState is TradingState.NotLinked -> vm.requestWalletConnect("trade")
+                    tradingState is TradingState.Linked -> vm.requestWalletConnect("trade")
                     else -> vm.refreshAll()
                 }
             },
@@ -3728,8 +3755,8 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                     when {
                         !tradingOpen -> AppConfig.TRADING_OPENS_SOON
                         tradingReady -> if (selectedSide == TradeSide.UP) "Buy Up" else "Buy Down"
-                        tradingState is TradingState.NotLinked -> "Link wallet to trade"
-                        tradingState is TradingState.Linked -> "Finish linking to trade"
+                        tradingState is TradingState.NotLinked -> "Connect wallet"
+                        tradingState is TradingState.Linked -> "Link wallet"
                         else -> "Trading unavailable. Try again"
                     },
                     fontWeight = FontWeight.Bold,
@@ -3794,7 +3821,7 @@ fun WalletScreen(vm: AppViewModel) {
             ) {
                 Text("Wallet", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
                 // v1.1.52: shown only with Header placement.
-                TabScreenHeaderMic(vm)
+                TabScreenHeaderMic(vm); WalletHeaderChip(vm)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(
@@ -3814,7 +3841,7 @@ fun WalletScreen(vm: AppViewModel) {
             // while the lock says so.
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
-                    onClick = { vm.openTradingSite() },
+                    onClick = { vm.requestWalletConnect("deposit") },
                     enabled = TradingLock.depositsOpen,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -3833,7 +3860,7 @@ fun WalletScreen(vm: AppViewModel) {
                     Text("Deposit", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(
-                    onClick = { vm.openWithdrawSite() },
+                    onClick = { vm.openMoneyScreen("withdraw") },
                     enabled = TradingLock.withdrawalsOpen,
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
@@ -3847,9 +3874,7 @@ fun WalletScreen(vm: AppViewModel) {
                         contentDescription = null, modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Withdraw", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
+                    Text("Withdraw", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); }; }; Spacer(modifier = Modifier.height(12.dp)); OutlinedButton(onClick = { vm.openMoneyScreen("transfer") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PanelBorder)) { Text("Move USDT", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (!TradingLock.depositsOpen || !TradingLock.withdrawalsOpen) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -3881,6 +3906,25 @@ fun WalletScreen(vm: AppViewModel) {
                             },
                             fontSize = 13.sp, color = c.grey
                         )
+                        if (link.setupNeeded) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                link.message ?: "Sign the setup message to finish. No transaction. No gas.",
+                                fontSize = 13.sp, color = c.grey
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Button(
+                                onClick = { vm.runWalletSetup() },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Lime,
+                                    contentColor = Color(0xFF111111)
+                                )
+                            ) {
+                                Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                         if (tradingState is TradingState.Linked) {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedButton(
