@@ -3875,6 +3875,111 @@ private fun restartListening() {
 
     // ---- Wallet linking ----
 
+    /** Money flow waiting on a wallet link: deposit, withdraw, trade, basket or referral. */
+    private var pendingAfterLink: String? = null
+    private var pendingBasketAmount: String? = null
+
+    /**
+     * One tap from no wallet to linked: the link page connects the
+     * wallet, the link signature starts at once there, and setup
+     * registration runs in the same flow. A live session skips every
+     * signature prompt. [pendingAction] continues after linking.
+     */
+    fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
+        when (val state = _tradingState.value) {
+            is TradingState.Ready -> {
+                pendingAfterLink = null
+                continueAfterLink(pendingAction, basketAmount)
+            }
+            is TradingState.Linked -> {
+                pendingAfterLink = pendingAction
+                pendingBasketAmount = basketAmount
+                tokens.pendingLinkAddress = state.address
+                _link.value = _link.value.copy(address = state.address)
+                startWalletLink(openAtOnce = true)
+            }
+            else -> {
+                pendingAfterLink = pendingAction
+                pendingBasketAmount = basketAmount
+                viewModelScope.launch {
+                    val nonce = tradingRepo.requestLinkNonce()
+                    if (nonce == null) {
+                        _link.value = _link.value.copy(
+                            message = "Could not start wallet linking. Check your connection and try again.",
+                            isError = true
+                        )
+                        return@launch
+                    }
+                    tokens.pendingLinkNonce = nonce
+                    tokens.clearPendingLinkAddress()
+                    val url = linkPageUrl(nonce)
+                    _link.value = _link.value.copy(linkUrl = url, message = null, isError = false)
+                    _openBrowser.emit(url)
+                }
+            }
+        }
+    }
+
+    /** The link page address for a nonce, carrying a stored referral code. */
+    private fun linkPageUrl(nonce: String): String {
+        var url = AppConfig.LINK_PAGE_URL + "?app_link_nonce=" + nonce
+        val ref = tokens.pendingReferralCode
+        if (!ref.isNullOrBlank()) url += "&ref=" + ref
+        return url
+    }
+
+    /** Continues the money flow that asked for a wallet. */
+    private fun continueAfterLink(action: String?, basketAmount: String?) {
+        when (action) {
+            "deposit" -> openTradingSite()
+            "basket" -> basketAmount?.let { loadSlipQuotes(it) }
+            "referral" -> refreshTrading(force = true)
+            else -> Unit
+        }
+    }
+
+    /**
+     * After a link lands: setup registration when the server says the
+     * wallet is not registered yet, then balances load at once and
+     * the waiting money flow continues.
+     */
+    private suspend fun finishWalletLink(address: String, session: String) {
+        tokens.clearPendingLinkNonce()
+        tokens.clearPendingLinkAddress()
+        val registered = when (val r = tradingRepo.registerStatus(address, session)) {
+            is ApiResult.Success -> r.data.registered
+            is ApiResult.Error -> true
+        }
+        if (!registered) {
+            val message = when (val m = tradingRepo.registerMessage(address, session)) {
+                is ApiResult.Success -> m.data
+                is ApiResult.Error -> ""
+            }
+            _link.value = _link.value.copy(
+                linkedAddress = address,
+                setupNeeded = true,
+                setupMessage = message,
+                message = "Sign the setup message to finish. No transaction. No gas.",
+                isError = false
+            )
+            refreshTrading(force = true)
+            return
+        }
+        _link.value = _link.value.copy(
+            linkedAddress = address,
+            setupNeeded = false,
+            setupMessage = null,
+            message = "Wallet linked",
+            isError = false
+        )
+        refreshTrading(force = true)
+        val action = pendingAfterLink
+        val amount = pendingBasketAmount
+        pendingAfterLink = null
+        pendingBasketAmount = null
+        continueAfterLink(action, amount)
+    }
+
     fun setLinkAddress(address: String) {
         // A new address invalidates any link already started for the
         // old one, so the shown link and pending address go with it.
@@ -3887,7 +3992,7 @@ private fun restartListening() {
      * browser, or copies the link and pastes it in their own wallet
      * app. The app never opens a wallet for them.
      */
-    fun startWalletLink() {
+    fun startWalletLink(openAtOnce: Boolean = false) {
         viewModelScope.launch {
             val address = _link.value.address.trim()
             if (!isValidWalletAddress(address)) {
@@ -3913,6 +4018,7 @@ private fun restartListening() {
                 null
             }
             val url = linkPageUrl(nonce, referralRef)
+            if (openAtOnce) _openBrowser.emit(url)
             _link.value = _link.value.copy(
                 linkUrl = url,
                 pendingAddress = normalizedWalletAddress(address),
@@ -4027,7 +4133,7 @@ private fun restartListening() {
             val parsed: LinkedReturn = parseLinkedReturn(url)
             val session = parsed.session?.trim()
             val address = parsed.address?.trim()
-            if (!isAcceptableLinkedReturn(session, address, tokens.pendingLinkAddress, tokens.linkedWallet)) {
+            if (!isAcceptableLinkedReturn(session, address, tokens.pendingLinkAddress, tokens.linkedWallet, connectOutstanding = !tokens.pendingLinkNonce.isNullOrBlank())) {
                 // A return for a different wallet is not ours: it
                 // must not clear the pending link this device is
                 // waiting on, or show an error for a flow the user
@@ -4056,12 +4162,13 @@ private fun restartListening() {
                 return@launch
             }
             tokens.saveTradingSession(address, session)
+            finishWalletLink(address, session)
             _link.value = _link.value.copy(
                 linkedAddress = normalizedWalletAddress(address),
                 address = address,
                 pendingAddress = null,
                 linkUrl = null,
-                message = "Wallet linked and verified.",
+                message = "Wallet linked",
                 isError = false
             )
             refreshTrading(force = true)

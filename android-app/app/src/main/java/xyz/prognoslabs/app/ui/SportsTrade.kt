@@ -517,7 +517,7 @@ fun SportsBasketPanel(
                 enabled = !tradeBusy && when {
                     !ready -> tradingState !is TradingState.Unreachable
                     needsDeposit -> TradingLock.depositsOpen
-                    else -> amountError == null && !anyUnavailable
+                    else -> basketSlipPlaceReady(wins, amountError)
                 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(12.dp),
@@ -531,13 +531,11 @@ fun SportsBasketPanel(
                 Text(
                     when {
                         tradeBusy -> "Placing trades."
-                        tradingState is TradingState.NotLinked -> "Link wallet to trade"
-                        tradingState is TradingState.Linked -> "Finish linking to trade"
+                        tradingState is TradingState.NotLinked -> "Connect wallet"
+                        tradingState is TradingState.Linked -> "Link wallet"
                         !ready -> "Trading unavailable. Try again"
                         needsDeposit -> "Deposit"
-                        total != null -> "Place " + basket.size +
-                            (if (basket.size == 1) " trade · " else " trades · ") +
-                            String.format(Locale.US, "%.2f", total) + " USDT"
+                        basketPlaceLabel(basket.size, total)
                         basket.size == 1 -> "Place 1 trade"
                         else -> "Place " + basket.size + " trades"
                     },

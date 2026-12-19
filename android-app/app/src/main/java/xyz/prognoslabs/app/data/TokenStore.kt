@@ -105,6 +105,24 @@ class TokenStore(
         get() = prefs.getString("pending_link_address", null)
         set(v) = prefs.edit().putString("pending_link_address", v?.let { normalizedWalletAddress(it) }).apply()
 
+    /**
+     * The link nonce this device asked for in a Connect flow, where the
+     * wallet address is only known after the wallet approves on the
+     * link page. A return is only accepted while this is outstanding.
+     */
+    var pendingLinkNonce: String?
+        get() = prefs.getString("pending_link_nonce", null)
+        set(v) = prefs.edit().putString("pending_link_nonce", v).apply()
+
+    fun clearPendingLinkNonce() {
+        prefs.edit().remove("pending_link_nonce").apply()
+    }
+
+    /** Drops the stored trading session, keeping the linked wallet. */
+    fun clearTradingSession() {
+        prefs.edit().remove("trading_session").apply()
+    }
+
     fun clearPendingLinkAddress() {
         prefs.edit().remove("pending_link_address").apply()
     }

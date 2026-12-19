@@ -173,7 +173,8 @@ fun isAcceptableLinkedReturn(
     session: String?,
     address: String?,
     pendingLinkAddress: String?,
-    linkedWallet: String?
+    linkedWallet: String?,
+    connectOutstanding: Boolean = false
 ): Boolean {
     if (!isValidTradingSession(session)) return false
     if (address.isNullOrBlank() || !isValidWalletAddress(address)) return false
@@ -181,5 +182,9 @@ fun isAcceptableLinkedReturn(
     // lowercasing a Solana address changes the address.
     if (walletAddressEquals(address, pendingLinkAddress)) return true
     if (walletAddressEquals(address, linkedWallet)) return true
-    return false
+    // Connect flow: the address is learned from the wallet approval on
+    // the link page. Accept it only while this device has a connect
+    // nonce outstanding; the session_status check still binds the
+    // token to this address before anything is stored.
+    return connectOutstanding && pendingLinkAddress.isNullOrBlank()
 }

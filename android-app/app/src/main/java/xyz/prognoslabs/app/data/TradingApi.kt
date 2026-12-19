@@ -99,6 +99,56 @@ interface TradingApi {
     ): Response<LinkWalletResponse>
 
     @GET("api.php")
+    suspend fun registerStatus(
+        @Query("action") action: String = "register_status",
+        @Query("address") address: String,
+        @Header("X-Prognos-Session") session: String
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun registerMessage(
+        @Query("action") action: String = "register_message",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun registerSubmit(
+        @Query("action") action: String = "register_submit",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @GET("api.php")
+    suspend fun transferBalance(
+        @Query("action") action: String = "transfer_balance",
+        @Query("address") address: String,
+        @Header("X-Prognos-Session") session: String
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun transferToTrading(
+        @Query("action") action: String = "transfer_to_trading",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun transferToVault(
+        @Query("action") action: String = "transfer_to_vault",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun withdrawSign(
+        @Query("action") action: String = "withdraw_sign",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @POST("api.php")
+    suspend fun withdrawSubmit(
+        @Query("action") action: String = "withdraw_submit",
+        @Body body: Map<String, String>
+    ): Response<JsonObject>
+
+    @GET("api.php")
     suspend fun sessionStatus(
         @Query("action") action: String = "session_status",
         @Query("address") address: String,
@@ -1343,7 +1393,14 @@ class TradingRepository(
             val r = api.linkStatus(address = address)
             if (!r.isSuccessful) return TradingState.Unreachable
             val linked = r.body()?.linked == true
-            tradingStateFor(serverReachable, linked, address, tokens.tradingSession?.isNotBlank() == true)
+            var hasSession = tokens.tradingSession?.isNotBlank() == true
+            if (hasSession && sessionStatusCode(address, tokens.tradingSession ?: "") == 403) {
+                // An expired session is dropped at once, so Link
+                // wallet shows and a fresh link stores a new session.
+                tokens.clearTradingSession()
+                hasSession = false
+            }
+            tradingStateFor(serverReachable, linked, address, hasSession)
         } catch (e: Exception) {
             TradingState.Unreachable
         }
@@ -1376,6 +1433,15 @@ class TradingRepository(
      * wrong session, an expired one, and a dead server alike; the
      * caller must treat all three as "do not store".
      */
+    /** The session_status HTTP code, or null when the read failed. */
+    suspend fun sessionStatusCode(address: String, session: String): Int? {
+        return try {
+            api.sessionStatus(address = address, session = session).code()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     suspend fun validateSession(address: String, session: String): Boolean {
         if (!isValidTradingSession(session)) return false
         return try {
@@ -1395,6 +1461,27 @@ class TradingRepository(
         }
     }
 
+    suspend fun registerStatus(address: String, session: String): ApiResult<RegisterStatus> =
+        api.registerStatus(address, session)
+
+    suspend fun registerMessage(address: String, session: String): ApiResult<String> =
+        api.registerMessage(address, session)
+
+    suspend fun registerSubmit(address: String, session: String, message: String, signature: String): ApiResult<Boolean> =
+        api.registerSubmit(address, session, message, signature)
+
+    suspend fun transferBalance(address: String, session: String): ApiResult<TransferBalances> =
+        api.transferBalance(address, session)
+
+    suspend fun transfer(address: String, session: String, amount: String, idempotencyKey: String, direction: TransferDirection): ApiResult<TransferOutcome> =
+        api.transfer(address, session, amount, idempotencyKey, direction)
+
+    suspend fun withdrawSign(address: String, session: String, chainId: Int, amount: String): ApiResult<WithdrawSignReply> =
+        api.withdrawSign(address, session, chainId, amount)
+
+    suspend fun withdrawSubmit(address: String, session: String, chainId: Int, amount: String, signature: String): ApiResult<WithdrawSignReply> =
+        api.withdrawSubmit(address, session, chainId, amount, signature)
+
     suspend fun loadBalances(address: String, session: String): Balances? {
         return try {
             val r = api.balance(address = address, session = session)
@@ -1403,6 +1490,50 @@ class TradingRepository(
             null
         }
     }
+
+    /** Setup registration state for a linked wallet. */
+    suspend fun registerStatus(address: String, session: String): ApiResult<RegisterStatus> =
+        call { api.registerStatus(address = address, session = session) }.map { registerStatusFromJson(it) }
+
+    /** The plain setup message the wallet signs once. No transaction, no gas. */
+    suspend fun registerMessage(address: String, session: String): ApiResult<String> =
+        call { api.registerMessage(body = buildRegisterBody(address, session)) }.map { registerMessageFromJson(it) }
+
+    /** Sends the signed setup message back to the server. */
+    suspend fun registerSubmit(address: String, session: String, message: String, signature: String): ApiResult<Boolean> =
+        call { api.registerSubmit(body = buildRegisterSubmitBody(address, session, message, signature)) }.map { okFromJson(it) }
+
+    /** Trading, Vault and move-to-Vault amounts for the move and withdraw screens. */
+    suspend fun transferBalance(address: String, session: String): ApiResult<TransferBalances> =
+        call { api.transferBalance(address = address, session = session) }.map { transferBalancesFromJson(it) }
+
+    /** Moves USDT between the Vault and trading under one idempotency key. */
+    suspend fun transfer(
+        address: String,
+        session: String,
+        amount: String,
+        idempotencyKey: String,
+        direction: TransferDirection
+    ): ApiResult<TransferOutcome> =
+        call {
+            val body = buildTransferBody(address, session, amount, idempotencyKey, direction)
+            if (direction == TransferDirection.ToVault) api.transferToVault(body = body)
+            else api.transferToTrading(body = body)
+        }.map { transferOutcomeFromJson(it) }
+
+    /** Asks the server for withdrawal sign data. The reply is checked before any signing. */
+    suspend fun withdrawSign(address: String, session: String, chainId: Int, amount: String): ApiResult<WithdrawSignReply> =
+        call { api.withdrawSign(body = buildWithdrawSignBody(address, session, chainId, amount)) }.map { withdrawSignFromJson(it) }
+
+    /** Sends a signed withdrawal. The server guard runs again here. */
+    suspend fun withdrawSubmit(
+        address: String,
+        session: String,
+        chainId: Int,
+        amount: String,
+        signature: String
+    ): ApiResult<WithdrawSignReply> =
+        call { api.withdrawSubmit(body = buildWithdrawSubmitBody(address, session, chainId, amount, signature)) }.map { withdrawSignFromJson(it) }
 
     suspend fun loadPositions(address: String, session: String): List<PositionItem>? {
         return try {
@@ -1669,4 +1800,210 @@ class TradingRepository(
             null
         }
     }
+}
+
+// ---- Setup registration (v1.1.59) ----
+
+/** Whether a linked wallet finished the one-time setup signature. */
+data class RegisterStatus(val registered: Boolean)
+
+fun buildRegisterBody(address: String, session: String): Map<String, String> =
+    linkedMapOf("address" to address, "session" to session)
+
+fun buildRegisterSubmitBody(
+    address: String,
+    session: String,
+    message: String,
+    signature: String
+): Map<String, String> = linkedMapOf(
+    "address" to address,
+    "session" to session,
+    "message" to message,
+    "signature" to signature
+)
+
+/** Reads register_status: a registered flag or a plain status word. */
+fun registerStatusFromJson(root: JsonObject?): RegisterStatus {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return RegisterStatus(false)
+    val flag = jsonBoolean(data, "registered")
+    if (flag != null) return RegisterStatus(flag)
+    val status = (jsonString(data, "register_status") ?: jsonString(data, "status") ?: "").lowercase()
+    return RegisterStatus(status == "registered")
+}
+
+/** Reads the setup message from register_message. */
+fun registerMessageFromJson(root: JsonObject?): String {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return ""
+    return jsonString(data, "message") ?: jsonString(data, "register_message") ?: ""
+}
+
+fun okFromJson(root: JsonObject?): Boolean {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root ?: return false
+    return jsonBoolean(data, "ok") ?: (jsonString(data, "status")?.lowercase() == "ok")
+}
+
+// ---- Move between Vault and trading (v1.1.59) ----
+
+/** Which way a move runs. The server payload hash binds this direction. */
+enum class TransferDirection(val wire: String) {
+    ToVault("SPOT_TO_PERPETUAL"),
+    ToTrading("PERPETUAL_TO_SPOT")
+}
+
+/** Balances for the move and withdraw screens. Null means the read failed. */
+data class TransferBalances(
+    val trading: Double?,
+    val vault: Double?,
+    val transferableToVault: Double?
+)
+
+/** One move result. Processing means the outcome is not settled yet. */
+data class TransferOutcome(val ok: Boolean, val processing: Boolean, val message: String)
+
+/** Body for a move: wallet address, amount, idempotency key and direction. */
+fun buildTransferBody(
+    address: String,
+    session: String,
+    amount: String,
+    idempotencyKey: String,
+    direction: TransferDirection
+): Map<String, String> = linkedMapOf(
+    "address" to address,
+    "session" to session,
+    "amount" to amount,
+    "idempotency_key" to idempotencyKey,
+    "direction" to direction.wire
+)
+
+/**
+ * Reads transfer_balance. A missing transferable_to_vault_amount stays
+ * null: the reverse read failed, so the app must not guess a move cap.
+ */
+fun transferBalancesFromJson(root: JsonObject?): TransferBalances {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
+        ?: return TransferBalances(null, null, null)
+    fun amount(name: String): Double? {
+        val el = data.get(name) ?: return null
+        if (el.isJsonNull) return null
+        return jsonString(data, name)?.toDoubleOrNull() ?: jsonNumber(data, name)
+    }
+    return TransferBalances(
+        trading = amount("trading_balance") ?: amount("trading"),
+        vault = amount("vault_balance") ?: amount("vault"),
+        transferableToVault = amount("transferable_to_vault_amount")
+    )
+}
+
+fun transferOutcomeFromJson(root: JsonObject?): TransferOutcome {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
+        ?: return TransferOutcome(false, false, "")
+    val status = (jsonString(data, "status") ?: "").lowercase()
+    val processing = jsonBoolean(data, "processing") == true || status == "processing" || status == "pending"
+    val ok = jsonBoolean(data, "ok") ?: (status == "ok" || status == "done" || status == "settled")
+    return TransferOutcome(ok = ok && !processing, processing = processing, message = jsonString(data, "message") ?: "")
+}
+
+// ---- Withdrawal sign pin (v1.1.59) ----
+
+/** The one EIP-712 verifying contract withdrawals may name. */
+const val WITHDRAW_VERIFYING_CONTRACT: String = "0x00000000820Bfd255230197C39DA5f7eFbe8fF46"
+
+/** Chains a withdrawal may run on. */
+val WITHDRAW_CHAIN_IDS: Set<Int> = setOf(56, 1, 42161)
+
+/** Sign data from withdraw_sign, plus any server guard refusal. */
+data class WithdrawSignReply(
+    val ok: Boolean,
+    val chainId: Int?,
+    val verifyingContract: String,
+    val contractAddress: String,
+    val receiver: String,
+    val amount18: String,
+    val action: String,
+    val moveAmount: String,
+    val vaultBalance: String,
+    val tradingBalance: String,
+    val message: String
+)
+
+fun buildWithdrawSignBody(address: String, session: String, chainId: Int, amount: String): Map<String, String> =
+    linkedMapOf(
+        "address" to address,
+        "session" to session,
+        "chain_id" to chainId.toString(),
+        "amount" to amount
+    )
+
+fun buildWithdrawSubmitBody(
+    address: String,
+    session: String,
+    chainId: Int,
+    amount: String,
+    signature: String
+): Map<String, String> = linkedMapOf(
+    "address" to address,
+    "session" to session,
+    "chain_id" to chainId.toString(),
+    "amount" to amount,
+    "signature" to signature
+)
+
+fun withdrawSignFromJson(root: JsonObject?): WithdrawSignReply {
+    val data = root?.get("data")?.takeIf { it.isJsonObject }?.asJsonObject ?: root
+        ?: return WithdrawSignReply(false, null, "", "", "", "", "", "", "", "", "")
+    fun text(vararg names: String): String {
+        for (name in names) {
+            jsonString(data, name)?.let { return it }
+            jsonNumber(data, name)?.let { return String.format(java.util.Locale.US, "%.6f", it).trimEnd('0').trimEnd('.') }
+        }
+        return ""
+    }
+    val chain = jsonNumber(data, "chain_id")?.toInt() ?: jsonString(data, "chain_id")?.toIntOrNull()
+    return WithdrawSignReply(
+        ok = jsonBoolean(data, "ok") ?: false,
+        chainId = chain,
+        verifyingContract = text("verifying_contract", "verifyingContract"),
+        contractAddress = text("contract_address", "contractAddress"),
+        receiver = text("receiver", "to"),
+        amount18 = text("amount_18", "amount18", "amount"),
+        action = text("action"),
+        moveAmount = text("move_amount"),
+        vaultBalance = text("vault_balance"),
+        tradingBalance = text("trading_balance"),
+        message = text("message", "error")
+    )
+}
+
+/** The 18-decimal integer for a USDT amount, or null when it cannot be exact. */
+fun usdtTo18(amount: String): String? {
+    val value = try { java.math.BigDecimal(amount.trim()) } catch (e: NumberFormatException) { return null }
+    if (value.signum() <= 0) return null
+    return try {
+        value.movePointRight(18).setScale(0, java.math.RoundingMode.UNNECESSARY).toPlainString()
+    } catch (e: ArithmeticException) { null }
+}
+
+/**
+ * Checks withdrawal sign data before any signing. The verifying
+ * contract is pinned to [WITHDRAW_VERIFYING_CONTRACT]. It is never
+ * required to equal the reply contract address: they differ by design
+ * on BSC, Ethereum and Arbitrum.
+ */
+fun withdrawSignDataError(
+    reply: WithdrawSignReply,
+    expectedChainId: Int,
+    walletAddress: String,
+    amount: String
+): String? {
+    if (expectedChainId !in WITHDRAW_CHAIN_IDS) return "This chain is not supported."
+    if (reply.chainId != expectedChainId) return "The sign data is for a different chain."
+    if (!reply.verifyingContract.equals(WITHDRAW_VERIFYING_CONTRACT, ignoreCase = true)) {
+        return "The sign data does not match the withdrawal contract."
+    }
+    if (!reply.receiver.equals(walletAddress, ignoreCase = true)) {
+        return "The sign data pays a different wallet."
+    }
+    val expected18 = usdtTo18(amount) ?: return "Enter an amount."
+    if (reply.amount18 != expected18) return "The sign data amount does not match."
+    return null
 }
