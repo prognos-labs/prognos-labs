@@ -161,31 +161,27 @@ class V1159Test {
 
     @Test fun withdrawGuardMoveAmounts() {
         assertEquals("Vault \u00240.00 \u00b7 Trading \u00244.00", withdrawBalanceLine(0.0, 4.0))
-        assertEquals("4", withdrawMoveAmount(4.0, 0.0))
+        assertEquals("4", withdrawMoveAmount("4", 0.0))
         assertEquals("Move 4 USDT to Vault", withdrawMoveButtonText("4"))
-        assertEquals("2.75", withdrawMoveAmount(4.0, 1.25))
-        assertNull(withdrawMoveAmount(4.0, 5.0))
-        assertTrue(withdrawGuard(4.0, 0.0, 4.0) is WithdrawGuard.MoveToVault)
-        assertTrue(withdrawGuard(4.0, 5.0, 0.0) is WithdrawGuard.Covered)
-        assertTrue(withdrawGuard(5.0, 1.0, 3.0) is WithdrawGuard.OverTotal)
-        assertTrue(withdrawGuard(4.0, null, null) is WithdrawGuard.Unknown)
-        assertEquals("You can withdraw up to \u00244 right now.", withdrawOverTotalText(4.0))
-        assertTrue(withdrawGuard(4.000001, 0.0, 4.0) is WithdrawGuard.OverTotal)
-        assertEquals("2.750001", withdrawMoveAmount(4.0000001, 1.25))
+        assertEquals("2.75", withdrawMoveAmount("4", 1.25))
+        assertNull(withdrawMoveAmount("4", 5.0))
+        assertTrue(withdrawGuard("4", 0.0, 4.0) is WithdrawGuard.MoveToVault)
+        assertTrue(withdrawGuard("4", 5.0, 0.0) is WithdrawGuard.Covered)
+        assertTrue(withdrawGuard("5", 1.0, 3.0) is WithdrawGuard.OverTotal)
+        assertTrue(withdrawGuard("4", null, null) is WithdrawGuard.Unknown)
+        assertEquals("You can withdraw up to \u00244 right now.", withdrawOverTotalText("4"))
+        assertTrue(withdrawGuard("4.000001", 0.0, 4.0) is WithdrawGuard.OverTotal)
+        assertEquals("2.750001", withdrawMoveAmount("4.0000001", 1.25))
     }
 
     @Test fun moveKeyAndServerAmountRules() {
         assertEquals("4", serverMoveAmount("transfer_to_vault", "4"))
         assertNull(serverMoveAmount("other", "4"))
-        assertEquals(MoveKeyOutcome.KeepKey, moveKeyOutcome(null, true))
-        assertEquals(MoveKeyOutcome.KeepKey, moveKeyOutcome(500, false))
-        assertEquals(MoveKeyOutcome.ClearKey, moveKeyOutcome(400, false))
-        assertEquals(MoveKeyOutcome.ClearKey, moveKeyOutcome(409, false))
-        val rows = moveReviewRows("To Vault", "4")
-        assertTrue(rows.any { it.first == "From" })
-        assertTrue(rows.any { it.first == "To" && it.second == "Vault" })
-        val back = moveReviewRows("To trading", "4")
-        assertTrue(back.any { it.first == "From" && it.second == "Vault" })
+        assertEquals(MoveKeyOutcome.KeepKey, moveKeyOutcome(null, true, false))
+        assertEquals(MoveKeyOutcome.KeepKey, moveKeyOutcome(500, false, false))
+        assertEquals(MoveKeyOutcome.ClearKey, moveKeyOutcome(400, false, false))
+        assertEquals(MoveKeyOutcome.ClearKey, moveKeyOutcome(409, false, false))
+        assertEquals("Trading" to "Vault", moveReviewRows(TransferDirection.ToVault)); assertEquals("Vault" to "Trading", moveReviewRows(TransferDirection.ToTrading))
     }
 
     @Test fun transferBodyAndBalances() {
