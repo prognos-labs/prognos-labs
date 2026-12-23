@@ -74,4 +74,23 @@ class V1165Test {
         assertFalse(card.contains("Points carry no cash value"))
         assertFalse(card.contains("Connect wallet"))
     }
+
+    @Test fun noPortfolioWalletOnlyPositionsInside() {
+        val main = source("MainActivity.kt")
+        val screens = source("ui/Screens.kt")
+        assertFalse(main.contains("Portfolio"))
+        assertFalse(screens.contains("Portfolio"))
+        assertFalse(main.contains("composable(\"portfolio\")"))
+        assertTrue(main.contains("Tab(\"dashboard\", \"Home\""))
+        assertTrue(main.contains("Tab(\"markets\", \"Markets\""))
+        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertTrue(main.contains("Tab(\"wallet\", \"Wallet\""))
+        assertTrue(main.contains("if (index == 2 && showMic)"))
+        assertTrue(screens.contains("WalletPositionsSection(vm, onBrowseMarkets)"))
+        assertTrue(screens.contains("SectionHeader(\"Positions\")"))
+        assertFalse(screens.contains("SectionHeader(\"Transactions\")"))
+        val r = parseVoiceUtterance("show my positions", listOf(btc))
+        assertTrue(r is VoiceParseResult.Navigate)
+        assertEquals("wallet", (r as VoiceParseResult.Navigate).route)
+    }
 }

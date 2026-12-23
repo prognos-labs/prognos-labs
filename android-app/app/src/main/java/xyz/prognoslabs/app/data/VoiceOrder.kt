@@ -2729,8 +2729,8 @@ private fun parseVoiceQuestion(
     val nav = parseNavigation(lower, markets, language, currentMarketId)
     if (nav != null) return nav
 
-    if (isPortfolioQuestion(lower, language)) {
-        return VoiceParseResult.Navigate("portfolio", "your portfolio")
+    if (isPositionsQuestion(lower, language)) {
+        return VoiceParseResult.Navigate("wallet", "your wallet")
     }
 
     // Voice intent fix: the user's own points total, answered
@@ -2919,11 +2919,11 @@ internal fun looksTruncated(lower: String, language: VoiceLanguage = VoiceLangua
     return last in vocabFor(language).truncatedTailWords
 }
 
-/** True when the user is asking to see the portfolio, in any
+/** True when the user is asking to see positions, in any
  * supported language. "Can I see my portfolio" never reached
  * navigation, because "see" is not a navigation verb, so it was
  * refused as out of scope. */
-private fun isPortfolioQuestion(lower: String, language: VoiceLanguage): Boolean {
+private fun isPositionsQuestion(lower: String, language: VoiceLanguage): Boolean {
     val phrases = when (language) {
         VoiceLanguage.ENGLISH -> setOf(
             "can i see my portfolio",
@@ -3076,7 +3076,7 @@ internal fun parseNavigation(
             "dashboard" -> if (target == "balance") "your balance" else "Home"
             "markets" -> "the markets"
             "wallet" -> "your wallet"
-            "portfolio" -> "your portfolio"
+            "wallet" -> "your wallet"
             "leaderboard" -> "the leaderboard"
             "wallet/withdraw" -> "withdraw"
             "wallet/deposit" -> "deposit"

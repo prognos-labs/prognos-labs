@@ -83,7 +83,6 @@ import xyz.prognoslabs.app.ui.Lime
 import xyz.prognoslabs.app.ui.MarketDetailScreen
 import xyz.prognoslabs.app.ui.MarketsScreen
 import xyz.prognoslabs.app.ui.NotificationsScreen
-import xyz.prognoslabs.app.ui.PortfolioScreen
 import xyz.prognoslabs.app.ui.PrognosTheme
 import xyz.prognoslabs.app.ui.SettingsScreen
 import xyz.prognoslabs.app.ui.TokensScreen
@@ -325,7 +324,7 @@ fun MainScaffold(vm: AppViewModel) {
     var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val showBar = route == "dashboard" || route == "markets" || route == "tokens" || route == "portfolio" || route == "wallet"
+    val showBar = route == "dashboard" || route == "markets" || route == "tokens" || route == "wallet"
 
     fun goTab(route: String) {
         tab = route
@@ -419,7 +418,7 @@ fun MainScaffold(vm: AppViewModel) {
                     onBrowseMarkets = { goTab("markets") },
                     onOpenNotifications = { nav.navigate("notifications") },
                     onOpenSettings = { nav.navigate("settings") },
-                    onOpenPortfolio = { goTab("portfolio") },
+                    onOpenWallet = { goTab("wallet") },
                     onOpenWatchlist = {
                         marketsInitialTab = 3
                         goTab("markets")
@@ -439,16 +438,9 @@ fun MainScaffold(vm: AppViewModel) {
                 tab = "tokens"
                 TokensScreen()
             }
-            composable("portfolio") {
-                tab = "wallet"
-                PortfolioScreen(
-                    vm,
-                    onBrowseMarkets = { goTab("markets") }
-                )
-            }
             composable("wallet") {
                 tab = "wallet"
-                WalletScreen(vm, onOpenPortfolio = { goTab("portfolio") })
+                WalletScreen(vm, onBrowseMarkets = { goTab("markets") })
             }
             composable("notifications") {
                 NotificationsScreen(

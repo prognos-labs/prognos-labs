@@ -237,7 +237,7 @@ class VoiceIntentFixTest {
         assertEquals(VoiceQuestion.HowToTrade, (help as VoiceParseResult.Question).question)
         val positions = parse("What positions do I have")
         assertTrue("Expected Navigate, got $positions", positions is VoiceParseResult.Navigate)
-        assertEquals("portfolio", (positions as VoiceParseResult.Navigate).route)
+        assertEquals("wallet", (positions as VoiceParseResult.Navigate).route)
         val advice = parse("Should I buy Bitcoin")
         assertTrue("Expected a Question, got $advice", advice is VoiceParseResult.Question)
         assertTrue((advice as VoiceParseResult.Question).question is VoiceQuestion.Knowledge)

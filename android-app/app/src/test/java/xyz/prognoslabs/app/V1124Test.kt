@@ -52,8 +52,8 @@ class V1124Test {
         )
         assertTrue(res is VoiceParseResult.Navigate)
         val nav = res as VoiceParseResult.Navigate
-        assertEquals("portfolio", nav.route)
-        assertEquals("your portfolio", nav.label)
+        assertEquals("wallet", nav.route)
+        assertEquals("your wallet", nav.label)
     }
 
     // ---- Section 11: winnings paid in 30 days, in USDT ----

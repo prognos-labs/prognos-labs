@@ -89,9 +89,9 @@ fun platformAnswer(lowerText: String, language: VoiceLanguage = VoiceLanguage.EN
             "When you say yes, the order is filled and the position is yours until the market settles or you sell it early. " +
                 "If you say no, nothing happens and no order is placed."
 
-        // Portfolio question form that does not navigate
+        // Positions question form that does not navigate
         t.contains("portfolio") && (t.contains("how") || t.contains("what") || t.contains("where") || t.contains("see") || t.contains("check")) ->
-            "Your portfolio is on the Portfolio tab. It shows your balance and your positions. It is empty until you deposit."
+            "Your positions are in Wallet. Wallet shows your balance and your positions. It is empty until you deposit."
 
         // Topic 5: How a market settles and how winnings are paid
         t.contains("settle") || t.contains("winnings") || t.contains("get paid") || t.contains("payout") ->
@@ -380,7 +380,7 @@ private fun platformAnswerTranslated(t: String, language: VoiceLanguage): String
             has("nachdem ich ja sage", "nach dem ja", "nach bestätigung") ->
                 "Wenn du ja sagst, wird der Auftrag ausgeführt und die Position gehört dir bis zur Abrechnung oder bis du vorher verkaufst. Wenn du nein sagst, passiert nichts."
             has("portfolio", "positionen") && has("wie", "wo", "sehen", "was") ->
-                "Dein Portfolio ist auf dem Tab Portfolio. Es zeigt dein Guthaben und deine Positionen. Es ist leer, bis du einzahlst."
+                "Deine Positionen sind in Wallet. Wallet zeigt dein Guthaben und deine Positionen. Es ist leer, bis du einzahlst."
             has("abrechnung", "auflöst", "auflost", "gewinn", "auszahlung", "bezahlt") ->
                 "Wenn das Ereignis entschieden ist, wird der Markt abgerechnet. Ein Mensch entscheidet das Ergebnis, nicht die App allein. Gewinnende Anteile werden ausgezahlt, die anderen nicht. Gewinne werden in 30 Tagen in USDT ausgezahlt. Gewinne gehen in der App an dich zurück, verbunden mit deiner eigenen Wallet, weil wir keine Gelder halten."
             has("offene positionen", "meine position", "welche positionen") ->
@@ -497,7 +497,7 @@ VoiceLanguage.IGBO -> when {
     has("mgbe m kwuru ee", "after i say yes") ->
         "Mgbe ị kwuo ee, a ga-eme iwu ahụ ma ọnọdụ ahụ bụrụ nke gị ruo mgbe ahịa mechiri ma ọ bụ ị ree ya n'oge. Ọ bụrụ na ị kwuo mba, ọ dịghị ihe ga-eme."
     has("portfolio", "akpa ego") && has("kedu", "gịnị", "gini", "olee", "how") ->
-        "Portfolio gị dị na taabụ Portfolio. Ọ na-egosi ego gị na ọnọdụ gị. Ọ dị tọgbọrọ chakoo ruo mgbe ị tinyere ego."
+        "Ọnọdụ gị dị na Wallet. Ọ na-egosi ego gị na ọnọdụ gị. Ọ dị tọgbọrọ chakoo ruo mgbe ị tinyere ego."
     has("mechie ahịa", "mmeri", "kwụọ ụgwọ", "settle", "paid") ->
         "Mgbe e kpebiri ihe omume ahụ, ahịa na-emechi. Mmadụ na-ekpebi nsonaazụ ya, ọ bụghị ngwa ahụ naanị ya. A na-akwụ ụgwọ maka share meriri, ndị ọzọ anaghị enweta. A na-akwụ ego mmeri n'ime ụbọchị 30, na USDT. Ego mmeri na-alọghachiri gị n'ime ngwa ahụ jikọtara na akpa ego gị, n'ihi na anyị anaghị ejide ego."
     has("ọnọdụ mepere emepe", "open position", "positions") ->
@@ -537,7 +537,7 @@ VoiceLanguage.YORUBA -> when {
     has("lẹhin ti mo ba sọ bẹẹni", "after i say yes") ->
         "Nigba ti o ba sọ bẹẹni, aṣẹ naa yoo ṣiṣẹ ati pe ipo naa jẹ tirẹ titi ọja yoo fi pari tabi ti o ba ta a ni kutukutu. Ti o ba sọ rara, ko si ohun ti yoo ṣẹlẹ."
     has("portfolio", "apamọwọ", "apamowo") && has("bawo", "kini", "ibo", "how") ->
-        "Portfolio rẹ wa lori taabụ Portfolio. O n fi iwọntunwọnsi ati awọn ipo rẹ han. Ko si nkan ninu rẹ titi o fi fi owo sii."
+        "Awọn ipo rẹ wa ni Wallet. O n fi iwọntunwọnsi ati awọn ipo rẹ han. Ko si nkan ninu rẹ titi o fi fi owo sii."
     hasWord("pari", "ere", "sanwo") || has("settle", "paid") ->
         "Nigba ti a ba pinnu iṣẹlẹ naa, ọja yoo pari. Eniyan lo n pinnu abajade, kii ṣe app nikan. A o sanwo fun awọn ipin ti o ṣẹgun, awọn iyoku kii gba owo. A n san ere ni ọjọ 30, ninu USDT. Ere rẹ yoo pada si ọ ninu app ti o sopọ mọ apamọwọ rẹ, nitori a kii di owo mu."
     has("ipo ti o ṣii", "open position", "positions") ->
@@ -577,7 +577,7 @@ VoiceLanguage.HAUSA -> when {
     has("bayan na ce eh", "after i say yes") ->
         "Idan ka ce eh, odar za ta cika kuma matsayin ya zama naka har kasuwa ta rufe ko ka sayar da wuri. Idan ka ce a'a, babu abin da zai faru."
     has("portfolio", "walat") && has("yaya", "menene", "ina", "how") ->
-        "Portfolio dinka yana kan shafin Portfolio. Yana nuna ma'aunin kudinka da matsayinka. Yana fanko har sai ka saka kudi."
+        "Matsayinka yana cikin Wallet. Yana nuna ma'aunin kudinka da matsayinka. Yana fanko har sai ka saka kudi."
     has("rufe kasuwa", "riba", "biya", "settle", "paid") ->
         "Idan an yanke hukunci kan lamarin, kasuwa za ta rufe. Mutum ne ke yanke sakamakon, ba app shi kadai ba. Ana biyan rabon da ya yi nasara, sauran ba a biya. Ana biyan riba cikin kwanaki 30, a USDT. Riba za ta koma gare ka a app da ke hade da walat dinka, saboda ba ma rike kudade."
     has("matsayi mai bude", "open position", "positions") ->
@@ -617,7 +617,7 @@ VoiceLanguage.FILIPINO -> when {
     has("pagkatapos kong sabihin ang oo", "pagkatapos ng kumpirmasyon", "after i say yes") ->
         "Kapag sinabi mo ang oo, mapupunan ang order at sa iyo ang posisyon hanggang magsara ang merkado o ibenta mo ito nang maaga. Kapag sinabi mo ang hindi, walang mangyayari."
     has("portfolio", "posisyon", "mga posisyon") && has("paano", "saan", "ano", "makita", "how") ->
-        "Ang portfolio mo ay nasa tab ng portfolio. Ipinapakita nito ang balanse at mga posisyon mo, at wala itong laman hanggat hindi ka nagde-deposito."
+        "Ang mga posisyon mo ay nasa Wallet. Ipinapakita nito ang balanse at mga posisyon mo, at wala itong laman hanggat hindi ka nagde-deposito."
     has("nagsara", "panalo", "bayad", "binabayaran", "settle", "kabayaran", "winnings", "paid") ->
         "Kapag may desisyon na ang pangyayari, magsasara ang merkado. Tao ang nagdedesisyon sa resulta, hindi ang app lang. Ang mga panalong share ay mababayaran at ang iba ay hindi. Ang mga panalo ay binabayaran sa loob ng 30 araw, sa USDT. Ang mga panalo ay babalik sa iyo sa app na naka-link sa wallet mo, dahil hindi kami humahawak ng pera."
     has("bukas na posisyon", "posisyon ko", "open position", "positions") ->
@@ -656,7 +656,7 @@ VoiceLanguage.CHINESE -> when {
     has("说确认之后", "确认后会发生什么") ->
         "你说确认就会成交，仓位归你所有，直到市场结算或你提前卖出。如果你说不，什么都不会发生。"
     has("投资组合", "持仓", "portfolio") && has("怎么", "如何", "哪里", "看") ->
-        "你的投资组合在“投资组合”标签页中。它会显示你的余额和持仓。在充值之前里面是空的。"
+        "你的持仓在 Wallet 中。它会显示你的余额和持仓。在充值之前里面是空的。"
     has("结算", "盈利", "怎么赔付", "派彩") ->
         "事件有结果后市场就会结算。结果由人决定，而不是应用自己决定。获胜一方的份额获得派付，另一方没有。盈利会在 30 天内以 USDT 支付。收益会回到你绑定自己钱包的应用账户中，因为我们不托管资金。"
     has("持仓", "未平仓", "有哪些仓位") ->

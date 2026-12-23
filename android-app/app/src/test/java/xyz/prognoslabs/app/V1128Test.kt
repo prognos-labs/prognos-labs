@@ -112,7 +112,7 @@ class V1128Test {
             markets, null
         )
         assertTrue(res is VoiceParseResult.Navigate)
-        assertEquals("portfolio", (res as VoiceParseResult.Navigate).route)
+        assertEquals("wallet", (res as VoiceParseResult.Navigate).route)
         assertEquals(VoiceLanguage.ENGLISH, lang)
         assertTrue(heard.contains("portfolio"))
     }
@@ -211,7 +211,7 @@ class V1128Test {
             markets, null, VoiceLanguage.ENGLISH
         )
         assertTrue(res is VoiceParseResult.Navigate)
-        assertEquals("portfolio", (res as VoiceParseResult.Navigate).route)
+        assertEquals("wallet", (res as VoiceParseResult.Navigate).route)
     }
 
     // ---- Fix 5: "tell me about" a coin, misheard or not ----

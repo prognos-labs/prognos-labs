@@ -248,7 +248,7 @@ class V1111Test {
             (parseVoiceUtterance("go to wallet", markets) as VoiceParseResult.Navigate).route
         )
         assertEquals(
-            "portfolio",
+            "wallet",
             (parseVoiceUtterance("show my positions", markets) as VoiceParseResult.Navigate).route
         )
         assertEquals(

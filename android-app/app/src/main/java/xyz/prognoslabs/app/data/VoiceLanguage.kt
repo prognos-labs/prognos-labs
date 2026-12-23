@@ -267,7 +267,7 @@ private val ENGLISH_TRUNCATED_TAIL = setOf(
 private val ENGLISH_NAV_TARGETS = mapOf(
     "markets" to "markets", "market" to "markets",
     "dashboard" to "dashboard", "home" to "dashboard",
-    "portfolio" to "portfolio", "positions" to "portfolio",
+    "portfolio" to "wallet", "positions" to "wallet",
     "wallet" to "wallet", "settings" to "settings",
     "notifications" to "notifications", "balance" to "dashboard",
     "leaderboard" to "leaderboard",
@@ -529,7 +529,7 @@ val SPANISH_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "mercados" to "markets", "mercado" to "markets",
         "panel" to "dashboard", "inicio" to "dashboard",
-        "cartera" to "portfolio", "posiciones" to "portfolio",
+        "cartera" to "wallet", "posiciones" to "wallet",
         "billetera" to "wallet", "monedero" to "wallet",
         "ajustes" to "settings", "configuración" to "settings",
         "notificaciones" to "notifications", "saldo" to "dashboard",
@@ -726,7 +726,7 @@ val FRENCH_VOCAB = LanguageVocab(
         "marchés" to "markets", "marches" to "markets",
         "marché" to "markets", "marche" to "markets",
         "tableau de bord" to "dashboard", "accueil" to "dashboard",
-        "portefeuille" to "portfolio", "positions" to "portfolio",
+        "portefeuille" to "wallet", "positions" to "wallet",
         "portefeuille crypto" to "wallet", "réglages" to "settings",
         "reglages" to "settings", "paramètres" to "settings",
         "parametres" to "settings", "notifications" to "notifications",
@@ -919,8 +919,8 @@ val PORTUGUESE_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "mercados" to "markets", "mercado" to "markets",
         "painel" to "dashboard", "início" to "dashboard",
-        "inicio" to "dashboard", "carteira" to "portfolio",
-        "posições" to "portfolio", "posicoes" to "portfolio",
+        "inicio" to "dashboard", "carteira" to "wallet",
+        "posições" to "wallet", "posicoes" to "wallet",
         "bolsa" to "wallet", "ajustes" to "settings",
         "configurações" to "settings", "configuracoes" to "settings",
         "notificações" to "notifications", "notificacoes" to "notifications",
@@ -1118,7 +1118,7 @@ val GERMAN_VOCAB = LanguageVocab(
         "märkte" to "markets", "markte" to "markets",
         "markt" to "markets", "übersicht" to "dashboard",
         "ubersicht" to "dashboard", "startseite" to "dashboard",
-        "portfolio" to "portfolio", "positionen" to "portfolio",
+        "portfolio" to "wallet", "positionen" to "wallet",
         "wallet" to "wallet", "geldbörse" to "wallet",
         "geldboerse" to "wallet", "einstellungen" to "settings",
         "benachrichtigungen" to "notifications",
@@ -1315,8 +1315,8 @@ val TURKISH_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "piyasalar" to "markets", "piyasa" to "markets",
         "market" to "markets", "panel" to "dashboard",
-        "ana sayfa" to "dashboard", "portföy" to "portfolio",
-        "portfoy" to "portfolio", "pozisyonlar" to "portfolio",
+        "ana sayfa" to "dashboard", "portföy" to "wallet",
+        "portfoy" to "wallet", "pozisyonlar" to "wallet",
         "cüzdan" to "wallet", "cuzdan" to "wallet",
         "ayarlar" to "settings", "bildirimler" to "notifications",
         "bakiye" to "dashboard",
@@ -1512,7 +1512,7 @@ val ARABIC_VOCAB = LanguageVocab(
         "أسواق" to "markets", "اسواق" to "markets",
         "سوق" to "markets", "لوحة" to "dashboard",
         "الرئيسية" to "dashboard", "الرئيسيه" to "dashboard",
-        "محفظة" to "portfolio", "مراكز" to "portfolio",
+        "محفظة" to "wallet", "مراكز" to "wallet",
         "المحفظة" to "wallet", "إعدادات" to "settings",
         "اعدادات" to "settings", "إشعارات" to "notifications",
         "اشعارات" to "notifications", "رصيد" to "dashboard",
@@ -1688,7 +1688,7 @@ val IGBO_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "ahịa" to "markets", "ahia" to "markets", "markets" to "markets",
         "ụlọ" to "dashboard", "ulo" to "dashboard", "dashboard" to "dashboard",
-        "portfolio" to "portfolio", "wallet" to "wallet", "akpa ego" to "wallet",
+        "portfolio" to "wallet", "wallet" to "wallet", "akpa ego" to "wallet",
         "settings" to "settings", "notifications" to "notifications", "ego m" to "dashboard",
         "leaderboard" to "leaderboard", "bọọdụ" to "leaderboard",
         "withdraw" to "wallet/withdraw", "deposit" to "wallet/deposit"
@@ -1831,7 +1831,7 @@ val YORUBA_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "ọja" to "markets", "oja" to "markets", "markets" to "markets",
         "ile" to "dashboard", "dashboard" to "dashboard",
-        "portfolio" to "portfolio", "wallet" to "wallet", "apamọwọ" to "wallet",
+        "portfolio" to "wallet", "wallet" to "wallet", "apamọwọ" to "wallet",
         "settings" to "settings", "notifications" to "notifications", "owo mi" to "dashboard",
         "leaderboard" to "leaderboard", "tabili" to "leaderboard",
         "yọ owo" to "wallet/withdraw", "deposit" to "wallet/deposit"
@@ -1975,7 +1975,7 @@ val HAUSA_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "kasuwa" to "markets", "markets" to "markets",
         "gida" to "dashboard", "dashboard" to "dashboard",
-        "portfolio" to "portfolio", "wallet" to "wallet", "walat" to "wallet",
+        "portfolio" to "wallet", "wallet" to "wallet", "walat" to "wallet",
         "settings" to "settings", "notifications" to "notifications", "kudina" to "dashboard",
         "leaderboard" to "leaderboard",
         "cire kudi" to "wallet/withdraw", "deposit" to "wallet/deposit"
@@ -2119,7 +2119,7 @@ val FILIPINO_VOCAB = LanguageVocab(
     navTargets = mapOf(
         "merkado" to "markets", "mga merkado" to "markets",
         "dashboard" to "dashboard", "home" to "dashboard",
-        "portfolio" to "portfolio", "posisyon" to "portfolio",
+        "portfolio" to "wallet", "posisyon" to "wallet",
         "pitaka" to "wallet", "wallet" to "wallet",
         "settings" to "settings", "mga setting" to "settings",
         "notipikasyon" to "notifications", "balanse" to "dashboard",
@@ -2268,7 +2268,7 @@ val CHINESE_VOCAB = LanguageVocab(
     navVerbs = setOf("打开", "进入", "查看", "显示", "open", "show"),
     navTargets = mapOf(
         "市场" to "markets", "首页" to "dashboard", "仪表盘" to "dashboard",
-        "持仓" to "portfolio", "投资组合" to "portfolio",
+        "持仓" to "wallet", "投资组合" to "wallet",
         "钱包" to "wallet", "设置" to "settings",
         "通知" to "notifications", "余额" to "dashboard",
         "排行榜" to "leaderboard",

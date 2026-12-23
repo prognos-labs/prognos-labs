@@ -70,7 +70,8 @@ class V1161Test {
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertTrue(main.contains(".offset(y = (-6).dp)"))
         assertTrue(main.contains("WalletScreen(vm"))
-        assertTrue(main.contains("onOpenPortfolio"))
+        assertFalse(main.contains("Portfolio"))
+        assertTrue(main.contains("onOpenWallet"))
     }
 
     @Test fun tokensTerminalGreySticky() {

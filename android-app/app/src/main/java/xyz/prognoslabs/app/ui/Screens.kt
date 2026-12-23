@@ -568,7 +568,7 @@ fun DashboardScreen(
     onBrowseMarkets: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenPortfolio: () -> Unit = {},
+    onOpenWallet: () -> Unit = {},
     onOpenWatchlist: () -> Unit = {}
 ) {
     val c = appColors()
@@ -719,7 +719,7 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClickLabel = "Portfolio") { onOpenPortfolio() },
+                        .clickable(role = Role.Button, onClickLabel = "Wallet") { onOpenWallet() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Your positions", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
@@ -1473,7 +1473,7 @@ fun MarketsScreen(
 }
 
 @Composable
-fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
+private fun WalletPositionsSection(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val balance by vm.balance.collectAsState()
@@ -1487,25 +1487,11 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
     val moneyIsError by vm.moneyMessageIsError.collectAsState()
     val moneyBusy by vm.moneyBusy.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
-    val tradingState by vm.tradingState.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     var showVaultInfo by remember { mutableStateOf(false) }
-    val balanceText = balance?.let { fmtMoney(it, currency, rates) }
-    val balanceFallback = when (tradingState) {
-        is TradingState.NotLinked -> "Link a wallet to see your balance"
-        is TradingState.Linked -> "Finish linking to see your balance"
-        is TradingState.Unreachable -> "Balance unavailable. Check your connection."
-        is TradingState.Ready -> "Balance could not be loaded."
-    }
-    val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
-    val btcText = btcEquivalentText(balance, btcPrice)
     val vaultNow = vaultBalance
     val balanceNow = balance
-    val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
-    // Current value of the open positions, only when every position
-    // can be priced from a loaded market. Otherwise the row hides
-    // rather than showing a partial total as fact.
     val positionsValue: Double? = if (positions.isEmpty()) {
         null
     } else {
@@ -1524,34 +1510,7 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
         if (complete) total else null
     }
     val hasHoldings = (balanceNow ?: 0.0) > 0.0 || (vaultNow ?: 0.0) > 0.0 || (positionsValue ?: 0.0) > 0.0
-
-    Column(
-        modifier = Modifier.fillMaxSize().background(c.background).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPad)
-    ) {
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Portfolio", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
-            // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm); WalletHeaderChip(vm)
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-        BalanceCard(
-            title = "Trading balance",
-            note = if (TradingLock.depositsOpen) null else "Deposits open with trading.",
-            balanceText = balanceText,
-            balanceLoading = !tradingDataLoaded,
-            balanceFallback = balanceFallback,
-            btcText = btcText,
-            vaultText = vaultText,
-            onVaultClick = { showVaultInfo = true },
-            showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
-            onDeposit = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
-            onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }
-        )
-        Spacer(modifier = Modifier.height(SectionGap))
+    Column(modifier = Modifier.fillMaxWidth()) {
         SectionHeader("Holdings")
         Spacer(modifier = Modifier.height(8.dp))
         if (!tradingDataLoaded) {
@@ -1669,7 +1628,6 @@ fun PortfolioScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit) {
                 "Settled markets will show here."
             )
         }
-        Spacer(modifier = Modifier.height(32.dp))
     }
     if (showVaultInfo) {
         VaultInfoDialog(onDismiss = { showVaultInfo = false })
@@ -3296,12 +3254,11 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
 }
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onOpenPortfolio: () -> Unit = {}) {
+fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val balance by vm.balance.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
-    val orders by vm.orders.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
@@ -3393,15 +3350,8 @@ fun WalletScreen(vm: AppViewModel, onOpenPortfolio: () -> Unit = {}) {
                     fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
-                onClick = onOpenPortfolio,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text("Portfolio", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
+            Spacer(modifier = Modifier.height(SectionGap))
+            WalletPositionsSection(vm, onBrowseMarkets)
             Spacer(modifier = Modifier.height(SectionGap))
             SectionHeader("Wallet link")
             Spacer(modifier = Modifier.height(8.dp))
@@ -3563,23 +3513,6 @@ fun WalletScreen(vm: AppViewModel, onOpenPortfolio: () -> Unit = {}) {
                         }
                     }
                 }
-            }
-            Spacer(modifier = Modifier.height(SectionGap))
-            SectionHeader("Transactions")
-            Spacer(modifier = Modifier.height(8.dp))
-            if (!tradingDataLoaded) {
-                LoadingRow("Loading transactions")
-            } else if (orders.isNotEmpty()) {
-                for (order in orders.take(5)) {
-                    OrderRow(order, home.markets.find { m -> m.outcomes.any { it.tokenId == order.tokenId } })
-                    HorizontalDivider(color = c.border)
-                }
-            } else {
-                DesignedEmptyState(
-                    Icons.Filled.History,
-                    "No transactions yet",
-                    "Deposits, withdrawals and settled trades will show here."
-                )
             }
             Spacer(modifier = Modifier.height(32.dp))
             TextAction("Log out", onClick = { showSignOutConfirm = true }, color = c.ask, fillWidth = true)
