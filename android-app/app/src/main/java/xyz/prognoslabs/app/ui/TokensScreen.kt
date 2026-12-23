@@ -206,6 +206,50 @@ private fun TokenTerminal(onBack: () -> Unit) {
             ) {
                 Text("Chart opens at launch", color = c.grey, fontSize = 15.sp)
             }
+            Spacer(Modifier.height(18.dp))
+            var tab by remember { mutableStateOf("Trades") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf("Trades", "Chat", "Holders").forEach { name ->
+                    val picked = tab == name
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                if (picked) c.primary else c.surface2,
+                                RoundedCornerShape(20.dp)
+                            )
+                            .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
+                            .padding(horizontal = 18.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            name,
+                            color = if (picked) c.onPrimary else c.grey,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            when (tab) {
+                "Trades" -> {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        Text("Time", color = c.grey, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("Type", color = c.grey, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("Amount", color = c.grey, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text("Price", color = c.grey, fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    HorizontalDivider(color = c.border)
+                    Spacer(Modifier.height(28.dp))
+                    Text("No trades yet", color = c.grey, fontSize = 15.sp)
+                }
+                "Chat" -> Text("No messages yet", color = c.grey, fontSize = 15.sp)
+                else -> Text("No holders yet", color = c.grey, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(16.dp))
         }
         Row(
             modifier = Modifier
