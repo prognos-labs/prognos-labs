@@ -57,4 +57,21 @@ class V1165Test {
         assertTrue(main.contains("Link wallet: use your own wallet."))
         assertTrue(main.contains("Create wallet: embedded wallet coming soon."))
     }
+
+    @Test fun settingsWordsFewClear() {
+        val screens = source("ui/Screens.kt")
+        assertTrue(screens.contains("\"Points\""))
+        assertTrue(screens.contains("$10 = 1 point"))
+        assertTrue(screens.contains("$100 = 1 point"))
+        assertFalse(screens.contains("PROGNOS POINTS"))
+        assertFalse(screens.contains("Points are earned on filled trades only"))
+        val card = source("ui/ReferralCard.kt")
+        assertTrue(card.contains("\"Referral\""))
+        assertTrue(card.contains("\"Link wallet\""))
+        assertTrue(card.contains("\"Copy\""))
+        assertTrue(card.contains("\"Share\""))
+        assertFalse(card.contains("Share your link. You earn"))
+        assertFalse(card.contains("Points carry no cash value"))
+        assertFalse(card.contains("Connect wallet"))
+    }
 }

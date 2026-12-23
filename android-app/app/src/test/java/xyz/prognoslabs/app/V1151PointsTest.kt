@@ -305,17 +305,11 @@ class V1151PointsTest {
         // v1.1.52: shortened explainer, same line count.
         assertTrue(screens.contains("Daily PnL, Lagos day. Refreshes as trades settle."))
         assertTrue(screens.contains("Tied traders share a rank. First to the figure is listed first."))
-        assertTrue(screens.contains("\"PROGNOS POINTS\""))
-        assertTrue(screens.contains("Your trades: 1 point for every $10 filled."))
-        assertTrue(screens.contains("Your trades: 1 point for every $10 filled."))
-        assertTrue(screens.contains("traded towards your next point"))
-        assertTrue(screens.contains("Part amounts carry over."))
-        assertTrue(screens.contains("\"TRADED IN TOTAL\""))
-        assertTrue(screens.contains("\"FILLED TRADES\""))
-        assertTrue(screens.contains("\"POINTS THIS WEEK\""))
-        assertTrue(screens.contains("\"RECENT POINTS\""))
-        assertTrue(screens.contains("Filled trades only"))
-        assertTrue(screens.contains("Points are earned on filled trades only. An order that does not fill earns nothing."))
+        assertTrue(screens.contains("\"Points\""))
+        assertTrue(screens.contains("$10 = 1 point"))
+        assertTrue(screens.contains("$100 = 1 point"))
+        assertFalse(screens.contains("Points are earned on filled trades only"))
+        assertFalse(screens.contains("Link a wallet to start earning points"))
     }
 
     @Test

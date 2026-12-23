@@ -194,10 +194,10 @@ class PointsUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             setPoints(PointsUiState.Content(samplePoints()))
-            composeRule.onAllNodesWithText("$6 to go").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("$10 = 1 point").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("PROGNOS POINTS").assertIsDisplayed()
+        composeRule.onNodeWithText("Points").assertIsDisplayed()
         composeRule.onNodeWithText("128").assertIsDisplayed()
         capture("app-profile-light.png")
         switchToDarkFromSettings()

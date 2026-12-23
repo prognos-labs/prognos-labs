@@ -124,7 +124,7 @@ class V1159Test {
     @Test fun referralSourceCoversEntryCopyShareStats() {
         assertTrue(source("ui/Screens.kt").contains("Referral"))
         val card = source("ui/ReferralCard.kt")
-        assertTrue(card.contains("Referral link copied"))
+        assertTrue(card.contains("\"Copied\""))
         assertTrue(card.contains("no cash value"))
         assertTrue(card.contains("shareReferralLink"))
         val api = source("data/TradingApi.kt")

@@ -29,13 +29,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.prognoslabs.app.data.fmtUsdWhole
 
-/**
- * The referral card (v1.1.56), under the points card. Copy and
- * share use the link the server sent. Stats are the server
- * figures, and recent rows stay masked as sent.
- */
+/** Settings referral: link, Copy, Share. Few clear words only. */
 @Composable
 fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit, onConnect: () -> Unit = {}) {
     val c = appColors()
@@ -45,147 +40,50 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit, onConnect: () -> U
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = c.surface),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(CardRadius),
         border = BorderStroke(1.dp, c.border),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            Text(
-                "Your referral link",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = c.ink
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                "Share your link. You earn 1 referral point for every \$100 your referrals trade, on filled trades only. Points carry no cash value.",
-                fontSize = 14.sp,
-                color = c.grey
-            )
+            Text("Referral", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Spacer(modifier = Modifier.height(14.dp))
             when (state) {
-                is ReferralUiState.Loading -> Text(
-                    "Loading your link.", fontSize = 14.sp, color = c.grey
-                )
-                is ReferralUiState.NotLinked -> Text(
-                    "Link a wallet to get your referral link.",
-                    fontSize = 14.sp, color = c.grey
-                )
-                is ReferralUiState.Error -> {
-                    Text(
-                        "Your referral link could not be loaded. Check your connection and try again.",
-                        fontSize = 14.sp, color = c.grey
-                    )
-                    TextAction("Try again", onClick = onRetry, center = false)
-                }
+                is ReferralUiState.Loading -> Text("Loading", fontSize = 15.sp, color = c.grey)
+                is ReferralUiState.NotLinked -> Button(
+                    onClick = onConnect,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
+                ) { Text("Link wallet", fontWeight = FontWeight.Bold) }
+                is ReferralUiState.Error -> TextAction("Try again", onClick = onRetry, center = false)
                 is ReferralUiState.Content -> {
-                    val data = state.data
-                    Text(
-                        data.link,
-                        fontSize = 13.sp,
-                        fontFamily = PrognosMonoFamily,
-                        color = c.ink
-                    )
-                Spacer(Modifier.height(10.dp))
-                Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp)) {
-                    Text("Connect wallet", fontWeight = FontWeight.Bold)
-                }
+                    Text(state.data.link, fontSize = 13.sp, fontFamily = PrognosMonoFamily, color = c.ink)
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
-                            onClick = {
-                                clipboard.setText(AnnotatedString(data.link))
-                                copied = true
-                            },
+                            onClick = { clipboard.setText(AnnotatedString(state.data.link)); copied = true },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
-                        ) {
-                            Text(
-                                if (copied) "Referral link copied" else "Copy",
-                                fontWeight = FontWeight.Bold, fontSize = 14.sp
-                            )
-                        }
+                        ) { Text(if (copied) "Copied" else "Copy", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                         Button(
                             onClick = {
                                 val send = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        data.link
-                                    )
+                                    putExtra(Intent.EXTRA_TEXT, state.data.link)
                                 }
-                                context.startActivity(
-                                    Intent.createChooser(send, "Share your Prognos Labs link")
-                                )
+                                context.startActivity(Intent.createChooser(send, "Share"))
                             },
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = c.primary,
-                                contentColor = c.onPrimary
-                            )
-                        ) {
-                            Text("Share", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    ReferralStatRow(
-                        "Link opens", data.clicks.toString(),
-                        "Registered", data.registered.toString()
-                    )
-                    ReferralStatRow(
-                        "Linked wallets", data.joined.toString(),
-                        "Traded", data.traded.toString()
-                    )
-                    ReferralStatRow(
-                        "Referral volume", fmtUsdWhole(data.referredVolume),
-                        "Referral points", data.referralPoints.toString()
-                    )
-                    if (data.recent.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Text(
-                            "RECENT REFERRALS",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.4.sp,
-                            color = c.ink
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        for (row in data.recent) {
-                            Text(
-                                row, fontSize = 14.sp, color = c.grey,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            )
-                        }
+                            colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
+                        ) { Text("Share", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun ReferralStatRow(
-    leftLabel: String, leftValue: String,
-    rightLabel: String, rightValue: String
-) {
-    val c = appColors()
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(leftValue, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
-            Text(leftLabel, fontSize = 12.sp, color = c.grey)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(rightValue, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
-            Text(rightLabel, fontSize = 12.sp, color = c.grey)
-        }
-    }
-}
-
 
 /** Opens the system share sheet with the exact referral link. */
 fun shareReferralLink(context: android.content.Context, link: String) {

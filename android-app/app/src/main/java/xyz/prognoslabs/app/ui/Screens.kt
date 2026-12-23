@@ -100,19 +100,13 @@ import xyz.prognoslabs.app.BuildConfig
 import xyz.prognoslabs.app.data.AppConfig
 import xyz.prognoslabs.app.data.BoardRow
 import xyz.prognoslabs.app.data.DisplayCurrency
-import xyz.prognoslabs.app.data.PointsData
 import xyz.prognoslabs.app.data.isOpenOrderStatus
-import xyz.prognoslabs.app.data.RecentPoint
 import xyz.prognoslabs.app.data.assetCodeForMarketTitle
-import xyz.prognoslabs.app.data.fmtUsdWhole
 import xyz.prognoslabs.app.data.formatPnl
 import xyz.prognoslabs.app.data.formatPnlPct
 import xyz.prognoslabs.app.data.boardDisplayName
 import xyz.prognoslabs.app.data.handleForName
 import xyz.prognoslabs.app.data.ownStandingText
-import xyz.prognoslabs.app.data.pointsDeltaText
-import xyz.prognoslabs.app.data.pointsProgressFraction
-import xyz.prognoslabs.app.data.recentPointDateText
 import xyz.prognoslabs.app.data.tradingSinceText
 import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.MarketFilter
@@ -1853,354 +1847,41 @@ fun SettingsDropDownRow(
     }
 }
 
-/**
- * The profile points area (v1.1.51, variant A): the Prognos
- * Points card with the carry progress, the traded stats row,
- * recent points from filled trades, and the filled-only note.
- */
+/** Settings points: few clear words only. */
 @Composable
 fun ProfilePointsSection(state: PointsUiState, onRetry: () -> Unit) {
     val c = appColors()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = c.surface),
-            shape = RoundedCornerShape(16.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(Lime, CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "PROGNOS POINTS",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.4.sp,
-                        color = c.grey
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                when (state) {
-                    is PointsUiState.Loading -> {
-                        Box(
-                            modifier = Modifier
-                                .width(120.dp)
-                                .height(44.dp)
-                                .background(c.surface2, RoundedCornerShape(8.dp))
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(14.dp)
-                                .background(c.surface2, RoundedCornerShape(6.dp))
-                        )
-                    }
-                    is PointsUiState.NotLinked -> {
-                        Text(
-                            "Link a wallet to start earning points.",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = c.ink
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            "Your trades: 1 point for every $10 filled. Referrals: 1 point for every $100 filled.",
-                            fontSize = 14.sp,
-                            color = c.grey
-                        )
-                    }
-                    is PointsUiState.Error -> {
-                        Text(
-                            "Your points could not be loaded. Check your connection and try again.",
-                            fontSize = 14.sp,
-                            color = c.grey
-                        )
-                        TextAction("Try again", onClick = onRetry, center = false)
-                    }
-                    is PointsUiState.Content -> PointsCardBody(data = state.data)
-                }
-            }
-        }
-        if (state is PointsUiState.Content) {
-            val data = state.data
-            Spacer(modifier = Modifier.height(20.dp))
-            PointsStatsRow(data = data)
-            Spacer(modifier = Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    "RECENT POINTS",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.4.sp,
-                    color = c.ink
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(c.border)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text("Filled trades only", fontSize = 12.sp, color = c.grey)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            if (data.recent.isEmpty()) {
-                Text(
-                    "No points yet. Your first filled trade earns points here.",
-                    fontSize = 14.sp,
-                    color = c.grey,
-                    modifier = Modifier.padding(vertical = 10.dp)
-                )
-            } else {
-                for ((index, recent) in data.recent.withIndex()) {
-                    if (index > 0) HorizontalDivider(color = c.border)
-                    RecentPointRow(recent = recent)
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            "Points are earned on filled trades only. An order that does not fill earns nothing.",
-            fontSize = 13.sp,
-            color = c.grey
-        )
+    val total = when (state) {
+        is PointsUiState.Content -> state.data.pointsTotal.toString()
+        is PointsUiState.Loading -> "-"
+        else -> "0"
     }
-}
-
-/** The points card body: the big total, the earn line, the
- * carry progress and the carry-over note. */
-@Composable
-private fun PointsCardBody(data: PointsData) {
-    val c = appColors()
-    Row(verticalAlignment = Alignment.Bottom) {
-        Text(
-            data.pointsTotal.toString(),
-            fontSize = 56.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = c.ink
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            if (data.pointsTotal == 1) "point" else "points",
-            fontSize = 16.sp,
-            color = c.grey,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
-    }
-    Spacer(modifier = Modifier.height(8.dp))
-    Text(
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
-                append("Your trades: 1 point for every $10 filled.")
-            }
-            append(" Referrals: 1 point for every $100 filled.")
-        },
-        fontSize = 15.sp,
-        color = c.grey
-    )
-    Spacer(modifier = Modifier.height(18.dp))
-    val fraction = pointsProgressFraction(data.carryUsdt, data.toGoUsdt)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .background(if (c.isDark) c.surface2 else c.border, RoundedCornerShape(3.dp))
-            .semantics {
-                contentDescription = fmtUsdWhole(data.carryUsdt) +
-                    " traded towards your next point, " + fmtUsdWhole(data.toGoUsdt) + " to go"
-            }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = c.surface),
+        shape = RoundedCornerShape(CardRadius),
+        border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .height(6.dp)
-                .background(pointsAccent(c), RoundedCornerShape(3.dp))
-        )
-    }
-    Spacer(modifier = Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
-                    append(fmtUsdWhole(data.carryUsdt))
-                }
-                append(" traded towards your next point")
-            },
-            fontSize = 13.sp,
-            color = c.grey,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            fmtUsdWhole(data.toGoUsdt) + " to go",
-            fontSize = 13.sp,
-            color = c.grey
-        )
-    }
-    Spacer(modifier = Modifier.height(14.dp))
-    val carryValue = data.carryUsdt.trim().toDoubleOrNull() ?: 0.0
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                if (c.isDark) Color(0xFF232B12) else Color(0xFFF1F6DE),
-                RoundedCornerShape(12.dp)
-            )
-            .border(
-                1.dp,
-                if (c.isDark) Color(0xFF3A4A1C) else Color(0xFFD9E8B4),
-                RoundedCornerShape(12.dp)
-            )
-            .padding(14.dp)
-    ) {
-        Row {
-            Box(
-                modifier = Modifier
-                    .padding(top = 5.dp)
-                    .size(8.dp)
-                    .background(Lime, CircleShape)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
-                        append("Part amounts carry over.")
-                    }
-                    if (carryValue > 0) {
-                        append(" " + fmtUsdWhole(data.carryUsdt) + " of your next $10 is already traded.")
-                    } else {
-                        append(" Every part amount counts towards your next point.")
-                    }
-                },
-                fontSize = 14.sp,
-                color = c.grey
-            )
-        }
-    }
-}
-
-/** The three traded stats under the points card. */
-@Composable
-private fun PointsStatsRow(data: PointsData) {
-    val c = appColors()
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = c.border)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            PointsStat(
-                value = fmtUsdWhole(data.tradedTotal),
-                label = "TRADED IN TOTAL",
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(36.dp)
-                    .background(c.border)
-            )
-            PointsStat(
-                value = data.filledTrades.toString(),
-                label = "FILLED TRADES",
-                modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(36.dp)
-                    .background(c.border)
-            )
-            PointsStat(
-                value = data.pointsThisWeek.toString(),
-                label = "POINTS THIS WEEK",
-                modifier = Modifier.weight(1f)
-            )
-        }
-        HorizontalDivider(color = c.border)
-    }
-}
-
-@Composable
-private fun PointsStat(value: String, label: String, modifier: Modifier = Modifier) {
-    val c = appColors()
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.8.sp,
-            color = c.grey,
-            textAlign = TextAlign.Center
-        )
-    }
-}
-
-/** One recent points row: the market, the date, the traded
- * amount and the points it earned. */
-@Composable
-private fun RecentPointRow(recent: RecentPoint) {
-    val c = appColors()
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val code = assetCodeForMarketTitle(recent.marketTitle)
-        if (code != null) {
-            AssetLogo(code, 36)
-        } else {
-            TraderAvatar(name = recent.marketTitle)
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                recent.marketTitle,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = c.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            val date = recentPointDateText(recent.atEpochSec)
-            if (date.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(date, fontSize = 13.sp, color = c.grey)
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Points", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                Text(total, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
             }
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(
-                fmtUsdWhole(recent.amount) + " traded",
-                fontSize = 13.sp,
-                color = c.grey
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                pointsDeltaText(recent.pointsDelta),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = PrognosMonoFamily,
-                color = pointsAccent(c)
-            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text("Trades", fontSize = 15.sp, color = c.grey, modifier = Modifier.weight(1f))
+                Text("$10 = 1 point", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text("Referrals", fontSize = 15.sp, color = c.grey, modifier = Modifier.weight(1f))
+                Text("$100 = 1 point", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            }
+            if (state is PointsUiState.Error) {
+                Spacer(modifier = Modifier.height(10.dp))
+                TextAction("Try again", onClick = onRetry, center = false)
+            }
         }
     }
 }
@@ -2305,14 +1986,7 @@ fun SettingsScreen(
             onRetry = { vm.retryLeaderboardAndPoints() }
         )
         Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { vm.requestWalletConnect("referral") },
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Referral", fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Text("›", color = Muted, fontSize = 20.sp)
-            }
-            ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onConnect = { vm.requestWalletConnect("referral") })
+ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onConnect = { vm.requestWalletConnect("referral") })
         Spacer(modifier = Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
