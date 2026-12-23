@@ -372,7 +372,8 @@ fun registrationCompleteNotice(email: String, passwordPresent: Boolean): String 
  */
 fun otpScreenMessage(email: String, purpose: String): String = when (purpose) {
     "login" -> "A 6-digit code was sent to $email. Enter it to sign in. " +
-        "No code after a minute? Check spam, then send a new code."
+        "No code after a minute? Check spam, then send a new code. " +
+        "If it still does not arrive, email delivery is down. Try again later."
     "reset" -> "If an account exists for $email, a 6-digit code is on its way. " +
         "Enter it to reset your password. No code after a minute? Check spam, or create an account."
     else -> "If $email needs verification, a 6-digit code is on its way. " +
