@@ -56,7 +56,7 @@ class V1115Test {
         // with Header placement, through TabScreenHeaderMic;
         // screens with no tab bar keep the direct button.
         val gated = Regex("TabScreenHeaderMic\\(vm[,)]").findAll(screens).count()
-        assertEquals("Four tab screens must carry the gated header mic", 4, gated)
+        assertEquals("Three tab screens must carry the gated header mic", 3, gated)
         val count = screens.split("VoiceMicHeaderButton(onClick = { vm.onMicTapped() })").size - 1
         assertEquals("No header mic button anywhere", 0, count)
     }

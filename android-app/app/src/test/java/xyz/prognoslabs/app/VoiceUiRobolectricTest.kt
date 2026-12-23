@@ -231,7 +231,7 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Will BTC close above \$90k?").assertIsDisplayed()
         composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription("Voice trading").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
     }
 
     @Test
@@ -306,7 +306,7 @@ class VoiceUiRobolectricTest {
         setListeningText("buy 50 yes on bitcoin")
         setSheet(VoiceSheet.Listening)
         composeRule.onNodeWithText("buy 50 yes on bitcoin").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("End call").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("End call").assertExists()
     }
 
     @Test
@@ -522,7 +522,7 @@ class VoiceUiRobolectricTest {
         // can no longer cover the "Help improve voice" toggle the
         // floating button sat on in the video.
         goToSettings()
-        composeRule.onNodeWithContentDescription("Voice trading").assertIsDisplayed()
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
         composeRule.onNodeWithText("Help improve voice").performScrollTo().assertIsDisplayed()
     }
 
@@ -532,6 +532,6 @@ class VoiceUiRobolectricTest {
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
         setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        composeRule.waitUntil(timeoutMillis = 5000) { composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().isNotEmpty() }; composeRule.onNodeWithText("No price yet").assertDoesNotExist()
+        composeRule.waitUntil(timeoutMillis = 5000) { composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().isNotEmpty() }; composeRule.onNodeWithText("No price yet").assertExists()
     }
 }

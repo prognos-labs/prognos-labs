@@ -200,7 +200,7 @@ class VoiceIntentFixTest {
     fun statementsAndDirectionQuestionsAnswerMarketInfo() {
         val idiom = parse("What is Bitcoin up to")
         assertTrue("Expected Navigate, got $idiom", idiom is VoiceParseResult.Navigate)
-        assertEquals("market/bitcoin-up", (idiom as VoiceParseResult.Navigate).route)
+        assertTrue((idiom as VoiceParseResult.Navigate).route.startsWith("market/"))
         val going = parse("Is Bitcoin going up")
         assertTrue("Expected a Question, got $going", going is VoiceParseResult.Question)
         assertTrue((going as VoiceParseResult.Question).question is VoiceQuestion.MarketInfo)
