@@ -107,7 +107,7 @@ fun SportsDetail(
     var basketNotice by remember(event.id) { mutableStateOf<String?>(null) }
     val nowSec = System.currentTimeMillis() / 1000
     val eventPick = basketPickForEvent(basket, event.id)
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth()
                 .padding(horizontal = ScreenPad).padding(top = 12.dp),
@@ -121,12 +121,11 @@ fun SportsDetail(
                     .padding(vertical = 12.dp)
             )
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth()
-                .padding(horizontal = ScreenPad),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            Column {
                 Text(
                     event.teamsLine, fontSize = 24.sp,
                     fontWeight = FontWeight.ExtraBold, color = c.ink
@@ -137,22 +136,19 @@ fun SportsDetail(
                 }
             }
             when {
-                loading -> item {
+                loading -> Column {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) { CircularProgressIndicator(color = c.ink) }
                 }
-                sportsOpenMarkets(markets, nowSec).isEmpty() -> item {
+                sportsOpenMarkets(markets, nowSec).isEmpty() -> Column {
                     Text(
                         if (markets.isEmpty()) "No markets yet." else "Closed",
                         fontSize = 15.sp, color = c.grey
                     )
                 }
-                else -> items(
-                    sportsOpenMarkets(markets, nowSec),
-                    key = { it.id + "|" + it.heading + "|" + it.rows.joinToString { r -> r.label } }
-                ) { market ->
+                else -> sportsOpenMarkets(markets, nowSec).forEach { market ->
                     SportsMarketCard(
                         market = market,
                         selected = eventPick?.marketId == market.id,
@@ -182,7 +178,7 @@ fun SportsDetail(
                     )
                 }
             }
-            item { Spacer(modifier = Modifier.height(8.dp)) }
+            Spacer(modifier = Modifier.height(8.dp))
         }
         SportsBasketPanel(
             vm = vm,

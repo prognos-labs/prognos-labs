@@ -22,8 +22,8 @@ class V1115Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(74, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.64", BuildConfig.VERSION_NAME)
+        assertEquals(75, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.65", BuildConfig.VERSION_NAME)
     }
 
     // ---- Fix 1: the mic is a header button, never floating ----
@@ -58,7 +58,7 @@ class V1115Test {
         val gated = Regex("TabScreenHeaderMic\\(vm[,)]").findAll(screens).count()
         assertEquals("Four tab screens must carry the gated header mic", 4, gated)
         val count = screens.split("VoiceMicHeaderButton(onClick = { vm.onMicTapped() })").size - 1
-        assertEquals("Three pushed screens plus the gated helper carry the header mic button", 4, count)
+        assertEquals("No header mic button anywhere", 0, count)
     }
 
     @Test

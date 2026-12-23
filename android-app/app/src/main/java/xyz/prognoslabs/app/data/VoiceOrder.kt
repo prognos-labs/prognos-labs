@@ -2321,6 +2321,11 @@ private fun parseVoiceUtteranceInLanguage(
             if (candidates.isEmpty()) {
                 return VoiceParseResult.AskAgain(fill(vocab.answerNoMarketOpen, "asset" to namedAsset))
             }
+            // v1.1.65: "Buy Bitcoin" opens the Bitcoin market.
+            // Voice never trades; tap confirm is on that screen.
+            if (containsAnyWord(lower, vocab.buyVerbs)) {
+                return VoiceParseResult.Navigate("market/" + candidates.first().id, namedAsset)
+            }
             return VoiceParseResult.AskAgain(
                 vocab.askSide,
                 PendingDisambiguation(
@@ -2603,6 +2608,17 @@ private fun parseVoiceQuestion(
     val mention = assetMention(text)
     val currentMarket = currentMarketId?.let { id -> markets.find { it.id == id } }
     val mentionedMarket = mention?.first?.let { code -> markets.firstOrNull { it.asset == code } }
+
+    // v1.1.65: "What is Bitcoin" opens the Bitcoin market.
+    // It was refused as out of scope. Price questions keep
+    // the price answer below.
+    if (mention != null && mentionedMarket != null &&
+        !containsAnyWord(lower, vocab.priceWords) &&
+        (lower.contains("what is") || lower.contains("what's") ||
+            containsAnyWord(lower, tellAboutPhrases(language)))
+    ) {
+        return VoiceParseResult.Navigate("market/" + mentionedMarket.id, mention.first)
+    }
 
     // Greetings are split: a plain hello gets a plain hello back,
     // "how are you" gets its own answer. A plain "hello" never gets

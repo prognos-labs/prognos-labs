@@ -563,11 +563,7 @@ fun QuickAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: St
  */
 @Composable
 private fun TabScreenHeaderMic(vm: AppViewModel, leadingGap: Boolean = false) {
-    val micPosition by vm.micPosition.collectAsState()
-    if (micPosition == MicPosition.HEADER) {
-        if (leadingGap) Spacer(modifier = Modifier.width(8.dp))
-        VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
-    }
+    // v1.1.65: one mic only, bottom centre. No header mic.
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -606,7 +602,8 @@ fun DashboardScreen(
     }
     LaunchedEffect(Unit) { vm.onDashboardEntered() }
 
-    Column(modifier = Modifier.fillMaxSize().background(c.background)) {
+    // v1.1.65: whole Home scrolls, header to last market.
+    Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState())) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -715,7 +712,7 @@ fun DashboardScreen(
                     modifier = Modifier.size(48.dp).background(c.surface2, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Filled.Mic, contentDescription = null, tint = c.accentText, modifier = Modifier.size(24.dp))
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.accentText, modifier = Modifier.size(24.dp))
                 }
                 Spacer(modifier = Modifier.width(14.dp))
                 Column {
@@ -739,16 +736,16 @@ fun DashboardScreen(
         }
         MarketCategoryToggle(selected = category, onSelect = { category = it })
         Spacer(modifier = Modifier.height(12.dp))
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             if (category == MarketCategory.SPORTS) {
                 SportsSection(vm)
             } else if (home.loading && home.markets.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = c.ink)
                 }
             } else if (home.error && home.markets.isEmpty()) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().height(240.dp).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -761,26 +758,20 @@ fun DashboardScreen(
                     ) { Text("Try again") }
                 }
             } else {
-                PullToRefreshBox(
-                    isRefreshing = home.loading,
-                    onRefresh = { vm.refreshAll() },
-                    modifier = Modifier.fillMaxSize()
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(cryptoMarkets(home.markets), key = { it.id }) { m ->
-                            MarketRow(
-                                market = m,
-                                starred = watchIds.contains(m.id),
-                                onStar = { vm.toggleWatch(m.id) },
-                                onClick = { onOpenMarket(m.id) },
-                                chg24 = tickerChg[m.asset]
-                            )
-                        }
-                        item { Spacer(modifier = Modifier.height(16.dp)) }
+                    cryptoMarkets(home.markets).forEach { m ->
+                        MarketRow(
+                            market = m,
+                            starred = watchIds.contains(m.id),
+                            onStar = { vm.toggleWatch(m.id) },
+                            onClick = { onOpenMarket(m.id) },
+                            chg24 = tickerChg[m.asset]
+                        )
                     }
+                    Spacer(modifier = Modifier.height(16.dp))
                 }
             }
         }
@@ -1272,7 +1263,8 @@ fun MarketsScreen(
     val sectorLabel = if (sector == "all") "All assets" else sectors.find { it.first == sector }?.second ?: "All assets"
 
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-    Column(modifier = Modifier.fillMaxSize()) {
+    // v1.1.65: whole Markets page scrolls.
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         // v1.1.15: the mic is a header button in the layout, never
         // a floating button over the rows. The header sits above
         // the loading and error gates, like the dashboard header,
@@ -1294,14 +1286,14 @@ fun MarketsScreen(
             return@Column
         }
         if (home.loading && home.markets.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.ink)
             }
             return@Column
         }
         if (home.error && home.markets.isEmpty()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxWidth().height(240.dp).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -1317,16 +1309,11 @@ fun MarketsScreen(
             }
             return@Column
         }
-        PullToRefreshBox(
-            isRefreshing = home.loading,
-            onRefresh = { vm.refreshAll() },
-            modifier = Modifier.fillMaxSize()
-        ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad),
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
+            Column {
                 Spacer(modifier = Modifier.height(12.dp))
                 // Preview: search field, bg #F4F4F0, radius 14, min-height 44.
                 OutlinedTextField(
@@ -1440,7 +1427,7 @@ fun MarketsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
             if (displayed.isEmpty()) {
-                item {
+                Column {
                     Spacer(modifier = Modifier.height(24.dp))
                     DesignedEmptyState(
                         Icons.Filled.Search,
@@ -1449,7 +1436,7 @@ fun MarketsScreen(
                     )
                 }
             } else {
-                items(displayed, key = { it.id }) { m ->
+                displayed.forEach { m ->
                     MarketRow(
                         market = m,
                         starred = watchIds.contains(m.id),
@@ -1458,7 +1445,7 @@ fun MarketsScreen(
                         chg24 = tickerChg[m.asset]
                     )
                 }
-                item {
+                Column {
                     Spacer(modifier = Modifier.height(16.dp))
                     if (remainingCount(visible.size, shown) > 0) {
                         OutlinedButton(
@@ -1485,8 +1472,7 @@ fun MarketsScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
             }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
-        }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
     }
@@ -1710,7 +1696,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onOpenMarket: (Str
             Text("Notifications", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
             // No tab bar on this screen: this header mic is the
             // one mic in both placements (v1.1.52).
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.65: no header mic; bottom centre mic only.
         }
         Spacer(modifier = Modifier.height(16.dp))
         // v1.1.54: user set BTC and ETH alerts plus automatic round
@@ -2263,7 +2249,7 @@ fun SettingsScreen(
             // No tab bar on this screen: this header mic is the
             // one mic in both placements (v1.1.52).
             Spacer(modifier = Modifier.weight(1f))
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.65: no header mic; bottom centre mic only.
         }
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -2688,65 +2674,13 @@ if (showLanguagePicker) {
                 // Tab bar is the centred raised button; Header is
                 // the button at the top of each tab screen. Both
                 // open the same voice flow.
-                Text("Microphone position", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
+                Text("Voice", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    "One mic at a time: the centred button in the tab bar, or the button in the header. Screens without a tab bar show the mic in the header.",
+                    "Tap the mic at the bottom centre to speak.",
                     fontSize = 13.sp,
                     color = c.grey
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MicPosition.entries.forEach { option ->
-                        val picked = option == micPosition
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (picked) Lime.copy(alpha = 0.30f) else Color.Transparent)
-                                .border(
-                                    1.dp,
-                                    if (picked) Color.Transparent else c.border,
-                                    RoundedCornerShape(12.dp)
-                                )
-                                .semantics { this.selected = picked }
-                                .clickable(
-                                    role = Role.Button,
-                                    onClickLabel = "Microphone position: " + option.label
-                                ) { vm.setMicPosition(option) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = option.label,
-                                fontSize = 15.sp,
-                                fontWeight = if (picked) FontWeight.Bold else FontWeight.SemiBold,
-                                color = c.ink,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (picked) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(CircleShape)
-                                        .background(Lime),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = Color(0xFF111111),
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = c.border)
                 Spacer(modifier = Modifier.height(12.dp))
@@ -3131,13 +3065,13 @@ fun SportsSection(vm: AppViewModel) {
     }
     when {
         sports.loading && sports.events.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = c.ink)
             }
         }
         sports.error && sports.events.isEmpty() -> {
             Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
+                modifier = Modifier.fillMaxWidth().height(240.dp).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -3160,7 +3094,7 @@ fun SportsSection(vm: AppViewModel) {
             }
         }
         sports.events.none { sportsEventVisible(it) } -> {
-            Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Box(modifier = Modifier.fillMaxWidth().height(240.dp).padding(24.dp), contentAlignment = Alignment.Center) {
                 Text("No sports events right now.", textAlign = TextAlign.Center, color = c.grey)
             }
         }
@@ -3174,7 +3108,7 @@ fun SportsSection(vm: AppViewModel) {
                     query.isBlank() || it.teamsLine.contains(query, ignoreCase = true) ||
                         it.title.contains(query, ignoreCase = true)
                 }
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedTextField(
@@ -3214,20 +3148,25 @@ fun SportsSection(vm: AppViewModel) {
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenPad),
+            var shownCount by remember { mutableStateOf(30) }
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (shown.isEmpty()) {
-                    item { Text("No matches found.", color = c.grey, fontSize = 15.sp) }
+                    Text("No matches found.", color = c.grey, fontSize = 15.sp)
                 }
-                items(
-                    shown,
-                    key = { it.id + "|" + it.teamsLine + "|" + it.startSec }
-                ) { event ->
+                shown.take(shownCount).forEach { event ->
                     SportsEventCard(event) { vm.openSportsEvent(event) }
                 }
-                item { Spacer(modifier = Modifier.height(16.dp)) }
+                if (shown.size > shownCount) {
+                    OutlinedButton(
+                        onClick = { shownCount += 30 },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) { Text("Show more", fontWeight = FontWeight.Bold) }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
             }
             SportsBasketPanel(vm = vm)
             }
@@ -3338,7 +3277,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             // No tab bar on this screen: this header mic is the
             // one mic in both placements (v1.1.52).
             Spacer(modifier = Modifier.weight(1f))
-            VoiceMicHeaderButton(onClick = { vm.onMicTapped() })
+            // v1.1.65: no header mic; bottom centre mic only.
         }
         if (detail.loading && market == null) {
             Box(modifier = Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {

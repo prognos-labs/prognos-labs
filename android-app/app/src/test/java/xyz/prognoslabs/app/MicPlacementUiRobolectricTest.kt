@@ -197,7 +197,7 @@ class MicPlacementUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Bitcoin up in 5 min").performScrollTo().performClick()
         composeRule.waitForIdle()
-        assertTrue("Market detail keeps its header mic", onlyMicIsInHeader())
+        assertTrue("Market detail has no header mic", composeRule.onAllNodesWithContentDescription("Voice trading").fetchSemanticsNodes().isEmpty())
         capture("mic-tabbar-market-detail.png")
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitForIdle()
@@ -209,33 +209,15 @@ class MicPlacementUiRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("D").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Microphone position").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Tab bar").assertIsDisplayed()
-        composeRule.onNodeWithText("Header").assertIsDisplayed()
-        composeRule.onNodeWithText("Header").performClick()
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            vm().micPosition.value == MicPosition.HEADER
-        }
-        composeRule.onNodeWithText("Tab bar").performClick()
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            vm().micPosition.value == MicPosition.TAB_BAR
-        }
-        composeRule.onNodeWithText("Header").performClick()
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            vm().micPosition.value == MicPosition.HEADER
-        }
+        assertTrue("No microphone position picker", composeRule.onAllNodesWithText("Microphone position").fetchSemanticsNodes().isEmpty())
         capture("mic-settings.png")
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitForIdle()
-
-        // Header placement: the header mic is the one mic and
-        // the tab bar carries no mic.
-        assertTrue("Header placement puts the mic in the header", onlyMicIsInHeader())
+        assertTrue("One mic only, bottom centre", !onlyMicIsInHeader())
         capture("mic-header-home.png")
-
         composeRule.onNodeWithContentDescription("Markets").performClick()
         composeRule.waitForIdle()
-        assertTrue("Header placement puts the mic in the header", onlyMicIsInHeader())
+        assertTrue("One mic only, bottom centre", !onlyMicIsInHeader())
         capture("mic-header-market.png")
 
         // Leave the default behind for any later test.

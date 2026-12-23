@@ -38,7 +38,10 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -361,6 +364,30 @@ fun MainScaffold(vm: AppViewModel) {
     // flow, tap-to-send and prefetch are identical.
     val micPosition by vm.micPosition.collectAsState()
     Box(modifier = Modifier.fillMaxSize()) {
+    val walletChoice by vm.walletChoice.collectAsState()
+    if (walletChoice) {
+        AlertDialog(
+            onDismissRequest = { vm.dismissWalletChoice() },
+            title = { Text("Choose wallet") },
+            text = {
+                Column {
+                    Text("Link wallet: use your own wallet.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("Create wallet: embedded wallet coming soon.")
+                }
+            },
+            confirmButton = {
+                Button(onClick = { vm.chooseLinkWallet() }) { Text("Link wallet") }
+            },
+            dismissButton = {
+                Row {
+                    OutlinedButton(onClick = {}, enabled = false) { Text("Create wallet") }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(onClick = { vm.dismissWalletChoice() }) { Text("Cancel") }
+                }
+            }
+        )
+    }
     Scaffold(
         bottomBar = {
             if (showBar) {
@@ -369,7 +396,7 @@ fun MainScaffold(vm: AppViewModel) {
                     selected = tab,
                     onSelect = { goTab(it) },
                     onMic = { vm.onMicTapped() },
-                    showMic = micPosition == MicPosition.TAB_BAR
+                    showMic = true // v1.1.65: one mic only, bottom centre
                 )
             }
         }

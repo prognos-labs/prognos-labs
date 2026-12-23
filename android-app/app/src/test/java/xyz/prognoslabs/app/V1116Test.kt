@@ -87,8 +87,8 @@ class V1116Test {
 
     @Test
     fun versionIs1123() {
-        assertEquals(74, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.64", BuildConfig.VERSION_NAME)
+        assertEquals(75, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.65", BuildConfig.VERSION_NAME)
     }
 
     // ---- 1. On-device only: the built-in recognizer is gone ----
@@ -254,7 +254,7 @@ class V1116Test {
         // v1.1.15: one 40dp mic icon in the header of all 8 screens.
         // v1.1.16 keeps it: it opens the call view.
         val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
-        assertTrue("The header mic must stay", screens.contains("VoiceMicHeaderButton"))
+        assertFalse("No header mic", screens.contains("VoiceMicHeaderButton(onClick"))
         assertTrue("The header mic must open the call view", screens.contains("onMicTapped"))
     }
 

@@ -1017,6 +1017,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _link = MutableStateFlow(WalletLinkState(linkedAddress = tokens.linkedWallet))
     val link: StateFlow<WalletLinkState> = _link.asStateFlow()
+    // v1.1.65: Connect first asks Link wallet or Create wallet.
+    private val _walletChoice = MutableStateFlow(false)
+    val walletChoice: StateFlow<Boolean> = _walletChoice.asStateFlow()
+    private var walletChoiceAction: String? = null
+    private var walletChoiceBasket: String? = null
+    fun dismissWalletChoice() { _walletChoice.value = false }
+    fun chooseLinkWallet() {
+        _walletChoice.value = false
+        startWalletConnect(walletChoiceAction, walletChoiceBasket)
+    }
 
     /** URLs the UI should open in the system browser (link page). */
     private val _openBrowser = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -4157,6 +4167,18 @@ private fun restartListening() {
     }
 
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
+        // v1.1.65: no wallet yet, show the choice first.
+        // Create wallet is embedded and not live yet.
+        if (_tradingState.value !is TradingState.Ready) {
+            walletChoiceAction = pendingAction
+            walletChoiceBasket = basketAmount
+            _walletChoice.value = true
+            return
+        }
+        startWalletConnect(pendingAction, basketAmount)
+    }
+
+    private fun startWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
         when (val state = _tradingState.value) {
             is TradingState.Ready -> {
                 if (_link.value.setupNeeded) {

@@ -649,7 +649,7 @@ class V1112Test {
         val gated = Regex("TabScreenHeaderMic\\(vm[,)]").findAll(screens).count()
         assertEquals("Four tab screens must carry the gated header mic", 4, gated)
         val calls = Regex("VoiceMicHeaderButton\\(onClick").findAll(screens).count()
-        assertEquals("Three pushed screens plus the gated helper carry the header mic button", 4, calls)
+        assertEquals("No header mic button anywhere", 0, calls)
         val main = readSource(
             "app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"
         )
@@ -703,7 +703,7 @@ class V1112Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 74"))
+        assertTrue(gradle.contains("versionCode = 75"))
         assertTrue(gradle.contains("versionName = \"1.1.64\""))
     }
 }
