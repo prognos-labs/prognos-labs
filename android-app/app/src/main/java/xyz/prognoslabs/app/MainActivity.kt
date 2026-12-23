@@ -215,8 +215,8 @@ private fun PrognosBottomBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.surface)
-            .padding(top = 8.dp, bottom = 12.dp)
+            .background(c.background)
+            .padding(top = 10.dp, bottom = 10.dp)
             .navigationBarsPadding()
     ) {
         for ((index, t) in tabs.withIndex()) {
@@ -226,14 +226,14 @@ private fun PrognosBottomBar(
                 // keeps the bar height and tab slots unchanged.
                 Box(
                     modifier = Modifier
-                        .width(64.dp)
-                        .height(48.dp),
+                        .width(68.dp)
+                        .height(52.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .offset(y = (-4).dp)
-                            .size(56.dp)
+                            .offset(y = (-6).dp)
+                            .size(60.dp)
                             .background(Lime, CircleShape)
                             .clickable(
                                 role = Role.Button,
@@ -247,7 +247,7 @@ private fun PrognosBottomBar(
                             Icons.Filled.Mic,
                             contentDescription = "Voice trading",
                             tint = Color(0xFF111111),
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
@@ -266,36 +266,27 @@ private fun PrognosBottomBar(
                     ) { onSelect(t.route) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Design v2: small dot, icon, label. Active is lime.
+                Box(
+                    modifier = Modifier.size(5.dp).background(
+                        if (sel) c.accent else c.grey2.copy(alpha = 0.55f), CircleShape
+                    )
+                )
+                Spacer(modifier = Modifier.height(4.dp))
                 Icon(
                     t.icon,
                     contentDescription = t.label,
-                    tint = if (sel) c.ink else c.grey2,
-                    modifier = Modifier.size(24.dp)
+                    tint = if (sel) c.accentText else c.grey2,
+                    modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     t.label,
                     fontSize = 11.sp,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color = if (sel) c.ink else c.grey2,
+                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Normal,
+                    color = if (sel) c.accentText else c.grey2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(3.dp))
-                // Short line under the ACTIVE label only, centred.
-                // Ink in light mode, where lime on white cannot be
-                // seen; lime in dark mode.
-                Box(
-                    modifier = Modifier
-                        .size(width = 24.dp, height = 3.dp)
-                        .background(
-                            if (sel) {
-                                if (c.isDark) Lime else Color(0xFF111111)
-                            } else {
-                                Color.Transparent
-                            },
-                            RoundedCornerShape(2.dp)
-                        )
                 )
             }
         }

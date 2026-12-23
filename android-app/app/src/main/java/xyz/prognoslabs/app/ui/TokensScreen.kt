@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// v1.1.62: Tokens is a trading terminal for meme and RWA coins,
+// v1.1.63 design v2. Tokens is a trading terminal for meme and RWA coins,
 // terminal style: search, Meme / RWA tabs, token list, tap a row for
 // the terminal. Only real row is NEW / USDC, not open yet. No fake
 // coins, no fake prices.
@@ -68,16 +68,16 @@ private fun TokenList(onOpen: () -> Unit) {
             .background(c.background)
             .padding(16.dp)
     ) {
-        Text("Tokens", color = c.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Tokens", color = c.ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Search tokens", color = c.placeholder) },
+            placeholder = { Text("Search token", color = c.placeholder) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = c.surface2,
                 focusedContainerColor = c.surface2,
@@ -94,15 +94,15 @@ private fun TokenList(onOpen: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .background(
-                            if (picked) c.primary else c.surface2,
+                            if (picked) c.accent else c.surface2,
                             RoundedCornerShape(20.dp)
                         )
                         .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
-                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                        .padding(horizontal = 20.dp, vertical = 11.dp)
                 ) {
                     Text(
                         name,
-                        color = if (picked) c.onPrimary else c.grey,
+                        color = if (picked) c.onAccent else c.grey,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -122,18 +122,20 @@ private fun TokenList(onOpen: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(c.surface, RoundedCornerShape(20.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(20.dp))
                     .clickable(role = Role.Button, onClickLabel = "NEW / USDC") { onOpen() }
-                    .padding(vertical = 14.dp),
+                    .padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(Color(0xFF1E3A00), CircleShape)
+                        .background(c.accent, CircleShape)
                         .border(1.dp, c.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("?", color = c.onAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -181,11 +183,11 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(Color(0xFF1E3A00), CircleShape)
+                        .background(c.accent, CircleShape)
                         .border(1.dp, c.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("?", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("?", color = c.onAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -200,8 +202,8 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    .background(c.surface2, RoundedCornerShape(12.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(12.dp)),
+                    .background(c.surface, RoundedCornerShape(20.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Text("Chart opens at launch", color = c.grey, fontSize = 15.sp)
@@ -217,15 +219,15 @@ private fun TokenTerminal(onBack: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .background(
-                                if (picked) c.primary else c.surface2,
+                                if (picked) c.accent else c.surface2,
                                 RoundedCornerShape(20.dp)
                             )
                             .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
-                            .padding(horizontal = 18.dp, vertical = 9.dp)
+                            .padding(horizontal = 20.dp, vertical = 11.dp)
                     ) {
                         Text(
                             name,
-                            color = if (picked) c.onPrimary else c.grey,
+                            color = if (picked) c.onAccent else c.grey,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -262,8 +264,8 @@ private fun TokenTerminal(onBack: () -> Unit) {
             Button(
                 onClick = {},
                 enabled = false,
-                modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = c.surface2,
                     disabledContentColor = c.grey
@@ -272,8 +274,8 @@ private fun TokenTerminal(onBack: () -> Unit) {
             Button(
                 onClick = {},
                 enabled = false,
-                modifier = Modifier.weight(1f).height(54.dp),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f).height(56.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = c.surface2,
                     disabledContentColor = c.grey

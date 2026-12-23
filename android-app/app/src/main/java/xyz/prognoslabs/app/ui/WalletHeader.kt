@@ -88,7 +88,10 @@ fun WalletHeaderChip(
         Row(
             modifier = Modifier
                 .heightIn(min = HeaderSizes.CHIP_HEIGHT.dp)
-                .background(Panel, RoundedCornerShape(999.dp))
+                .background(
+                    if (walletState == HeaderWalletState.Disconnected) Lime else Panel,
+                    RoundedCornerShape(999.dp)
+                )
                 .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
                 .clickable {
                     when (walletState) {
@@ -100,12 +103,12 @@ fun WalletHeaderChip(
                     role = Role.Button
                     contentDescription = headerChipLabel(walletState, address, tradingBalance)
                 }
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             when (walletState) {
                 HeaderWalletState.Disconnected -> Text(
-                    "Connect", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    "Connect", color = Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 HeaderWalletState.ConnectedUnlinked -> Column {

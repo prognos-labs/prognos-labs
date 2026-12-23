@@ -28,8 +28,8 @@ class V1161Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.62", BuildConfig.VERSION_NAME)
-        assertEquals(71, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.63", BuildConfig.VERSION_NAME)
+        assertEquals(73, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authIsSimpleSignupFirst() {
@@ -68,7 +68,7 @@ class V1161Test {
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore("\n    )")
         assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
-        assertTrue(main.contains(".offset(y = (-4).dp)"))
+        assertTrue(main.contains(".offset(y = (-6).dp)"))
         assertTrue(main.contains("WalletScreen(vm"))
         assertTrue(main.contains("onOpenPortfolio"))
     }

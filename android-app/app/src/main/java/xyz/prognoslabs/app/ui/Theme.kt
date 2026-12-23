@@ -88,6 +88,11 @@ data class AppColors(
     val askTint: Color,
     /** Auth field placeholder colour. */
     val placeholder: Color,
+    /** Design v2 accent: lime, for action and active states only. */
+    val accent: Color = Lime,
+    val onAccent: Color = Color(0xFF111111),
+    /** Accent as text/icon: lime on dark, deep green on light. */
+    val accentText: Color = Color(0xFF4A6B00),
     val isDark: Boolean = false
 )
 
@@ -95,13 +100,13 @@ data class AppColors(
 // (grey 5.98:1 on white, grey2 4.83:1). The old grey2 (#9CA3AF,
 // 2.54:1) made inactive tabs and field hints unreadable.
 private val LightAppColors = AppColors(
-    background = Color(0xFFFFFFFF),
+    background = Color(0xFFF7F8F1),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFF4F4F5),
-    ink = Color(0xFF111111),
-    grey = Color(0xFF5B6472),
-    grey2 = Color(0xFF6B7280),
-    border = Color(0xFFE5E7EB),
+    surface2 = Color(0xFFEFF2E3),
+    ink = Color(0xFF14160E),
+    grey = Color(0xFF565E4A),
+    grey2 = Color(0xFF68715A),
+    border = Color(0xFFDFE5CF),
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     bid = Color(0xFF1E7D32),
@@ -114,21 +119,25 @@ private val LightAppColors = AppColors(
 // v1.1.49: dark grey2 lifted to 5.90:1 on surface, and bid/ask get
 // dark variants (9.10:1 and 7.50:1) so order-book prices and error
 // text stay readable on near-black. Pill tints go dark with them.
+// Design v2 (Daniel approved 2026-12-23): premium dark lime.
+// Near-black olive ground, soft dark cards, lime only for action
+// and active states.
 private val DarkAppColors = AppColors(
-    background = Color(0xFF0B0B0B),
-    surface = Color(0xFF161616),
-    surface2 = Color(0xFF1F1F1F),
-    ink = Color(0xFFF5F5F5),
-    grey = Color(0xFFA8B0BC),
-    grey2 = Color(0xFF8A94A3),
-    border = Color(0xFF2A2A2A),
-    primary = Color(0xFFF5F5F5),
+    background = Color(0xFF0A0B07),
+    surface = Color(0xFF161910),
+    surface2 = Color(0xFF20241A),
+    ink = Color(0xFFF6F7EE),
+    grey = Color(0xFFB4BAA3),
+    grey2 = Color(0xFF99A188),
+    border = Color(0xFF2C3122),
+    primary = Lime,
     onPrimary = Color(0xFF111111),
     bid = Color(0xFF7BC98A),
     ask = Color(0xFFF08A8A),
-    bidTint = Color(0xFF1E3325),
+    bidTint = Color(0xFF26331A),
     askTint = Color(0xFF3A2222),
-    placeholder = Color(0xFF8A94A3),
+    placeholder = Color(0xFF99A188),
+    accentText = Lime,
     isDark = true
 )
 
@@ -141,25 +150,25 @@ private val LightScheme = lightColorScheme(
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     secondary = Lime,
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF111111),
+    background = Color(0xFFF7F8F1),
+    onBackground = Color(0xFF14160E),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF111111),
-    surfaceVariant = Color(0xFFF4F4F5),
-    onSurfaceVariant = Color(0xFF5B6472),
+    onSurface = Color(0xFF14160E),
+    surfaceVariant = Color(0xFFEFF2E3),
+    onSurfaceVariant = Color(0xFF565E4A),
     error = AskRed
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Color(0xFFF5F5F5),
+    primary = Lime,
     onPrimary = Color(0xFF111111),
     secondary = Lime,
-    background = Color(0xFF0B0B0B),
-    onBackground = Color(0xFFF5F5F5),
-    surface = Color(0xFF161616),
-    onSurface = Color(0xFFF5F5F5),
-    surfaceVariant = Color(0xFF1F1F1F),
-    onSurfaceVariant = Color(0xFFA8B0BC),
+    background = Color(0xFF0A0B07),
+    onBackground = Color(0xFFF6F7EE),
+    surface = Color(0xFF161910),
+    onSurface = Color(0xFFF6F7EE),
+    surfaceVariant = Color(0xFF20241A),
+    onSurfaceVariant = Color(0xFFB4BAA3),
     error = Color(0xFFF08A8A)
 )
 

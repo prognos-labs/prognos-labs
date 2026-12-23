@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ShowChart
@@ -655,27 +656,32 @@ fun DashboardScreen(
         Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF1C1C1C) else Color(0xFF111111)),
-                shape = RoundedCornerShape(20.dp)
+                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF1A1E12) else Color(0xFF171A10)),
+                shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF333A24) else Color(0xFF2C3122))
             ) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Trading balance", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
-                    Spacer(modifier = Modifier.height(6.dp))
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text("Trading balance", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Lime)
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        if (!tradingDataLoaded) "Loading" else balanceText ?: balanceFallback,
-                        fontSize = if (balanceText != null) 32.sp else 22.sp,
+                        if (!tradingDataLoaded) "Loading" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
+                        fontSize = if (balanceText != null) 36.sp else 30.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    if (balanceText == null && tradingDataLoaded && tradingState is TradingState.NotLinked) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text("Link wallet to start", fontSize = 14.sp, color = Color.White.copy(alpha = 0.65f))
+                    }
+                    Spacer(modifier = Modifier.height(18.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
                             enabled = TradingLock.depositsOpen,
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Lime,
                                 contentColor = Color(0xFF111111),
@@ -686,14 +692,36 @@ fun DashboardScreen(
                         OutlinedButton(
                             onClick = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") },
                             enabled = TradingLock.withdrawalsOpen,
-                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = Color.White,
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
                         ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
                     }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(c.surface, RoundedCornerShape(20.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(20.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Speak to trade") { vm.onMicTapped() }
+                    .padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier.size(48.dp).background(c.surface2, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Mic, contentDescription = null, tint = c.accentText, modifier = Modifier.size(24.dp))
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column {
+                    Text("Speak to trade", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text("Say a team or coin. Tap to confirm.", fontSize = 13.sp, color = c.grey)
                 }
             }
             if (positions.isNotEmpty()) {
@@ -738,7 +766,10 @@ fun DashboardScreen(
                     onRefresh = { vm.refreshAll() },
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad)) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         items(cryptoMarkets(home.markets), key = { it.id }) { m ->
                             MarketRow(
                                 market = m,
@@ -747,7 +778,6 @@ fun DashboardScreen(
                                 onClick = { onOpenMarket(m.id) },
                                 chg24 = tickerChg[m.asset]
                             )
-                            HorizontalDivider(color = c.border)
                         }
                         item { Spacer(modifier = Modifier.height(16.dp)) }
                     }
@@ -1251,7 +1281,7 @@ fun MarketsScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad).padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Markets", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
+            Text(category.label, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
             // v1.1.52: shown only with Header placement.
             TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
@@ -1292,14 +1322,17 @@ fun MarketsScreen(
             onRefresh = { vm.refreshAll() },
             modifier = Modifier.fillMaxSize()
         ) {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             item {
                 Spacer(modifier = Modifier.height(12.dp))
                 // Preview: search field, bg #F4F4F0, radius 14, min-height 44.
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search markets", color = c.grey) },
+                    placeholder = { Text("Search coin", color = c.grey) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
@@ -1424,7 +1457,6 @@ fun MarketsScreen(
                         onClick = { onOpenMarket(m.id) },
                         chg24 = tickerChg[m.asset]
                     )
-                    HorizontalDivider(color = c.border)
                 }
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -2225,7 +2257,7 @@ fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
             Spacer(modifier = Modifier.width(12.dp))
-            Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink)
+            Text("Settings", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
             // v1.1.15: the mic is a header button in the layout,
             // never a floating button over the voice toggle.
             // No tab bar on this screen: this header mic is the
@@ -2235,8 +2267,6 @@ fun SettingsScreen(
         }
         Spacer(modifier = Modifier.height(16.dp))
 
-        SectionHeader("Profile")
-        Spacer(modifier = Modifier.height(8.dp))
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = c.surface),
@@ -3054,15 +3084,15 @@ fun MarketCategoryToggle(
             val picked = option == selected
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (picked) c.ink else c.surface)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (picked) c.accent else c.surface2)
                     .border(
                         width = 1.dp,
-                        color = if (picked) c.ink else c.border,
-                        shape = RoundedCornerShape(12.dp)
+                        color = if (picked) Color.Transparent else c.border,
+                        shape = RoundedCornerShape(999.dp)
                     )
+                    .padding(horizontal = 22.dp)
                     .semantics { this.selected = picked }
                     .clickable(
                         role = Role.Button,
@@ -3074,7 +3104,7 @@ fun MarketCategoryToggle(
                     option.label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (picked) c.background else c.ink,
+                    color = if (picked) c.onAccent else c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -3135,14 +3165,64 @@ fun SportsSection(vm: AppViewModel) {
             }
         }
         else -> {
+            var query by remember { mutableStateOf("") }
+            var liveOnly by remember { mutableStateOf(false) }
+            val nowSec = System.currentTimeMillis() / 1000
+            val shown = sports.events.filter { sportsEventVisible(it) }
+                .filter { !liveOnly || sportsEventIsLive(it, nowSec) }
+                .filter {
+                    query.isBlank() || it.teamsLine.contains(query, ignoreCase = true) ||
+                        it.title.contains(query, ignoreCase = true)
+                }
             Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
+                Spacer(modifier = Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search team or league", color = c.grey) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = c.surface2,
+                        focusedContainerColor = c.surface2,
+                        unfocusedBorderColor = c.border,
+                        focusedBorderColor = c.border,
+                        focusedTextColor = c.ink,
+                        unfocusedTextColor = c.ink
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(true to "Live", false to "All").forEach { (value, label) ->
+                        val picked = liveOnly == value
+                        Box(
+                            modifier = Modifier.heightIn(min = 44.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (picked) c.accent else c.surface2)
+                                .border(1.dp, if (picked) Color.Transparent else c.border, RoundedCornerShape(999.dp))
+                                .semantics { this.selected = picked }
+                                .clickable(role = Role.Button, onClickLabel = label) { liveOnly = value }
+                                .padding(horizontal = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (picked) c.onAccent else c.ink)
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = ScreenPad),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
+                if (shown.isEmpty()) {
+                    item { Text("No matches found.", color = c.grey, fontSize = 15.sp) }
+                }
                 items(
-                    sports.events.filter { sportsEventVisible(it) },
+                    shown,
                     key = { it.id + "|" + it.teamsLine + "|" + it.startSec }
                 ) { event ->
                     SportsEventCard(event) { vm.openSportsEvent(event) }
@@ -3161,64 +3241,38 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
     val nowSec = System.currentTimeMillis() / 1000
     val live = sportsEventIsLive(event, nowSec)
     val status = sportsStatusLabel(event, nowSec)
+    val league = event.title.substringBefore(":").trim()
+        .takeIf { it.isNotBlank() && !event.teamsLine.contains(it) }
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = event.teamsLine) { onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    event.teamsLine,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = c.ink,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    league ?: "Sports",
+                    fontSize = 13.sp, lineHeight = 17.sp, color = c.grey,
+                    modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(c.primary)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            "LIVE",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = c.onPrimary,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Box(modifier = Modifier.size(7.dp).background(Color(0xFFFF5A5A), CircleShape))
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text("LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF5A5A), maxLines = 1, softWrap = false)
+                } else if (status != null) {
+                    Text(status, fontSize = 13.sp, color = c.grey, maxLines = 1)
                 }
             }
-            val league = event.title
-                .substringBefore(":")
-                .trim()
-                .takeIf { it.isNotBlank() && !event.teamsLine.contains(it) }
-            val sub = listOfNotNull(league, status?.takeIf { !live })
-                .filter { it.isNotBlank() }
-                .joinToString("  ")
-            if (sub.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
+            val teams = if (event.teamNames.size >= 2) event.teamNames.take(2) else listOf(event.teamsLine)
+            teams.forEach { team ->
                 Text(
-                    sub,
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    color = c.grey,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    team, fontSize = 17.sp, lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold, color = c.ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
         }

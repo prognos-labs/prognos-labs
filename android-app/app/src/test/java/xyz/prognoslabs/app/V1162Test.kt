@@ -25,9 +25,9 @@ class V1162Test {
         startSec = 1000, live = live, ended = ended, matchStatus = status
     )
 
-    @Test fun versionIs1162() {
-        assertEquals("1.1.62", BuildConfig.VERSION_NAME)
-        assertEquals(72, BuildConfig.VERSION_CODE)
+    @Test fun versionIs1163() {
+        assertEquals("1.1.63", BuildConfig.VERSION_NAME)
+        assertEquals(73, BuildConfig.VERSION_CODE)
     }
 
     @Test fun rawStatusNeverShows() {

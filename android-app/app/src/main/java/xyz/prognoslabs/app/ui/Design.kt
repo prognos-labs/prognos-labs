@@ -135,9 +135,10 @@ import xyz.prognoslabs.app.model.parseNum
  * press scale on primary buttons; text contrast kept; no AI tells (no
  * beige, no italic serif, no pulsing dot).
  */
-val ScreenPad = 16.dp
-val SectionGap = 24.dp
-val CardRadius = 12.dp
+// Design v2: more air, softer cards.
+val ScreenPad = 18.dp
+val SectionGap = 28.dp
+val CardRadius = 20.dp
 
 /** Dashed border, as the approved preview draws its empty states:
  *  1.5px dashed border, 18dp radius, on a near-white surface. */
@@ -197,7 +198,7 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = c.ink)
+        Text(title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
         if (actionText != null && onAction != null) {
             Box(
                 modifier = Modifier
@@ -348,7 +349,7 @@ fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (sel) c.primary else Color.Transparent,
+                        if (sel) c.accent else Color.Transparent,
                         RoundedCornerShape(999.dp)
                     )
                     .semantics { this.selected = sel }
@@ -364,7 +365,7 @@ fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (sel) c.onPrimary else c.grey,
+                    color = if (sel) c.onAccent else c.grey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -394,7 +395,7 @@ fun FilterPills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(
-                        if (sel) c.primary else Color.Transparent,
+                        if (sel) c.accent else c.surface2,
                         RoundedCornerShape(999.dp)
                     )
                     .border(
@@ -411,7 +412,7 @@ fun FilterPills(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                     label,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (sel) c.onPrimary else c.ink,
+                    color = if (sel) c.onAccent else c.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -953,8 +954,10 @@ fun WatchlistRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(c.surface, RoundedCornerShape(20.dp))
+            .border(1.dp, c.border, RoundedCornerShape(20.dp))
             .clickable { onClick() }
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AssetLogo(market.asset, sizeDp = 36)
@@ -1027,8 +1030,8 @@ fun BalanceCard(
     val c = appColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (c.isDark) Color(0xFF1C1C1C) else Color(0xFF111111)),
-        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = if (c.isDark) Color(0xFF1A1E12) else Color(0xFF171A10)),
+        shape = RoundedCornerShape(24.dp),
         border = if (c.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
@@ -1252,12 +1255,12 @@ fun MarketRow(
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             market.question,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
             color = c.ink,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            lineHeight = 17.sp,
+            lineHeight = 20.sp,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(12.dp))
