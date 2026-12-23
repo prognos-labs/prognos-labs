@@ -25,7 +25,7 @@ import xyz.prognoslabs.app.ui.AppViewModel
 import xyz.prognoslabs.app.ui.MoneyFlowState
 import xyz.prognoslabs.app.ui.ReferralUiState
 
-/** Phone screenshots for v1.1.59 through the real MainActivity. */
+/** Phone screenshots for v1.1.60 through the real MainActivity. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -1268,52 +1268,41 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
 
     // ---- Auth (server) ----
 
-    fun signUp(name: String, email: String, password: String) {
-        // A double tap could otherwise send two codes; the server
-        // invalidates the earlier code, so the second send kills the
-        // code the user just received.
+    // v1.1.60: every auth step clears busy in finally and shows a
+    // plain error on any unexpected failure. A stuck busy flag made
+    // the login button look dead with no message.
+    private fun runAuth(block: suspend () -> String?) {
         if (_authBusy.value) return
         viewModelScope.launch {
             _authBusy.value = true
-            _authError.value = authStore.signUp(name, email, password)
-            _authBusy.value = false
+            try {
+                _authError.value = block()
+            } catch (e: Exception) {
+                _authError.value = "We could not reach the account server. Check your connection and try again."
+            } finally {
+                _authBusy.value = false
+            }
         }
+    }
+
+    fun signUp(name: String, email: String, password: String) {
+        runAuth { authStore.signUp(name, email, password) }
     }
 
     fun logIn(email: String, password: String) {
-        if (_authBusy.value) return
-        viewModelScope.launch {
-            _authBusy.value = true
-            _authError.value = authStore.logIn(email, password)
-            _authBusy.value = false
-        }
+        runAuth { authStore.logIn(email, password) }
     }
 
     fun verifyOtp(code: String) {
-        if (_authBusy.value) return
-        viewModelScope.launch {
-            _authBusy.value = true
-            _authError.value = authStore.verifyOtp(code)
-            _authBusy.value = false
-        }
+        runAuth { authStore.verifyOtp(code) }
     }
 
     fun resendOtp() {
-        if (_authBusy.value) return
-        viewModelScope.launch {
-            _authBusy.value = true
-            _authError.value = authStore.resendOtp()
-            _authBusy.value = false
-        }
+        runAuth { authStore.resendOtp() }
     }
 
     fun requestPasswordReset(email: String) {
-        if (_authBusy.value) return
-        viewModelScope.launch {
-            _authBusy.value = true
-            _authError.value = authStore.requestPasswordReset(email)
-            _authBusy.value = false
-        }
+        runAuth { authStore.requestPasswordReset(email) }
     }
 
     /** Shows the forgot-password form on the Log in screen. */
@@ -1337,13 +1326,18 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 return@launch
             }
             _authBusy.value = true
-            val err = authStore.confirmPasswordReset(newPassword)
-            _authError.value = err
-            if (err == null) {
-                _authNotice.value = "Password changed. Log in with your new password."
-                _showForgotPassword.value = false
+            try {
+                val err = authStore.confirmPasswordReset(newPassword)
+                _authError.value = err
+                if (err == null) {
+                    _authNotice.value = "Password changed. Log in with your new password."
+                    _showForgotPassword.value = false
+                }
+            } catch (e: Exception) {
+                _authError.value = "We could not reach the account server. Check your connection and try again."
+            } finally {
+                _authBusy.value = false
             }
-            _authBusy.value = false
         }
     }
 

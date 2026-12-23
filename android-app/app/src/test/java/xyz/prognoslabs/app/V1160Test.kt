@@ -1,0 +1,54 @@
+package xyz.prognoslabs.app
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import xyz.prognoslabs.app.data.otpScreenMessage
+
+class V1160Test {
+    private fun source(path: String): String {
+        val roots = listOf(
+            File("src/main/java/xyz/prognoslabs/app"),
+            File("app/src/main/java/xyz/prognoslabs/app"),
+            File("android-app/app/src/main/java/xyz/prognoslabs/app")
+        )
+        val f = roots.map { File(it, path) }.firstOrNull { it.exists() }
+        assertTrue("source $path", f != null)
+        return f!!.readText()
+    }
+
+    @Test fun versionIs1160() {
+        assertEquals("1.1.60", BuildConfig.VERSION_NAME)
+        assertEquals(70, BuildConfig.VERSION_CODE)
+    }
+
+    @Test fun authBusyAlwaysClears() {
+        val vm = source("ui/AppViewModel.kt")
+        assertTrue(vm.contains("private fun runAuth"))
+        assertTrue(vm.contains("finally"))
+        assertTrue(vm.contains("runAuth { authStore.logIn(email, password) }"))
+    }
+
+    @Test fun otpMessageNamesEmailDeliveryDown() {
+        assertTrue(otpScreenMessage("a@example.com", "login").contains("email delivery is down"))
+    }
+
+    @Test fun tokensTabHiddenName() {
+        val main = File(
+            listOf(
+                File("src/main/java/xyz/prognoslabs/app/MainActivity.kt"),
+                File("app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"),
+                File("android-app/app/src/main/java/xyz/prognoslabs/app/MainActivity.kt")
+            ).first { it.exists() }.path
+        ).readText()
+        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        val tokens = source("ui/TokensScreen.kt")
+        assertTrue(tokens.contains("NEW / USDC"))
+        assertTrue(tokens.contains("No trades yet"))
+        assertTrue(tokens.contains("\"Trade\", \"Invite\", \"Post\""))
+        assertFalse(tokens.contains("GM"))
+        assertFalse(tokens.lowercase().contains("sample"))
+    }
+}
