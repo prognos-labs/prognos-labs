@@ -331,13 +331,24 @@ class V116Test {
     @Test
     fun authCallsHaveDoubleTapGuards() {
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
+        // v1.1.60: all auth calls delegate to runAuth, which owns
+        // the guard. Busy must be set before launch, not inside it,
+        // or a fast double tap passes the guard twice.
+        val runAuth = funBody(vm, "private fun runAuth(")
+        assertTrue("runAuth must guard on the auth busy flag", runAuth.contains("if (_authBusy.value) return"))
+        assertTrue(
+            "runAuth guard must come before the call launches",
+            runAuth.indexOf("if (_authBusy.value) return") < runAuth.indexOf("viewModelScope.launch")
+        )
+        assertTrue(
+            "runAuth must set busy before launch",
+            runAuth.indexOf("_authBusy.value = true") < runAuth.indexOf("viewModelScope.launch")
+        )
+        assertTrue("runAuth must clear busy in finally", runAuth.contains("finally"))
         for (fn in listOf("fun signUp(", "fun logIn(", "fun verifyOtp(", "fun resendOtp(", "fun requestPasswordReset(")) {
             val body = funBody(vm, fn)
-            assertTrue("$fn must guard on the auth busy flag", body.contains("if (_authBusy.value) return"))
-            assertTrue(
-                "$fn guard must come before the call launches",
-                body.indexOf("if (_authBusy.value) return") < body.indexOf("viewModelScope.launch")
-            )
+            assertTrue("$fn must go through runAuth guard", body.contains("runAuth {"))
+            assertFalse("$fn must not launch past the guard", body.contains("viewModelScope.launch"))
         }
     }
 

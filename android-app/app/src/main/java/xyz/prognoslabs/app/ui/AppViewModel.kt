@@ -1273,8 +1273,8 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     // the login button look dead with no message.
     private fun runAuth(block: suspend () -> String?) {
         if (_authBusy.value) return
+        _authBusy.value = true
         viewModelScope.launch {
-            _authBusy.value = true
             try {
                 _authError.value = block()
             } catch (e: Exception) {

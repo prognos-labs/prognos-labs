@@ -297,6 +297,6 @@ class PointsUiRobolectricTest {
             composeRule.onAllNodesWithText("Your day: +$12.50 (+3.1%) · Rank 9")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Your day: +$12.50 (+3.1%) · Rank 9").assertIsDisplayed()
+        composeRule.onNodeWithText("Your day: +$12.50 (+3.1%) · Rank 9").performScrollTo().assertIsDisplayed()
     }
 }
