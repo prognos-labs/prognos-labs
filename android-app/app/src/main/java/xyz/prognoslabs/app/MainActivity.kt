@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -82,6 +83,7 @@ import xyz.prognoslabs.app.ui.NotificationsScreen
 import xyz.prognoslabs.app.ui.PortfolioScreen
 import xyz.prognoslabs.app.ui.PrognosTheme
 import xyz.prognoslabs.app.ui.SettingsScreen
+import xyz.prognoslabs.app.ui.TokensScreen
 import xyz.prognoslabs.app.ui.SplashScreen
 import xyz.prognoslabs.app.ui.VoiceSheetHost
 import xyz.prognoslabs.app.ui.WalletScreen
@@ -323,13 +325,14 @@ fun MainScaffold(vm: AppViewModel) {
         // The route id stays "dashboard" internally.
         Tab("dashboard", "Home", Icons.Filled.Home),
         Tab("markets", "Markets", Icons.Filled.BarChart),
+        Tab("tokens", "Tokens", Icons.Filled.MonetizationOn),
         Tab("portfolio", "Portfolio", Icons.Filled.PieChart),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
     )
     var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val showBar = route == "dashboard" || route == "markets" || route == "portfolio" || route == "wallet"
+    val showBar = route == "dashboard" || route == "markets" || route == "tokens" || route == "portfolio" || route == "wallet"
 
     fun goTab(route: String) {
         tab = route
@@ -414,6 +417,10 @@ fun MainScaffold(vm: AppViewModel) {
                     initialTab = marketsInitialTab,
                     onInitialTabConsumed = { marketsInitialTab = null }
                 )
+            }
+            composable("tokens") {
+                tab = "tokens"
+                TokensScreen()
             }
             composable("portfolio") {
                 tab = "portfolio"
