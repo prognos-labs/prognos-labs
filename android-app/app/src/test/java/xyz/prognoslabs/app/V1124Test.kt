@@ -38,8 +38,8 @@ class V1124Test {
     @Test
     fun versionIs1124() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 73"))
-        assertTrue(gradle.contains("versionName = \"1.1.63\""))
+        assertTrue(gradle.contains("versionCode = 74"))
+        assertTrue(gradle.contains("versionName = \"1.1.64\""))
     }
 
     // ---- Direction 3: the portfolio is back ----

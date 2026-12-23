@@ -1364,6 +1364,19 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             // they clear with the session. The board reloads
             // without a reader row.
             _points.value = PointsUiState.NotLinked
+            // v1.1.64: referral, money and basket belong to the
+            // signed-in user. Clear them so the next sign-in on
+            // this phone never sees the last user's state.
+            _referral.value = ReferralUiState.NotLinked
+            _money.value = MoneyFlowState()
+            _moneyScreen.value = null
+            _moneyMessage.value = null
+            _moneyMessageIsError.value = false
+            _sportsBasket.value = emptyList()
+            pendingAfterLink = null
+            pendingBasketAmount = null
+            pendingMoveRetry = null
+            pendingMoveFromWithdraw = false
             profileLinkKey = null
             _profileLinkCreatedAt.value = null
             refreshLeaderboardAndPoints()
@@ -4078,7 +4091,13 @@ private fun restartListening() {
             requestWalletConnect("withdraw")
             return
         }
-        _money.value = _money.value.copy(withdrawBusy = true, withdrawMessage = null, signError = null)
+        // v1.1.64: a new review drops the old sign data first.
+        // Stale sign data must never stay signable while the new
+        // request runs or after it fails.
+        _money.value = _money.value.copy(
+            withdrawBusy = true, withdrawMessage = null, signError = null,
+            signReply = null, serverMoveAmount = null, withdrawReviewReady = false
+        )
         viewModelScope.launch {
             when (val r = tradingRepo.withdrawSign(state.address, session, chainId, amount)) {
                 is ApiResult.Success -> {
@@ -4089,7 +4108,8 @@ private fun restartListening() {
                             withdrawBusy = false,
                             serverMoveAmount = serverMove,
                             withdrawMessage = reply.message.ifBlank { null },
-                            signReply = reply
+                            signReply = reply,
+                            withdrawReviewReady = false
                         )
                         return@launch
                     }
@@ -4103,10 +4123,19 @@ private fun restartListening() {
                     )
                 }
                 is ApiResult.Error -> _money.value = _money.value.copy(
-                    withdrawBusy = false, withdrawMessage = r.message
+                    withdrawBusy = false, withdrawMessage = r.message,
+                    signReply = null, serverMoveAmount = null, withdrawReviewReady = false
                 )
             }
         }
+    }
+
+    /** Amount or chain changed: old sign data no longer matches. */
+    fun clearWithdrawReview() {
+        _money.value = _money.value.copy(
+            signReply = null, signError = null,
+            serverMoveAmount = null, withdrawReviewReady = false
+        )
     }
 
     /** Clears a held move when the wallet changes or disconnects. */
@@ -4163,20 +4192,21 @@ private fun restartListening() {
                     }
                     tokens.pendingLinkNonce = nonce
                     tokens.clearPendingLinkAddress()
-                    val url = linkPageUrl(nonce)
+                    // v1.1.64: Connect carries the stored referral
+                    // code, same as the typed-address link. It was
+                    // read from a store nothing writes, so ref was
+                    // lost on the Connect path.
+                    val referralRef = try {
+                        referralRefStore.ref.first()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    val url = linkPageUrl(nonce, referralRef)
                     _link.value = _link.value.copy(linkUrl = url, message = null, isError = false)
                     _openBrowser.emit(url)
                 }
             }
         }
-    }
-
-    /** The link page address for a nonce, carrying a stored referral code. */
-    private fun linkPageUrl(nonce: String): String {
-        var url = AppConfig.LINK_PAGE_URL + "?app_link_nonce=" + nonce
-        val ref = tokens.referralCode
-        if (!ref.isNullOrBlank()) url += "&ref=" + ref
-        return url
     }
 
     /** Continues the money flow that asked for a wallet. */

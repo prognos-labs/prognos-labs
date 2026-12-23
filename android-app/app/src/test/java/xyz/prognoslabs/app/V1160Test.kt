@@ -20,8 +20,8 @@ class V1160Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.63", BuildConfig.VERSION_NAME)
-        assertEquals(73, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.64", BuildConfig.VERSION_NAME)
+        assertEquals(74, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authBusyAlwaysClears() {

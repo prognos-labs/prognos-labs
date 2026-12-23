@@ -61,7 +61,7 @@ private fun TokenList(onOpen: () -> Unit) {
     var tab by remember { mutableStateOf("Meme") }
     var query by remember { mutableStateOf("") }
     val showNew = tab == "Meme" &&
-        ("new".contains(query.trim().lowercase()) || query.isBlank())
+        ("new new / usdc".contains(query.trim().lowercase()) || query.isBlank())
     Column(
         modifier = Modifier
             .fillMaxSize()

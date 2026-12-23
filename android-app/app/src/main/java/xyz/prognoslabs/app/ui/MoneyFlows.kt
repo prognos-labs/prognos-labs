@@ -108,7 +108,7 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
         Text("Withdrawals come from your Vault.", color = Muted, fontSize = 13.sp)
         OutlinedTextField(
             value = amount,
-            onValueChange = { amount = it; reviewed = false },
+            onValueChange = { amount = it; reviewed = false; vm.clearWithdrawReview() },
             label = { Text("Amount (USDT)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
@@ -120,7 +120,7 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
                     modifier = Modifier.heightIn(min = 44.dp)
                         .background(if (chainId == id) Lime else Panel, RoundedCornerShape(999.dp))
                         .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
-                        .clickable { chainId = id; reviewed = false }
+                        .clickable { chainId = id; reviewed = false; vm.clearWithdrawReview() }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(label, color = if (chainId == id) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)

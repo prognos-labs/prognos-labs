@@ -3008,6 +3008,16 @@ internal fun parseNavigation(
     currentMarketId: String? = null
 ): VoiceParseResult? {
     val vocab = vocabFor(language)
+    // Voice token v5: token terminal words in all 12 languages open
+    // Tokens. Buy or sell a token never trades by voice; it opens
+    // the terminal for tap confirm. Trading there is not open yet.
+    val tokenWords = setOf("token","tokens","meme","rwa","terminal","holders","gm szn","gmszn","jeton","jetons","détenteurs","detentores","inhaber","sahipler","رمز","الحاملون","ndị nwe ya","awọn oniwun","masu rike","mga holder","代币","持有人","交易终端")
+    val tokenQuestion = containsAnyWord(lower, setOf("what","how","why","when","price","cost")) && !containsAnyWord(lower, vocab.navVerbs)
+    val tokenNegated = containsAnyWord(lower, vocab.cancelWords) || lower.contains("do not") || lower.contains("don't")
+    val tokenCommand = containsAnyWord(lower, vocab.navVerbs) || containsAnyWord(lower, vocab.buyVerbs) || containsAnyWord(lower, vocab.sellVerbs) || lower.trim().split(Regex("\\s+")).size <= 3
+    if (!tokenQuestion && !tokenNegated && tokenCommand && (containsAnyWord(lower, tokenWords) || containsAnyWord(lower, setOf("gm","gm szn","new coin")))) {
+        return VoiceParseResult.Navigate("tokens", "Tokens")
+    }
     // v1.1.48: a chart word is navigation on its own ("Bitcoin
     // chart", "Ba mi wo chart lori Bitcoin", "Olha o chart do
     // Bitcoin"). It opens the market, never asks up or down.
@@ -3054,6 +3064,7 @@ internal fun parseNavigation(
             "leaderboard" -> "the leaderboard"
             "wallet/withdraw" -> "withdraw"
             "wallet/deposit" -> "deposit"
+            "tokens" -> "Tokens"
             else -> target
         } else target
         return VoiceParseResult.Navigate(route, label)

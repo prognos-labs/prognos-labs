@@ -2,7 +2,7 @@ name: Android debug build
 
 on:
   push:
-    branches: [v1.1.23, voice-fix-v1144, sports-v1.1.53, price-alerts-v1.1.54, icon-size-v1.1.55, referral-sports-v1.1.56, parity-v1.1.57, parity-v1.1.58, parity-v1.1.59, parity-v1.1.60, parity-v1.1.62, parity-v1.1.63]
+    branches: [v1.1.23, voice-fix-v1144, sports-v1.1.53, price-alerts-v1.1.54, icon-size-v1.1.55, referral-sports-v1.1.56, parity-v1.1.57, parity-v1.1.58, parity-v1.1.59, parity-v1.1.60, parity-v1.1.62, parity-v1.1.64]
   workflow_dispatch:
 
 permissions:
