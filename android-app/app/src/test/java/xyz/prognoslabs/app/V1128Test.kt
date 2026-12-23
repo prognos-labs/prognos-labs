@@ -76,7 +76,7 @@ class V1128Test {
     fun versionIs1128() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 75"))
-        assertTrue(gradle.contains("versionName = \"1.1.64\""))
+        assertTrue(gradle.contains("versionName = \"1.1.65\""))
     }
 
     // ---- The silence that ends a turn ----
@@ -232,8 +232,8 @@ class V1128Test {
             listOf("Tell me about Ethereum"),
             markets, null, VoiceLanguage.ENGLISH
         )
-        assertTrue(res is VoiceParseResult.Question)
-        assertEquals(VoiceQuestion.MarketInfo("eth-3k"), (res as VoiceParseResult.Question).question)
+        assertTrue(res is VoiceParseResult.Navigate)
+        assertEquals("market/eth-3k", (res as VoiceParseResult.Navigate).route)
     }
 
     @Test

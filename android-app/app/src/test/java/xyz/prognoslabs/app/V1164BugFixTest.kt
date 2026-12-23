@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.data.linkPageUrl
 
-/** v1.1.64 high bugs: stale withdraw sign, referral ref on
+/** v1.1.65 high bugs: stale withdraw sign, referral ref on
  * Connect, logout clearing referral, money and basket. */
 class V1164BugFixTest {
     private fun source(path: String): String {

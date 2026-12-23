@@ -60,7 +60,7 @@ class V1144Test {
     fun versionIs1144() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 75"))
-        assertTrue(gradle.contains("versionName = \"1.1.64\""))
+        assertTrue(gradle.contains("versionName = \"1.1.65\""))
     }
 
     /** A bare coin name starts the order by asking the side. */

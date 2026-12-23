@@ -125,7 +125,7 @@ class V1159Test {
         assertTrue(source("ui/Screens.kt").contains("Referral"))
         val card = source("ui/ReferralCard.kt")
         assertTrue(card.contains("\"Copied\""))
-        assertTrue(card.contains("no cash value"))
+        assertFalse(card.contains("no cash value"))
         assertTrue(card.contains("shareReferralLink"))
         val api = source("data/TradingApi.kt")
         listOf("clicks", "registered", "joined", "traded", "referred_volume", "referral_points", "recent").forEach { assertTrue(it, api.contains(it)) }

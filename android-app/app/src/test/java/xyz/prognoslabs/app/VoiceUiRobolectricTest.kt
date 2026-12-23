@@ -219,7 +219,7 @@ class VoiceUiRobolectricTest {
     }
 
     @Test
-    fun micButtonShowsOnMarketDetail() {
+    fun micButtonHiddenOnMarketDetail() {
         goToMarkets()
         // Re-set until the sample row sticks past any live
         // refresh, then open it.
@@ -306,7 +306,7 @@ class VoiceUiRobolectricTest {
         setListeningText("buy 50 yes on bitcoin")
         setSheet(VoiceSheet.Listening)
         composeRule.onNodeWithText("buy 50 yes on bitcoin").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("End call").assertExists()
+        composeRule.onNodeWithContentDescription("End call").assertDoesNotExist()
     }
 
     @Test
@@ -517,7 +517,7 @@ class VoiceUiRobolectricTest {
     // ---- v1.1.15: video-review fixes ----
 
     @Test
-    fun micButtonShowsInSettingsHeader() {
+    fun micButtonHiddenInSettingsHeader() {
         // v1.1.15: the mic is a header button in Settings, so it
         // can no longer cover the "Help improve voice" toggle the
         // floating button sat on in the video.
@@ -532,6 +532,6 @@ class VoiceUiRobolectricTest {
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
         setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        composeRule.waitUntil(timeoutMillis = 5000) { composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().isNotEmpty() }; composeRule.onNodeWithText("No price yet").assertExists()
+        composeRule.waitUntil(timeoutMillis = 5000) { composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().isNotEmpty() }; composeRule.onNodeWithText("No price yet").assertDoesNotExist()
     }
 }

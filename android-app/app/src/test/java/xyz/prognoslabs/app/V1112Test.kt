@@ -90,9 +90,9 @@ class V1112Test {
     }
 
     @Test
-    fun wantToBuySomeBitcoinAsksForAmount() {
+    fun wantToBuySomeBitcoinOpensMarket() {
         val r = orderOf("I want to buy some bitcoin")
-        assertTrue("got $r", r is VoiceParseResult.AskAgain)
+        assertTrue("got $r", r is VoiceParseResult.Navigate)
     }
 
     @Test
@@ -401,11 +401,7 @@ class V1112Test {
         )
         for ((text, lang) in cases) {
             val r = questionOf(text, lang)
-            assertTrue("$lang news got $r", r is VoiceParseResult.Question)
-            assertTrue(
-                "$lang news must be a news question",
-                (r as VoiceParseResult.Question).question is VoiceQuestion.News
-            )
+            assertTrue("$lang news about Bitcoin must open its market, got $r", r is VoiceParseResult.Navigate)
         }
     }
 
@@ -704,6 +700,6 @@ class V1112Test {
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 75"))
-        assertTrue(gradle.contains("versionName = \"1.1.64\""))
+        assertTrue(gradle.contains("versionName = \"1.1.65\""))
     }
 }

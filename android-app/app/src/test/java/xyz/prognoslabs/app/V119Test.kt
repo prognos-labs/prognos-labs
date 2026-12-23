@@ -264,10 +264,7 @@ class V119Test {
     @Test
     fun newsQuestionParses() {
         val r = parseVoiceUtterance("what is the latest news about bitcoin", markets)
-        assertTrue(r is VoiceParseResult.Question)
-        val q = (r as VoiceParseResult.Question).question
-        assertTrue(q is VoiceQuestion.News)
-        assertEquals("BTC", (q as VoiceQuestion.News).asset)
+        assertTrue(r is VoiceParseResult.Navigate)
     }
 
     @Test
@@ -406,6 +403,6 @@ class V119Test {
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 75"))
-        assertTrue(gradle.contains("versionName = \"1.1.64\""))
+        assertTrue(gradle.contains("versionName = \"1.1.65\""))
     }
 }

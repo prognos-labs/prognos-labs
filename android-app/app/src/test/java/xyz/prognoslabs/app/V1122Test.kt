@@ -47,7 +47,7 @@ class V1122Test {
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 75"))
-        assertTrue(gradle.contains("versionName = \"1.1.64\""))
+        assertTrue(gradle.contains("versionName = \"1.1.65\""))
     }
 
     // ---- Error 1: "can you take a trade for me" must not refuse ----
