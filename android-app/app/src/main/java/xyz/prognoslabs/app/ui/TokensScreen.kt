@@ -2,6 +2,7 @@ package xyz.prognoslabs.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,26 +13,149 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// v1.1.61: compact Tokens screen. One status line, no empty
-// chart, no dash rows, grey Buy and Sell pinned above the nav.
+// v1.1.61: Tokens is a trading terminal for meme and RWA coins,
+// terminal style: search, Meme / RWA tabs, token list, tap a row for
+// the terminal. Only real row is NEW / USDC, not open yet. No fake
+// coins, no fake prices.
 @Composable
 fun TokensScreen() {
+    var detail by remember { mutableStateOf(false) }
+    if (detail) {
+        TokenTerminal(onBack = { detail = false })
+    } else {
+        TokenList(onOpen = { detail = true })
+    }
+}
+
+@Composable
+private fun TokenList(onOpen: () -> Unit) {
+    val c = appColors()
+    var tab by remember { mutableStateOf("Meme") }
+    var query by remember { mutableStateOf("") }
+    val showNew = tab == "Meme" &&
+        ("new".contains(query.trim().lowercase()) || query.isBlank())
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.background)
+            .padding(16.dp)
+    ) {
+        Text("Tokens", color = c.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Search tokens", color = c.placeholder) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = c.surface2,
+                focusedContainerColor = c.surface2,
+                unfocusedBorderColor = c.border,
+                focusedBorderColor = c.ink,
+                focusedTextColor = c.ink,
+                unfocusedTextColor = c.ink
+            )
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Meme", "RWA").forEach { name ->
+                val picked = tab == name
+                Box(
+                    modifier = Modifier
+                        .background(
+                            if (picked) c.primary else c.surface2,
+                            RoundedCornerShape(20.dp)
+                        )
+                        .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
+                        .padding(horizontal = 18.dp, vertical = 9.dp)
+                ) {
+                    Text(
+                        name,
+                        color = if (picked) c.onPrimary else c.grey,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Text("Token", color = c.grey, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text("Price", color = c.grey, fontSize = 13.sp)
+            Spacer(Modifier.width(56.dp))
+            Text("24h", color = c.grey, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = c.border)
+        if (showNew) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = "NEW / USDC") { onOpen() }
+                    .padding(vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(Color(0xFF1E3A00), CircleShape)
+                        .border(1.dp, c.border, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("NEW", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("NEW / USDC", color = c.grey, fontSize = 13.sp)
+                }
+                Text("Not open yet", color = c.grey, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+            HorizontalDivider(color = c.border)
+        } else {
+            Spacer(Modifier.height(28.dp))
+            Text(
+                if (tab == "RWA") "No RWA tokens yet" else "No token found",
+                color = c.grey,
+                fontSize = 15.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun TokenTerminal(onBack: () -> Unit) {
     val c = appColors()
     Column(
         modifier = Modifier
@@ -44,40 +168,43 @@ fun TokensScreen() {
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
-            Text("Tokens", color = c.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = c.ink,
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Back") { onBack() }
+                )
+                Spacer(Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(40.dp)
                         .background(Color(0xFF1E3A00), CircleShape)
                         .border(1.dp, c.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("?", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("?", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("NEW", color = c.ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                    Text("NEW / USDC", color = c.grey, fontSize = 14.sp)
+                    Text("NEW / USDC", color = c.ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Meme", color = c.grey, fontSize = 13.sp)
                 }
                 Text("Not open yet", color = c.grey, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.height(28.dp))
-            Text("Earn", color = c.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            listOf("Trade", "Invite", "Post").forEach { task ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(task, color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Soon", color = c.grey, fontSize = 14.sp)
-                }
-                HorizontalDivider(color = c.border)
+            Spacer(Modifier.height(18.dp))
+            // Chart area: clean, one line, no fake candles.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(220.dp)
+                    .background(c.surface2, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Chart opens at launch", color = c.grey, fontSize = 15.sp)
             }
         }
         Row(

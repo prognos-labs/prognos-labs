@@ -47,7 +47,8 @@ class V1160Test {
         val tokens = source("ui/TokensScreen.kt")
         assertTrue(tokens.contains("NEW / USDC"))
         assertTrue(tokens.contains("Not open yet"))
-        assertTrue(tokens.contains("\"Trade\", \"Invite\", \"Post\""))
+        assertFalse(tokens.contains("\"Earn\""))
+        assertFalse(tokens.contains("\"Trade\", \"Invite\", \"Post\""))
         assertFalse(tokens.contains("GM"))
         assertFalse(tokens.lowercase().contains("sample"))
     }

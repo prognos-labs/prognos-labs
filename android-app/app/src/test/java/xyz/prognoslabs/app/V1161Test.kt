@@ -65,13 +65,21 @@ class V1161Test {
         assertTrue(main.contains("Tab(\"markets\", \"Markets\""))
         assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
         assertTrue(main.contains("Tab(\"wallet\", \"Wallet\""))
-        assertFalse(main.contains("Tab(\"portfolio\""))
+        val tabs = main.substringAfter("val tabs = listOf(").substringBefore("\n    )")
+        assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
-        assertTrue(main.contains("WalletScreen(vm, onOpenPortfolio"))
+        assertTrue(main.contains(".offset(y = (-4).dp)"))
+        assertTrue(main.contains("WalletScreen(vm"))
+        assertTrue(main.contains("onOpenPortfolio"))
     }
 
-    @Test fun tokensCompactGreySticky() {
+    @Test fun tokensTerminalGreySticky() {
         val tokens = source("ui/TokensScreen.kt")
+        assertTrue(tokens.contains("Search tokens"))
+        assertTrue(tokens.contains("listOf(\"Meme\", \"RWA\")"))
+        assertTrue(tokens.contains("NEW / USDC"))
+        assertTrue(tokens.contains("Chart opens at launch"))
+        assertTrue(tokens.contains("No RWA tokens yet"))
         assertTrue(tokens.contains("Not open yet"))
         assertTrue(tokens.contains("disabledContainerColor = c.surface2"))
         assertFalse(tokens.contains("0xFF0E7A5F"))
@@ -79,5 +87,8 @@ class V1161Test {
         assertFalse(tokens.contains("MARKET CAP"))
         assertFalse(tokens.contains("Text(\"-\")"))
         assertFalse(tokens.contains("No trades yet"))
+        assertFalse(tokens.contains("\"Earn\""))
+        assertFalse(tokens.contains("\"Invite\""))
+        assertFalse(tokens.contains("\"Post\""))
     }
 }

@@ -222,7 +222,7 @@ private fun PrognosBottomBar(
         for ((index, t) in tabs.withIndex()) {
             if (index == 2 && showMic) {
                 // Centre voice button: a 56dp lime circle in a 64dp
-                // touch slot, raised above the bar line. The slot
+                // touch slot, dropped low, close to the other buttons. The slot
                 // keeps the bar height and tab slots unchanged.
                 Box(
                     modifier = Modifier
@@ -232,7 +232,7 @@ private fun PrognosBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .offset(y = (-12).dp)
+                            .offset(y = (-4).dp)
                             .size(56.dp)
                             .background(Lime, CircleShape)
                             .clickable(
