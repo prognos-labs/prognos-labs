@@ -30,6 +30,17 @@ fun remainingCount(total: Int, shown: Int): Int {
     return maxOf(0, total - shown)
 }
 
+/** Crypto list only: known crypto asset, no sports rows. */
+fun isCryptoMarket(m: Market): Boolean {
+    if (m.asset == null) return false
+    val tags = m.tags.mapNotNull { it.slug?.lowercase() }
+    if (tags.any { it in setOf("sports", "football", "soccer", "esports", "tennis", "basketball") }) return false
+    val q = m.question.lowercase()
+    return !q.contains(" fc ") && !q.endsWith(" fc win on") && !q.contains(" vs ")
+}
+
+fun cryptoMarkets(markets: List<Market>): List<Market> = markets.filter { isCryptoMarket(it) }
+
 fun marketMatchesQuery(m: Market, query: String): Boolean {
     if (query.isBlank()) return true
     val q = query.lowercase()

@@ -331,7 +331,7 @@ class V116Test {
     @Test
     fun authCallsHaveDoubleTapGuards() {
         val vm = readSource("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
-        // v1.1.61: all auth calls delegate to runAuth, which owns
+        // v1.1.62: all auth calls delegate to runAuth, which owns
         // the guard. Busy must be set before launch, not inside it,
         // or a fast double tap passes the guard twice.
         val runAuth = funBody(vm, "private fun runAuth(")
@@ -421,8 +421,8 @@ class V116Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("../../build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 71"))
-        assertTrue(gradle.contains("versionName = \"1.1.61\""))
+        assertTrue(gradle.contains("versionCode = 72"))
+        assertTrue(gradle.contains("versionName = \"1.1.62\""))
     }
 
     @Test

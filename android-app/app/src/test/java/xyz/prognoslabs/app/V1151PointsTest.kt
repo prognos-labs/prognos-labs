@@ -62,7 +62,7 @@ class V1151PointsTest {
     @Test
     fun versionIs1151() {
         assertEquals(71, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.61", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.62", BuildConfig.VERSION_NAME)
     }
 
     @Test
@@ -306,7 +306,7 @@ class V1151PointsTest {
         assertTrue(screens.contains("Daily PnL, Lagos day. Refreshes as trades settle."))
         assertTrue(screens.contains("Tied traders share a rank. First to the figure is listed first."))
         assertTrue(screens.contains("\"PROGNOS POINTS\""))
-        assertTrue(screens.contains("1 point for every $10 traded."))
+        assertTrue(screens.contains("Your trades: 1 point for every $10 filled."))
         assertTrue(screens.contains("Points land when a trade fills."))
         assertTrue(screens.contains("traded towards your next point"))
         assertTrue(screens.contains("Part amounts carry over."))

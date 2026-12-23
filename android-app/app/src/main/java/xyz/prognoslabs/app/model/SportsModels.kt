@@ -94,6 +94,36 @@ data class SportsEvent(
         }
 }
 
+/** Plain status words for people. Raw feed words never show. */
+fun sportsStatusLabel(event: SportsEvent, nowSec: Long): String? {
+    val raw = event.matchStatus.trim().lowercase()
+    return when {
+        event.ended || raw in setOf("finished", "ended", "closed", "complete", "completed") -> "Closed"
+        raw == "in_progress" || raw == "live" -> if (event.live && !event.ended) "Live" else null
+        raw == "not_started" || raw == "scheduled" -> "Starts soon"
+        raw.isBlank() -> null
+        else -> null
+    }
+}
+
+/** LIVE only for an open event that has started and not ended. */
+fun sportsEventIsLive(event: SportsEvent, nowSec: Long): Boolean {
+    val raw = event.matchStatus.trim().lowercase()
+    return event.live && !event.ended && raw in setOf("in_progress", "live") &&
+        (event.startSec <= 0L || event.startSec <= nowSec + 300)
+}
+
+/** Closed or ended events leave the list. */
+fun sportsEventVisible(event: SportsEvent): Boolean {
+    val raw = event.matchStatus.trim().lowercase()
+    return !event.ended && raw !in setOf("finished", "ended", "closed", "complete", "completed")
+}
+
+/** Open sports markets only. Closed markets leave detail. */
+fun sportsOpenMarkets(markets: List<SportsMarket>, nowSec: Long): List<SportsMarket> =
+    markets.filter { !it.closed && (it.endSec <= 0L || it.endSec > nowSec) }
+
+
 fun SportsEventDto.toSportsEvent(): SportsEvent? {
     val id = eventId?.takeIf { it.isNotBlank() } ?: return null
     val names = (teams ?: emptyList()).mapNotNull { t ->
@@ -172,6 +202,7 @@ fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Bo
     sportsAllowedType(market.type) &&
         market.enableOrderBook == true &&
         !market.closed &&
+        market.acceptingOrders &&
         market.id.isNotBlank() &&
         !row.tokenId.isNullOrBlank() &&
         row.price != null && row.price in 0.01..0.99 &&

@@ -38,7 +38,7 @@ import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 
-/** v1.1.61 gate: sports v2 list rows and the sports basket. */
+/** v1.1.62 gate: sports v2 list rows and the sports basket. */
 class V1158BasketTest {
     private fun pick(event: String, outcome: String = "Team " + event) = BasketPick(
         eventId = event,
@@ -52,7 +52,7 @@ class V1158BasketTest {
 
     @Test fun versionIs1159() {
         assertEquals(71, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.61", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.62", BuildConfig.VERSION_NAME)
     }
 
     @Test fun basketHoldsManyPicks() {

@@ -13,7 +13,7 @@ object HeaderSizes {
     const val GAP = 8
     const val CHIP_HEIGHT = 44
     const val MENU_ITEM_HEIGHT = 44
-    const val CONNECT_CHIP_WIDTH = 112
+    const val CONNECT_CHIP_WIDTH = 76
     const val LINK_CHIP_WIDTH = 104
     const val LINKED_CHIP_WIDTH = 108
     const val TITLE_MIN = 64
@@ -61,7 +61,7 @@ fun shortWalletAddress(address: String): String {
 
 /** The chip words for a wallet state. */
 fun headerChipLabel(state: HeaderWalletState, address: String?, tradingBalance: String?): String = when (state) {
-    HeaderWalletState.Disconnected -> "Connect wallet"
+    HeaderWalletState.Disconnected -> "Connect"
     HeaderWalletState.ConnectedUnlinked -> "Link wallet"
     HeaderWalletState.Linked -> shortWalletAddress(address ?: "") +
         (tradingBalance?.let { " \u00b7 $" + it } ?: "")

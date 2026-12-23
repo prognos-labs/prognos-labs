@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// v1.1.61: Tokens is a trading terminal for meme and RWA coins,
+// v1.1.62: Tokens is a trading terminal for meme and RWA coins,
 // terminal style: search, Meme / RWA tabs, token list, tap a row for
 // the terminal. Only real row is NEW / USDC, not open yet. No fake
 // coins, no fake prices.

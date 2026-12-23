@@ -98,8 +98,8 @@ class V1159Header320Test {
 
     @Test fun header320Disconnected() {
         seedSignedIn()
-        seedTrading(TradingState.NotLinked, "Connect wallet")
-        assertChipInsideRoot("Connect wallet")
+        seedTrading(TradingState.NotLinked, "Connect")
+        assertChipInsideRoot("Connect")
     }
 
     @Test fun header320ConnectedUnlinked() {

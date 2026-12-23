@@ -152,6 +152,10 @@ import java.time.LocalTime
 import java.util.Locale
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
+import xyz.prognoslabs.app.model.sportsStatusLabel
+import xyz.prognoslabs.app.model.sportsEventVisible
+import xyz.prognoslabs.app.model.sportsEventIsLive
+import xyz.prognoslabs.app.data.cryptoMarkets
 
 @Composable
 fun SplashScreen() {
@@ -183,7 +187,7 @@ fun AuthScreen(vm: AppViewModel) {
     val showForgot by vm.showForgotPassword.collectAsState()
     val resendLeft by vm.resendSecondsLeft.collectAsState()
     val dark by vm.darkMode.collectAsState()
-    // v1.1.61: new users land on Sign up first.
+    // v1.1.62: new users land on Sign up first.
     var isSignup by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -606,16 +610,16 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LogoImage(36)
-            Spacer(modifier = Modifier.width(10.dp))
+            LogoImage(32)
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 "Prognos Labs",
-                fontSize = 18.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = c.ink,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
             )
             HeaderIconButton(
                 icon = Icons.Filled.Notifications,
@@ -735,7 +739,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad)) {
-                        items(home.markets, key = { it.id }) { m ->
+                        items(cryptoMarkets(home.markets), key = { it.id }) { m ->
                             MarketRow(
                                 market = m,
                                 starred = watchIds.contains(m.id),
@@ -1208,9 +1212,10 @@ fun MarketsScreen(
         }
     }
 
-    val sectors = remember(home.markets) {
+    val cryptoHome = remember(home.markets) { cryptoMarkets(home.markets) }
+    val sectors = remember(cryptoHome) {
         val counts = linkedMapOf<String, Pair<String, Int>>()
-        for (m in home.markets) {
+        for (m in cryptoHome) {
             val key = m.sectorKey
             val cur = counts[key]
             counts[key] = Pair(m.sectorLabel, (cur?.second ?: 0) + 1)
@@ -1223,9 +1228,9 @@ fun MarketsScreen(
     // is always ordered by what ends soonest. v7 added a sort dropdown
     // the preview does not have, and a "Markets" title row, a refresh icon
     // and a scrolling ticker strip it does not have either. All gone.
-    val visible = remember(home.markets, query, filter, sector, watchIds, tickerChg) {
+    val visible = remember(cryptoHome, query, filter, sector, watchIds, tickerChg) {
         xyz.prognoslabs.app.data.sortMarkets(
-            filterMarkets(home.markets, query, filter, sector, watchIds, tickerChg),
+            filterMarkets(cryptoHome, query, filter, sector, watchIds, tickerChg),
             if (filter == MarketFilter.ENDING_SOON) {
                 xyz.prognoslabs.app.data.MarketSort.ENDING_SOON
             } else {
@@ -1360,7 +1365,7 @@ fun MarketsScreen(
                         }
                         DropdownMenu(expanded = sectorMenu, onDismissRequest = { sectorMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text("All assets (${marketCountText(home.markets.size)})") },
+                                text = { Text("All assets (${marketCountText(cryptoHome.size)})") },
                                 onClick = { sector = "all"; sectorMenu = false }
                             )
                             for ((key, label, n) in sectors) {
@@ -1809,7 +1814,7 @@ fun SettingsDropDownRow(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(summary, fontSize = 14.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(summary, fontSize = 14.sp, lineHeight = 18.sp, color = c.grey, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                 Spacer(modifier = Modifier.width(8.dp))
                 Icon(
                     Icons.Filled.ArrowDropDown,
@@ -1888,7 +1893,7 @@ fun ProfilePointsSection(state: PointsUiState, onRetry: () -> Unit) {
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            "1 point for every $10 traded. Points land when a trade fills.",
+                            "Your trades: 1 point for every $10 filled. Referrals: 1 point for every $100 filled.",
                             fontSize = 14.sp,
                             color = c.grey
                         )
@@ -1979,9 +1984,9 @@ private fun PointsCardBody(data: PointsData) {
     Text(
         buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.ink)) {
-                append("1 point for every $10 traded.")
+                append("Your trades: 1 point for every $10 filled.")
             }
-            append(" Points land when a trade fills.")
+            append(" Referrals: 1 point for every $100 filled.")
         },
         fontSize = 15.sp,
         color = c.grey
@@ -2261,17 +2266,17 @@ fun SettingsScreen(
                 }
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(displayName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(displayName, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
                     if (auth.name.isNotBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(handleForName(auth.name), fontSize = 14.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(handleForName(auth.name), fontSize = 14.sp, lineHeight = 18.sp, color = c.grey)
                     }
                     tradingSinceText(tradingSince)?.let { since ->
                         Spacer(modifier = Modifier.height(2.dp))
-                        Text(since, fontSize = 13.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(since, fontSize = 13.sp, lineHeight = 17.sp, color = c.grey)
                     }
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(auth.email, fontSize = 14.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(auth.email, fontSize = 14.sp, lineHeight = 18.sp, color = c.grey)
                 }
             }
         }
@@ -3124,7 +3129,7 @@ fun SportsSection(vm: AppViewModel) {
                 }
             }
         }
-        sports.events.isEmpty() -> {
+        sports.events.none { sportsEventVisible(it) } -> {
             Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text("No sports events right now.", textAlign = TextAlign.Center, color = c.grey)
             }
@@ -3136,7 +3141,10 @@ fun SportsSection(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item { Spacer(modifier = Modifier.height(4.dp)) }
-                items(sports.events, key = { it.id }) { event ->
+                items(
+                    sports.events.filter { sportsEventVisible(it) },
+                    key = { it.id + "|" + it.teamsLine + "|" + it.startSec }
+                ) { event ->
                     SportsEventCard(event) { vm.openSportsEvent(event) }
                 }
                 item { Spacer(modifier = Modifier.height(16.dp)) }
@@ -3150,6 +3158,9 @@ fun SportsSection(vm: AppViewModel) {
 @Composable
 fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
     val c = appColors()
+    val nowSec = System.currentTimeMillis() / 1000
+    val live = sportsEventIsLive(event, nowSec)
+    val status = sportsStatusLabel(event, nowSec)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -3158,18 +3169,23 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top
+            ) {
                 Text(
                     event.teamsLine,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = c.ink,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (event.live) {
+                if (live) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
@@ -3180,17 +3196,30 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                             "LIVE",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = c.onPrimary
+                            color = c.onPrimary,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
             }
-            val sub = listOf(event.title, event.matchStatus)
+            val league = event.title
+                .substringBefore(":")
+                .trim()
+                .takeIf { it.isNotBlank() && !event.teamsLine.contains(it) }
+            val sub = listOfNotNull(league, status?.takeIf { !live })
                 .filter { it.isNotBlank() }
                 .joinToString("  ")
             if (sub.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(sub, fontSize = 13.sp, color = c.grey, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    sub,
+                    fontSize = 13.sp,
+                    lineHeight = 17.sp,
+                    color = c.grey,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }

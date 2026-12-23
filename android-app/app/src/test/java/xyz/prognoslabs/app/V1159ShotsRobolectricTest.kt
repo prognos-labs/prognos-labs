@@ -25,7 +25,7 @@ import xyz.prognoslabs.app.ui.AppViewModel
 import xyz.prognoslabs.app.ui.MoneyFlowState
 import xyz.prognoslabs.app.ui.ReferralUiState
 
-/** Phone screenshots for v1.1.61 through the real MainActivity. */
+/** Phone screenshots for v1.1.62 through the real MainActivity. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h844dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -69,8 +69,8 @@ class V1159ShotsRobolectricTest {
 
     @Test fun disconnectedHeader() {
         seedSignedIn()
-        seedTrading(TradingState.NotLinked, "Connect wallet")
-        composeRule.onNodeWithText("Connect wallet").assertIsDisplayed()
+        seedTrading(TradingState.NotLinked, "Connect")
+        composeRule.onNodeWithText("Connect").assertIsDisplayed()
         capture("header-disconnected.png")
     }
 

@@ -54,7 +54,7 @@ fun headerWalletState(state: TradingState): HeaderWalletState = when (state) {
 
 /**
  * The wallet chip in the header row. It is a real button at least
- * 44dp tall. No wallet shows Connect wallet. A connected but
+ * 44dp tall. No wallet shows Connect. A connected but
  * unlinked wallet shows its short address and Link wallet. A linked
  * wallet shows its short address and trading balance, and tapping
  * opens the wallet menu.
@@ -105,7 +105,7 @@ fun WalletHeaderChip(
         ) {
             when (walletState) {
                 HeaderWalletState.Disconnected -> Text(
-                    "Connect wallet", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    "Connect", color = Lime, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 HeaderWalletState.ConnectedUnlinked -> Column {

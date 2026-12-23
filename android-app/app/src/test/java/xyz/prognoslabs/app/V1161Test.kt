@@ -28,7 +28,7 @@ class V1161Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.61", BuildConfig.VERSION_NAME)
+        assertEquals("1.1.62", BuildConfig.VERSION_NAME)
         assertEquals(71, BuildConfig.VERSION_CODE)
     }
 
@@ -45,7 +45,7 @@ class V1161Test {
     @Test fun homeIsSimple() {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
-        assertTrue(home.contains("LogoImage(36)"))
+        assertTrue(home.contains("LogoImage(32)"))
         assertTrue(home.contains("WalletHeaderChip(vm)"))
         assertTrue(home.contains("\"Trading balance\""))
         assertEquals(1, home.split("\"Deposit\"").size - 1)

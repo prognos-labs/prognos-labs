@@ -78,6 +78,7 @@ import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
+import xyz.prognoslabs.app.model.sportsOpenMarkets
 import xyz.prognoslabs.app.model.sportsTradeable
 import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
 import xyz.prognoslabs.app.model.basketPlaceLabel
@@ -142,10 +143,16 @@ fun SportsDetail(
                         contentAlignment = Alignment.Center
                     ) { CircularProgressIndicator(color = c.ink) }
                 }
-                markets.isEmpty() -> item {
-                    Text("No markets yet.", fontSize = 15.sp, color = c.grey)
+                sportsOpenMarkets(markets, nowSec).isEmpty() -> item {
+                    Text(
+                        if (markets.isEmpty()) "No markets yet." else "Closed",
+                        fontSize = 15.sp, color = c.grey
+                    )
                 }
-                else -> items(markets, key = { it.id + it.heading }) { market ->
+                else -> items(
+                    sportsOpenMarkets(markets, nowSec),
+                    key = { it.id + "|" + it.heading + "|" + it.rows.joinToString { r -> r.label } }
+                ) { market ->
                     SportsMarketCard(
                         market = market,
                         selected = eventPick?.marketId == market.id,
@@ -588,7 +595,7 @@ fun SportsMarketCard(
         Column(modifier = Modifier.padding(16.dp)) {
             if (market.heading.isNotBlank()) {
                 Text(
-                    market.heading, fontSize = 15.sp,
+                    market.heading, fontSize = 15.sp, lineHeight = 19.sp,
                     fontWeight = FontWeight.Bold, color = c.ink,
                     maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
@@ -629,7 +636,7 @@ fun SportsMarketCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        row.label, fontSize = 15.sp, color = c.ink,
+                        row.label, fontSize = 15.sp, lineHeight = 19.sp, color = c.ink,
                         fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.weight(1f),
                         maxLines = 2, overflow = TextOverflow.Ellipsis
@@ -657,7 +664,7 @@ fun SportsMarketCard(
             }
             if (market.closed) {
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("Market closed.", fontSize = 13.sp, color = c.grey)
+                Text("Closed", fontSize = 13.sp, color = c.grey)
             }
         }
     }

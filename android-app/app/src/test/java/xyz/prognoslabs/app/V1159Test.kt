@@ -117,7 +117,7 @@ class V1159Test {
         val api = source("data/TradingApi.kt")
         listOf("register_status", "register_message", "register_submit", "session_status", "clearTradingSession").forEach { assertTrue(it, api.contains(it)) }
         val header = source("ui/WalletHeader.kt")
-        assertTrue(header.contains("Connect wallet"))
+        assertTrue(header.contains("Connect"))
         assertTrue(header.contains("Link wallet"))
     }
 
@@ -140,7 +140,7 @@ class V1159Test {
                 assertEquals("$width $state small", 0, audit.smallTargets)
             }
         }
-        assertEquals("Connect wallet", headerChipLabel(HeaderWalletState.Disconnected, null, null))
+        assertEquals("Connect", headerChipLabel(HeaderWalletState.Disconnected, null, null))
         assertEquals("Link wallet", headerChipLabel(HeaderWalletState.ConnectedUnlinked, "0x1234567890abcdef1234567890abcdef12345678", null))
         assertEquals("0x1234\u20265678", shortWalletAddress("0x1234567890abcdef1234567890abcdef12345678"))
         assertTrue(headerChipLabel(HeaderWalletState.Linked, "0x1234567890abcdef1234567890abcdef12345678", "4.00").contains("0x1234"))
