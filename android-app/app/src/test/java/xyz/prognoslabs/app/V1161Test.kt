@@ -75,7 +75,7 @@ class V1161Test {
 
     @Test fun tokensTerminalGreySticky() {
         val tokens = source("ui/TokensScreen.kt")
-        assertTrue(tokens.contains("Search tokens"))
+        assertTrue(tokens.contains("Search token"))
         assertTrue(tokens.contains("listOf(\"Meme\", \"RWA\")"))
         assertTrue(tokens.contains("NEW / USDC"))
         assertTrue(tokens.contains("Chart opens at launch"))

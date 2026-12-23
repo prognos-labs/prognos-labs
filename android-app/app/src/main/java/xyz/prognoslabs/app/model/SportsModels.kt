@@ -202,7 +202,7 @@ fun sportsTradeable(market: SportsMarket, row: SportsPriceRow, nowSec: Long): Bo
     sportsAllowedType(market.type) &&
         market.enableOrderBook == true &&
         !market.closed &&
-        market.acceptingOrders &&
+        
         market.id.isNotBlank() &&
         !row.tokenId.isNullOrBlank() &&
         row.price != null && row.price in 0.01..0.99 &&

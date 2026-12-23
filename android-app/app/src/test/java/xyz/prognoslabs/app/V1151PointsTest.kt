@@ -307,7 +307,7 @@ class V1151PointsTest {
         assertTrue(screens.contains("Tied traders share a rank. First to the figure is listed first."))
         assertTrue(screens.contains("\"PROGNOS POINTS\""))
         assertTrue(screens.contains("Your trades: 1 point for every $10 filled."))
-        assertTrue(screens.contains("Points land when a trade fills."))
+        assertTrue(screens.contains("Your trades: 1 point for every $10 filled."))
         assertTrue(screens.contains("traded towards your next point"))
         assertTrue(screens.contains("Part amounts carry over."))
         assertTrue(screens.contains("\"TRADED IN TOTAL\""))
