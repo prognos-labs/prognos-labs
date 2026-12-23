@@ -94,7 +94,7 @@ class V1156ReferralSportsMoneyTest {
         assertTrue(sportsTradeable(market("totals"), row, now))
         assertFalse(sportsTradeable(market("spreads"), row, now))
         assertFalse(sportsTradeable(market(closed = true), row, now))
-        assertTrue(sportsTradeable(market(accepting = false), row, now))
+        assertFalse(sportsTradeable(market(accepting = false), row, now))
         assertFalse(sportsTradeable(market(enable = false), row, now))
         assertFalse(sportsTradeable(market(enable = null), row, now))
         assertFalse(sportsTradeable(market(), row.copy(price = 0.0), now))
