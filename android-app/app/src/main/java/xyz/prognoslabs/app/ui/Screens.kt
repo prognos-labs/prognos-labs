@@ -182,9 +182,9 @@ fun AuthScreen(vm: AppViewModel) {
     val resetEmail by vm.resetStep.collectAsState()
     val showForgot by vm.showForgotPassword.collectAsState()
     val resendLeft by vm.resendSecondsLeft.collectAsState()
-    val home by vm.home.collectAsState()
     val dark by vm.darkMode.collectAsState()
-    var isSignup by remember { mutableStateOf(false) }
+    // v1.1.61: new users land on Sign up first.
+    var isSignup by remember { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -227,10 +227,12 @@ fun AuthScreen(vm: AppViewModel) {
                 color = c.ink,
                 letterSpacing = (-0.8).sp
             )
-            // v9: the supporting line is gone (awful keyword).
-            // 22dp below the headline, straight to the prices card.
-            Spacer(modifier = Modifier.height(22.dp))
-            PricesCard(home.ticker)
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                if (isSignup) "Create your account." else "Welcome back.",
+                fontSize = 15.sp,
+                color = c.grey
+            )
             Spacer(modifier = Modifier.height(24.dp))
 
             if (resetEmail != null) {
@@ -368,29 +370,6 @@ fun AuthScreen(vm: AppViewModel) {
                     vm.cancelOtp()
                     vm.clearAuthError()
                 }, color = c.grey, bold = false, fillWidth = true)
-                // Verify and reset answers are generic: the server
-                // replies the same way whether or not the email has
-                // an account. Give the way out on the code screen
-                // itself, so nobody waits for a code that was never
-                // going to arrive.
-                if (purpose == "reset") {
-                    TextAction("No account yet? Create one", onClick = {
-                        otp = ""
-                        vm.cancelOtp()
-                        vm.hideForgotPassword()
-                        vm.clearAuthError()
-                        vm.clearAuthNotice()
-                        isSignup = true
-                    }, fillWidth = true)
-                } else if (purpose == "verify") {
-                    TextAction("Already have an account? Log in", onClick = {
-                        otp = ""
-                        vm.cancelOtp()
-                        vm.clearAuthError()
-                        vm.clearAuthNotice()
-                        isSignup = false
-                    }, fillWidth = true)
-                }
             } else if (showForgot) {
                 // Forgot password: enter the account email, get a code,
                 // then the OTP step (purpose "reset") and a new password.
@@ -402,7 +381,7 @@ fun AuthScreen(vm: AppViewModel) {
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    "Enter the email for your account. If an account exists, we will send a 6-digit code.",
+                    "If an account exists, we will send a code.",
                     fontSize = 14.sp,
                     color = c.grey
                 )
@@ -443,9 +422,9 @@ fun AuthScreen(vm: AppViewModel) {
             } else {
                 // Preview: tabs container at y318.5 (24px below the card).
                 AuthTabs(
-                    options = listOf("Log in", "Sign up"),
-                    selected = if (isSignup) 1 else 0,
-                    onSelect = { i -> isSignup = i == 1; vm.clearAuthError(); vm.clearAuthNotice() }
+                    options = listOf("Sign up", "Log in"),
+                    selected = if (isSignup) 0 else 1,
+                    onSelect = { i -> isSignup = i == 0; vm.clearAuthError(); vm.clearAuthNotice() }
                 )
                 // Preview: fields at y384.5 and y458.5, 60dp, 14px apart.
                 Spacer(modifier = Modifier.height(14.dp))
@@ -510,43 +489,6 @@ fun AuthScreen(vm: AppViewModel) {
                     Spacer(modifier = Modifier.height(8.dp))
                     TextAction("Forgot your password?", onClick = { vm.showForgotPassword() }, underline = true, fillWidth = true)
                 }
-                // v9: the "Accounts on this device" note is gone.
-                // Preview: "No account yet? Create one" at y658, 14sp, centred,
-                // "Create one" bold with a lime underline. v7 was missing this
-                // line entirely, which left a void at the bottom of the screen.
-                Spacer(modifier = Modifier.height(8.dp))
-                val switchText = if (isSignup) {
-                    androidx.compose.ui.text.AnnotatedString.Builder().apply {
-                        append("Already have an account? ")
-                        pushStyle(
-                            androidx.compose.ui.text.SpanStyle(
-                                fontWeight = FontWeight.Bold,
-                                color = c.ink,
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                            )
-                        )
-                        append("Log in")
-                        pop()
-                    }.toAnnotatedString()
-                } else {
-                    androidx.compose.ui.text.AnnotatedString.Builder().apply {
-                        append("No account yet? ")
-                        pushStyle(
-                            androidx.compose.ui.text.SpanStyle(
-                                fontWeight = FontWeight.Bold,
-                                color = c.ink,
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
-                            )
-                        )
-                        append("Create one")
-                        pop()
-                    }.toAnnotatedString()
-                }
-                TextAction(switchText, onClick = {
-                    isSignup = !isSignup
-                    vm.clearAuthError()
-                    vm.clearAuthNotice()
-                }, fillWidth = true, onClickLabel = if (isSignup) "Log in" else "Create one")
             }
             Spacer(modifier = Modifier.height(32.dp))
         }
@@ -636,123 +578,69 @@ fun DashboardScreen(
 ) {
     val c = appColors()
     val home by vm.home.collectAsState()
-    // v1.1.8: the per-second clock was collected here and never used,
-    // so the whole dashboard recomposed every second for nothing.
     val auth by vm.auth.collectAsState()
     val dark by vm.darkMode.collectAsState()
     val alertsOn by vm.alertsEnabled.collectAsState()
     val watchIds by vm.watchlist.ids.collectAsState(initial = emptySet())
-
-    val saved = home.markets.filter { watchIds.contains(it.id) }
-    // Preview: exactly 3 mover cards, BTC / ETH / SOL when the ticker has
-    // them, otherwise the three biggest movers. v7 scrolled a row of
-    // 160dp cards, so only some were ever visible.
-    val movers = remember(home.ticker) {
-        val preferred = listOf("BTC", "ETH", "SOL").mapNotNull { code ->
-            home.ticker.find { it.asset == code }
-        }
-        if (preferred.size == 3) preferred else topMovers(home.ticker, 3)
-    }
-    val firstName = auth.name.trim().split(" ").firstOrNull().orEmpty()
-    val greeting = greetingForHour(LocalTime.now().hour)
-    // The bell dot only shows when price alerts are on and there is
-    // actually an alert. Turning alerts off in Settings silences it.
-    val hasAlerts = alertsOn && home.flags.isNotEmpty()
-    val tickerChg = remember(home.ticker) { home.ticker.mapNotNull { a -> a.chg24?.let { a.asset to it } }.toMap() }
     val balance by vm.balance.collectAsState()
-    val vaultBalance by vm.vaultBalance.collectAsState()
-    val leaderboard by vm.leaderboard.collectAsState()
-    val points by vm.points.collectAsState()
-    // v1.1.52: the per-minute clock drives the board freshness
-    // line, so it can turn stale even when refreshes stop.
-    val nowMinute by vm.nowMinute.collectAsState()
-    // v1.1.51: the board and points refresh on entry, then ride
-    // the 30s home cadence.
-    LaunchedEffect(Unit) { vm.onDashboardEntered() }
     val positions by vm.positions.collectAsState()
-    val tradingDataError by vm.tradingDataError.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
-    var showVaultInfo by remember { mutableStateOf(false) }
+    var category by remember { mutableStateOf(MarketCategory.SPORTS) }
+    val firstName = auth.name.trim().split(" ").firstOrNull().orEmpty()
+    val hasAlerts = alertsOn && home.flags.isNotEmpty()
+    val tickerChg = remember(home.ticker) { home.ticker.mapNotNull { a -> a.chg24?.let { a.asset to it } }.toMap() }
     val balanceText = balance?.let { fmtMoney(it, currency, rates) }
     val balanceFallback = when (tradingState) {
-        is TradingState.NotLinked -> "Link a wallet to see your balance"
-        is TradingState.Linked -> "Finish linking to see your balance"
-        is TradingState.Unreachable -> "Balance unavailable. Check your connection."
-        is TradingState.Ready -> "Balance could not be loaded."
+        is TradingState.NotLinked -> "Link wallet"
+        is TradingState.Linked -> "Finish linking"
+        is TradingState.Unreachable -> "Balance unavailable"
+        is TradingState.Ready -> "Balance unavailable"
     }
-    // BTC equivalent at the LIVE price from the market ticker, so it
-    // moves when the ticker refreshes. Never a hardcoded price.
-    val btcPrice = home.ticker.find { it.asset == "BTC" }?.price
-    val btcText = btcEquivalentText(balance, btcPrice)
-    val vaultNow = vaultBalance
-    val balanceNow = balance
-    val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
+    LaunchedEffect(Unit) { vm.onDashboardEntered() }
 
-    // v1.1.15: the voice mic lives in the header row of every
-    // screen, one small button like the others, never floating
-    // over content. The scaffold carries no mic button any more.
-    Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Preview header: NO dark band. Plain background, greeting 13sp
-        // grey + name 19sp/800 on the left; bell (40dp bordered circle with
-        // an 8dp lime dot), theme toggle (40dp bordered circle) and an
-        // avatar circle (40dp, first letter, black bg + lime text light,
-        // lime bg + black text dark) on the right. v7's dark band, white
-        // text and logout icon do not exist in the preview; log out moved
-        // to the bottom of the Wallet screen.
+    Column(modifier = Modifier.fillMaxSize().background(c.background)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(greeting, fontSize = 13.sp, color = c.grey, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (firstName.isNotBlank()) firstName else "Prognos Labs",
-                    fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
+            LogoImage(36)
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                "Prognos Labs",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = c.ink,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             HeaderIconButton(
                 icon = Icons.Filled.Notifications,
                 description = "Notifications",
                 onClick = onOpenNotifications,
                 showBadge = hasAlerts
             )
-            // v1.1.15: the mic is a header button like the bell,
-            // never a floating button over content. The theme
-            // toggle lives in Settings only (v1.1.49).
-            // v1.1.52: shown only with Header placement.
-            TabScreenHeaderMic(vm, leadingGap = true); WalletHeaderChip(vm)
+            TabScreenHeaderMic(vm, leadingGap = true)
             Spacer(modifier = Modifier.width(8.dp))
-            val (avatarScale, avatarSource) = rememberPressScale()
-            // The avatar opens Settings. 48dp touch target, 40dp
-            // filled circle centred inside it.
+            WalletHeaderChip(vm)
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Settings",
-                        interactionSource = avatarSource,
-                        indication = null
-                    ) { onOpenSettings() },
+                    .clickable(role = Role.Button, onClickLabel = "Settings") { onOpenSettings() },
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .background(
-                            if (dark) Lime else Color(0xFF111111),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .graphicsLayer(scaleX = avatarScale, scaleY = avatarScale),
+                        .size(40.dp)
+                        .background(if (dark) Lime else Color(0xFF111111), RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        (firstName.take(1).ifBlank { "P" }),
+                        firstName.take(1).ifBlank { "P" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (dark) Color(0xFF111111) else Lime
@@ -760,181 +648,108 @@ fun DashboardScreen(
                 }
             }
         }
-        // v1.1.14: the spinner shows only when there is no data at
-        // all. The ticker lands first and carries the top movers,
-        // so a dashboard with the ticker in shows the movers at
-        // once while the markets list still loads.
-        if (dashboardShowsSpinner(home.loading, home.markets.isEmpty(), home.ticker.isEmpty())) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = c.ink)
-            }
-            return@Column
-        }
-        if (home.error && home.markets.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+        Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF1C1C1C) else Color(0xFF111111)),
+                shape = RoundedCornerShape(20.dp)
             ) {
-                Text("Markets could not be loaded. Check your connection and try again.", textAlign = TextAlign.Center, color = c.ink)
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = { vm.refreshAll() },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
-                ) {
-                    Text("Try again", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text("Trading balance", fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        if (!tradingDataLoaded) "Loading" else balanceText ?: balanceFallback,
+                        fontSize = if (balanceText != null) 32.sp else 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(
+                            onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
+                            enabled = TradingLock.depositsOpen,
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Lime,
+                                contentColor = Color(0xFF111111),
+                                disabledContainerColor = Color(0xFF2E2E2E),
+                                disabledContentColor = Color.White.copy(alpha = 0.45f)
+                            )
+                        ) { Text("Deposit", fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") },
+                            enabled = TradingLock.withdrawalsOpen,
+                            modifier = Modifier.weight(1f).heightIn(min = 50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color.White,
+                                disabledContentColor = Color.White.copy(alpha = 0.45f)
+                            )
+                        ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
+                    }
                 }
             }
-            return@Column
-        }
-        PullToRefreshBox(
-            isRefreshing = home.loading,
-            onRefresh = { vm.refreshAll() },
-            modifier = Modifier.fillMaxSize()
-        ) {
-        LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad)) {
-            item {
+            if (positions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                BalanceCard(
-                    title = "Trading balance",
-                    note = if (TradingLock.depositsOpen) "Minimum deposit 3 USDT. Minimum trade 3 USDT." else "Deposits open with trading.",
-                    balanceText = balanceText,
-                    balanceLoading = !tradingDataLoaded,
-                    balanceFallback = balanceFallback,
-                    btcText = btcText,
-                    vaultText = vaultText,
-                    onVaultClick = { showVaultInfo = true },
-                    showButtons = TradingLock.depositsOpen || TradingLock.withdrawalsOpen,
-                    onDeposit = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
-                    onWithdraw = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }
-                )
-                Spacer(modifier = Modifier.height(20.dp))
-            }
-            item {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .clickable(role = Role.Button, onClickLabel = "Portfolio") { onOpenPortfolio() },
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    QuickAction(
-                        if (TradingLock.depositsOpen) Icons.Filled.ArrowDownward else Icons.Filled.Lock, "Deposit",
-                        { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") }, enabled = TradingLock.depositsOpen,
-                        bg = if (dark) Color(0xFF232B12) else Color(0xFFF1F6DE),
-                        tint = if (dark) Lime else c.grey
-                    )
-                    QuickAction(
-                        if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock, "Withdraw",
-                        { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") }, enabled = TradingLock.withdrawalsOpen,
-                        bg = if (dark) Color(0xFF1C1C1C) else Color(0xFFF1F6DE),
-                        tint = if (dark) Color.White else c.grey
-                    )
-                    QuickAction(
-                        Icons.Filled.SwapHoriz, "Trade", onBrowseMarkets,
-                        bg = if (dark) Lime else Color(0xFF111111),
-                        tint = if (dark) Color(0xFF111111) else Lime
-                    )
+                    Text("Your positions", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                    Text("See all", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.grey)
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey, modifier = Modifier.size(18.dp))
                 }
-                Spacer(modifier = Modifier.height(SectionGap))
             }
-            // v1.1.51 (variant A): the Points row and the Daily
-            // PnL board sit under the balance area, before the
-            // lower sections.
-            item {
-                PointsRow(points = points, onClick = onOpenSettings)
-                Spacer(modifier = Modifier.height(20.dp))
-            }
-            item {
-                DailyPnlSection(
-                    state = leaderboard,
-                    nowMs = nowMinute * 60_000L,
-                    onRetry = { vm.retryLeaderboardAndPoints() }
-                )
-                Spacer(modifier = Modifier.height(SectionGap))
-            }
-            item {
-                if (positions.size > 3) {
-                    SectionHeader("Your positions", "See all", onOpenPortfolio)
-                } else {
-                    SectionHeader("Your positions")
+        }
+        MarketCategoryToggle(selected = category, onSelect = { category = it })
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (category == MarketCategory.SPORTS) {
+                SportsSection(vm)
+            } else if (home.loading && home.markets.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = c.ink)
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                if (!tradingDataLoaded) {
-                    LoadingRow("Loading positions")
-                } else if (tradingDataError != null) {
-                    Text(tradingDataError!!, fontSize = 13.sp, color = c.ask)
-                    TextAction("Try again", onClick = { vm.refreshTrading(force = true) }, center = false)
-                } else if (positions.isNotEmpty()) {
-                    for (pos in positions.take(3)) {
-                        PositionRow(pos, home.markets.find { m -> m.outcomes.any { it.tokenId == pos.tokenId } })
-                        HorizontalDivider(color = c.border)
-                    }
-                } else {
-                    HorizontalEmptyState(
-                        Icons.Filled.ShowChart,
-                        "No open positions yet",
-                        "Your positions will show here.",
-                        "Browse markets",
-                        onBrowseMarkets
-                    )
+            } else if (home.error && home.markets.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text("Markets could not be loaded.", textAlign = TextAlign.Center, color = c.ink)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(
+                        onClick = { vm.refreshAll() },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
+                    ) { Text("Try again") }
                 }
-                Spacer(modifier = Modifier.height(SectionGap))
-            }
-            if (movers.isNotEmpty()) {
-                item {
-                    SectionHeader("Top movers", "See all", onBrowseMarkets)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        for (a in movers) {
-                            Box(modifier = Modifier.weight(1f)) {
-                                MoverCard(a) {
-                                    val market = firstLiveMarketForAsset(
-                                        home.markets, a.asset, System.currentTimeMillis() / 1000
-                                    )
-                                    if (market != null) onOpenMarket(market.id) else onBrowseMarkets()
-                                }
-                            }
+            } else {
+                PullToRefreshBox(
+                    isRefreshing = home.loading,
+                    onRefresh = { vm.refreshAll() },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = ScreenPad)) {
+                        items(home.markets, key = { it.id }) { m ->
+                            MarketRow(
+                                market = m,
+                                starred = watchIds.contains(m.id),
+                                onStar = { vm.toggleWatch(m.id) },
+                                onClick = { onOpenMarket(m.id) },
+                                chg24 = tickerChg[m.asset]
+                            )
+                            HorizontalDivider(color = c.border)
                         }
-                    }
-                    Spacer(modifier = Modifier.height(SectionGap))
-                }
-            }
-            item {
-                SectionHeader("Watchlist", "See all", onOpenWatchlist)
-                Spacer(modifier = Modifier.height(4.dp))
-                if (home.loading && home.markets.isEmpty()) {
-                    LoadingRow("Loading watchlist")
-                } else if (saved.isEmpty()) {
-                    DesignedEmptyState(
-                        Icons.Outlined.StarOutline,
-                        "No markets saved yet",
-                        "Tap the star on a market to keep it here.",
-                        "Browse markets",
-                        onBrowseMarkets
-                    )
-                } else {
-                    for (m in saved.take(3)) {
-                        WatchlistRow(
-                            market = m,
-                            starred = true,
-                            onStar = { vm.toggleWatch(m.id) },
-                            onClick = { onOpenMarket(m.id) },
-                            chg24 = tickerChg[m.asset]
-                        )
-                        HorizontalDivider(color = c.border)
+                        item { Spacer(modifier = Modifier.height(16.dp)) }
                     }
                 }
-                Spacer(modifier = Modifier.height(SectionGap))
             }
-            item { Spacer(modifier = Modifier.height(16.dp)) }
         }
-        }
-        if (showVaultInfo) {
-            VaultInfoDialog(onDismiss = { showVaultInfo = false })
-        }
-    }
     }
 }
 
@@ -3230,7 +3045,7 @@ fun MarketCategoryToggle(
             .padding(top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        MarketCategory.entries.forEach { option ->
+        listOf(MarketCategory.SPORTS, MarketCategory.CRYPTO).forEach { option ->
             val picked = option == selected
             Box(
                 modifier = Modifier
@@ -3785,7 +3600,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
 }
 
 @Composable
-fun WalletScreen(vm: AppViewModel) {
+fun WalletScreen(vm: AppViewModel, onOpenPortfolio: () -> Unit = {}) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val balance by vm.balance.collectAsState()
@@ -3881,6 +3696,15 @@ fun WalletScreen(vm: AppViewModel) {
                     "Deposits and withdrawals open with trading.",
                     fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()
                 )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onOpenPortfolio,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Portfolio", fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
             }
             Spacer(modifier = Modifier.height(SectionGap))
             SectionHeader("Wallet link")

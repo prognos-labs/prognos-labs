@@ -15,8 +15,8 @@ android {
         applicationId = "xyz.prognoslabs.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 70
-        // v1.1.60: login busy state always clears with a plain error, Tokens tab NEW / USDC.
+        versionCode = 71
+        // v1.1.61: simple auth, Home and Tokens, centred mic nav.
         // v1.1.58: sports v2 list rows (team left, one multiplier button right, no cents, no payout line) and the sports basket: many picks, one per event, max 10, separate trades at 3 USDT or more each, no combined odds.
         // v1.1.52: voice speed. Adaptive endpointing on the
         // speech span (400 ms short answers, 450/700/1000 ms by
@@ -58,7 +58,7 @@ android {
         // and library names removed from shipped identifiers.
         // Voice enrollment and the voiceprint check machinery are
         // removed; the biometric prompt stays the identity gate.
-        versionName = "1.1.60"
+        versionName = "1.1.61"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // The speech library's native code: 64-bit and 32-bit ARM.

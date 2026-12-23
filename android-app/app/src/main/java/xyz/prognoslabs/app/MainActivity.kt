@@ -193,7 +193,7 @@ class MainActivity : FragmentActivity() {
  * chart, pie, wallet, as the preview.
  *
  * v1.1.50: the voice mic also sits in the centre of the bar as a
- * raised lime circle between Markets and Portfolio, the same lime
+ * raised lime circle between Markets and Tokens, the same lime
  * circle and dark mic icon as the voice call view. The four tabs
  * keep equal slots and unchanged labels; the centre slot is fixed
  * width so no tab shifts.
@@ -326,7 +326,6 @@ fun MainScaffold(vm: AppViewModel) {
         Tab("dashboard", "Home", Icons.Filled.Home),
         Tab("markets", "Markets", Icons.Filled.BarChart),
         Tab("tokens", "Tokens", Icons.Filled.MonetizationOn),
-        Tab("portfolio", "Portfolio", Icons.Filled.PieChart),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
     )
     var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
@@ -423,7 +422,7 @@ fun MainScaffold(vm: AppViewModel) {
                 TokensScreen()
             }
             composable("portfolio") {
-                tab = "portfolio"
+                tab = "wallet"
                 PortfolioScreen(
                     vm,
                     onBrowseMarkets = { goTab("markets") }
@@ -431,7 +430,7 @@ fun MainScaffold(vm: AppViewModel) {
             }
             composable("wallet") {
                 tab = "wallet"
-                WalletScreen(vm)
+                WalletScreen(vm, onOpenPortfolio = { goTab("portfolio") })
             }
             composable("notifications") {
                 NotificationsScreen(

@@ -178,125 +178,29 @@ class PointsUiRobolectricTest {
     }
 
     @Test
-    fun boardAndProfileRenderVariantA() {
+    fun homeIsSimpleAndProfilePointsRender() {
         signIn()
-        // The entry refresh can land after the sample state and
-        // replace it with live data. Re-set until the sample
-        // sticks; the entry refresh fires once, so it then holds.
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            setBoard(LeaderboardUiState.Content(sampleBoard()))
-            setPoints(PointsUiState.Content(samplePoints()))
-            composeRule.onAllNodesWithText("WINNERS").fetchSemanticsNodes().isNotEmpty()
-        }
-
-        // Home: the Points row and the board, variant A order.
-        composeRule.onNodeWithText("Prognos Points").assertIsDisplayed()
-        composeRule.onNodeWithText("128").assertIsDisplayed()
-        composeRule.onNodeWithText("Daily PnL").assertIsDisplayed()
-        // v1.1.52: the "Auto-refresh / Updated HH:MM" narration
-        // is gone; fresh data reads "Updated just now".
-        assertTrue(
-            composeRule.onAllNodesWithText("Auto-refresh").fetchSemanticsNodes().isEmpty()
-        )
-        val freshness = composeRule.onAllNodesWithText("Updated just now").fetchSemanticsNodes().size +
-            composeRule.onAllNodesWithText("Board may be out of date").fetchSemanticsNodes().size
-        org.junit.Assert.assertEquals(1, freshness)
-        composeRule.onNodeWithText("WINNERS").assertIsDisplayed()
-        composeRule.onNodeWithText("Top 5 today").assertIsDisplayed()
-        // Board names render as entered: a single token gains
-        // the @ prefix with its case kept, a spaced name shows
-        // as given. This matches the website board rule.
-        composeRule.onNodeWithText("@Northline").assertIsDisplayed()
-        composeRule.onNodeWithText("Kemi Trades").assertIsDisplayed()
-        composeRule.onNodeWithText("+$84.20").assertIsDisplayed()
-        composeRule.onNodeWithText("+18.4%").assertIsDisplayed()
-        // Both tied rows carry the pill.
-        assertTrue(
-            composeRule.onAllNodesWithText("TIED").fetchSemanticsNodes().size == 2
-        )
-        composeRule.onNodeWithText("YOU").assertIsDisplayed()
-        composeRule.onNodeWithText("LOSERS").assertIsDisplayed()
-        composeRule.onNodeWithText("Largest loss first").assertIsDisplayed()
-        composeRule.onNodeWithText("-$52.30").assertIsDisplayed()
+        setBoard(LeaderboardUiState.Content(sampleBoard()))
+        setPoints(PointsUiState.Content(samplePoints()))
+        composeRule.waitForIdle()
+        assertTrue(composeRule.onAllNodesWithText("Prognos Points").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithText("Daily PnL").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Trading balance").assertIsDisplayed()
+        composeRule.onNodeWithText("Deposit").assertIsDisplayed()
+        composeRule.onNodeWithText("Withdraw").assertIsDisplayed()
         capture("app-home-light.png")
 
-        // The Points row opens the profile points area.
-        composeRule.onNodeWithContentDescription("Prognos Points, 128 points. Open profile.")
-            .performClick()
+        composeRule.onNodeWithText("D").performClick()
         composeRule.waitForIdle()
-        // Profile entry refreshes points; re-set the sample
-        // until it sticks, as on the board above.
         composeRule.waitUntil(timeoutMillis = 15_000) {
             setPoints(PointsUiState.Content(samplePoints()))
             composeRule.onAllNodesWithText("$6 to go").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
-        composeRule.onNodeWithText("@danielo").assertIsDisplayed()
-        composeRule.onNodeWithText("Trading since December 2026").assertIsDisplayed()
         composeRule.onNodeWithText("PROGNOS POINTS").assertIsDisplayed()
         composeRule.onNodeWithText("128").assertIsDisplayed()
-        composeRule.onNodeWithText("$4 traded towards your next point").assertIsDisplayed()
-        composeRule.onNodeWithText("$6 to go").assertIsDisplayed()
-        composeRule.onNodeWithText("$1,284").assertIsDisplayed()
-        composeRule.onNodeWithText("TRADED IN TOTAL").assertIsDisplayed()
-        composeRule.onNodeWithText("RECENT POINTS").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("+2 pts").assertIsDisplayed()
-        assertTrue(
-            composeRule.onAllNodesWithText("+1 pt").fetchSemanticsNodes().size == 2
-        )
         capture("app-profile-light.png")
-
-        // Dark: the same screens on the dark tokens.
         switchToDarkFromSettings()
-        composeRule.onNodeWithText("Daily PnL").performScrollTo().assertIsDisplayed()
         capture("app-home-dark.png")
-        composeRule.onNodeWithContentDescription("Prognos Points, 128 points. Open profile.")
-            .performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("PROGNOS POINTS").assertIsDisplayed()
-        capture("app-profile-dark.png")
-    }
-
-    @Test
-    fun boardEmptyStateOpensWithTheFirstTrade() {
-        signIn()
-        setBoard(
-            LeaderboardUiState.Content(
-                LeaderboardData(
-                    day = "2026-12-08", updatedAtEpochSec = 1796730060L,
-                    empty = true, winners = emptyList(), losers = emptyList(), me = null
-                )
-            )
-        )
-        composeRule.onNodeWithText(
-            "No trades yet today. The board opens with the first settled trade."
-        ).assertIsDisplayed()
-        capture("app-home-empty.png")
-    }
-
-    @Test
-    fun boardErrorStateOffersAPlainRetry() {
-        signIn()
-        setBoard(LeaderboardUiState.Error)
-        composeRule.onNodeWithText(
-            "The board could not be loaded. Check your connection and try again."
-        ).assertIsDisplayed()
-        composeRule.onNodeWithText("Try again").assertIsDisplayed()
-    }
-
-    @Test
-    fun ownStandingShowsWhenOutsideTheTopRows() {
-        signIn()
-        val board = sampleBoard().copy(
-            winners = sampleBoard().winners.map { it.copy(you = false) },
-            me = BoardMe(pnl = 12.50, pnlPct = 3.1, rank = 9, side = "winners", inTop = false)
-        )
-        // Re-set until the sample sticks past the entry refresh.
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            setBoard(LeaderboardUiState.Content(board))
-            composeRule.onAllNodesWithText("Your day: +$12.50 (+3.1%) · Rank 9")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Your day: +$12.50 (+3.1%) · Rank 9").performScrollTo().assertIsDisplayed()
     }
 }

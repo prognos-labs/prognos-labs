@@ -153,10 +153,10 @@ class MicPlacementUiRobolectricTest {
         }
 
         // Home, Tab bar placement: the centred mic is the one
-        // mic, and the tabs read Home, Markets, Portfolio,
+        // mic, and the tabs read Home, Markets, Tokens,
         // Wallet around the Voice slot.
         assertTrue("Tab bar placement puts the mic in the bar", !onlyMicIsInHeader())
-        for (tab in listOf("Home", "Markets", "Portfolio", "Wallet")) {
+        for (tab in listOf("Home", "Markets", "Tokens", "Wallet")) {
             composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
         }
         assertTrue(
@@ -237,29 +237,6 @@ class MicPlacementUiRobolectricTest {
         composeRule.waitForIdle()
         assertTrue("Header placement puts the mic in the header", onlyMicIsInHeader())
         capture("mic-header-market.png")
-
-        // Board freshness: fresh reads "Updated just now"; an
-        // hour old reads the plain warning.
-        composeRule.onNodeWithContentDescription("Home").performClick()
-        composeRule.waitForIdle()
-        val nowSec = System.currentTimeMillis() / 1000
-        // A live refresh can replace the sample board; re-set
-        // until the sample sticks.
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            setBoard(LeaderboardUiState.Content(board(nowSec)))
-            composeRule.onAllNodesWithText("WINNERS").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Daily PnL").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
-        capture("board-status-fresh.png")
-
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            setBoard(LeaderboardUiState.Content(board(nowSec - 3600)))
-            composeRule.onAllNodesWithText("Board may be out of date")
-                .fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithText("Board may be out of date").assertIsDisplayed()
-        capture("board-status-stale.png")
 
         // Leave the default behind for any later test.
         vm().setMicPosition(MicPosition.TAB_BAR)

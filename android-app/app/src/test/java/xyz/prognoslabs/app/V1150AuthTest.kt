@@ -103,17 +103,17 @@ class V1150AuthTest {
     @Test
     fun codeScreenCopyStaysHonest() {
         val login = otpScreenMessage("a@example.com", "login")
-        assertTrue(login.contains("A 6-digit code was sent to a@example.com"))
+        assertTrue(login.contains("Code sent to a@example.com"))
         assertTrue(login.contains("Check spam"))
 
         val reset = otpScreenMessage("a@example.com", "reset")
         assertTrue(reset.contains("If an account exists for a@example.com"))
-        assertTrue(reset.contains("create an account"))
+        assertFalse(reset.contains("create an account"))
         assertFalse("reset copy must not claim a code was sent", reset.contains("was sent"))
 
         val verify = otpScreenMessage("a@example.com", "verify")
         assertTrue(verify.contains("If a@example.com needs verification"))
-        assertTrue(verify.contains("Already have an account? Log in below"))
+        assertFalse(verify.contains("Log in"))
         assertFalse("verify copy must not claim a code was sent", verify.contains("was sent"))
     }
 
@@ -158,16 +158,14 @@ class V1150AuthTest {
             screens.contains("otpScreenMessage(pending!!.email, purpose)")
         )
         assertTrue(
-            "the reset code screen must offer account creation",
-            screens.contains("No account yet? Create one")
+            "one sign up log in switch only",
+            screens.contains("options = listOf(\"Sign up\", \"Log in\")")
         )
-        assertTrue(
-            "the verify code screen must offer log in",
-            screens.contains("Already have an account? Log in")
-        )
+        assertFalse(screens.contains("No account yet? Create one"))
+        assertFalse(screens.contains("Already have an account? Log in"))
         assertTrue(
             "the forgot-password form must stay conditional",
-            screens.contains("If an account exists, we will send a 6-digit code")
+            screens.contains("If an account exists, we will send a code")
         )
     }
 }

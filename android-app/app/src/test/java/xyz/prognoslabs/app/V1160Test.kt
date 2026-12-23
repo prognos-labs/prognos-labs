@@ -19,9 +19,9 @@ class V1160Test {
         return f!!.readText()
     }
 
-    @Test fun versionIs1160() {
-        assertEquals("1.1.60", BuildConfig.VERSION_NAME)
-        assertEquals(70, BuildConfig.VERSION_CODE)
+    @Test fun versionIs1161() {
+        assertEquals("1.1.61", BuildConfig.VERSION_NAME)
+        assertEquals(71, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authBusyAlwaysClears() {
@@ -31,8 +31,8 @@ class V1160Test {
         assertTrue(vm.contains("runAuth { authStore.logIn(email, password) }"))
     }
 
-    @Test fun otpMessageNamesEmailDeliveryDown() {
-        assertTrue(otpScreenMessage("a@example.com", "login").contains("email delivery is down"))
+    @Test fun otpMessageIsShort() {
+        assertEquals("Code sent to a@example.com. Check spam if needed.", otpScreenMessage("a@example.com", "login"))
     }
 
     @Test fun tokensTabHiddenName() {
@@ -46,7 +46,7 @@ class V1160Test {
         assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
         val tokens = source("ui/TokensScreen.kt")
         assertTrue(tokens.contains("NEW / USDC"))
-        assertTrue(tokens.contains("No trades yet"))
+        assertTrue(tokens.contains("Not open yet"))
         assertTrue(tokens.contains("\"Trade\", \"Invite\", \"Post\""))
         assertFalse(tokens.contains("GM"))
         assertFalse(tokens.lowercase().contains("sample"))

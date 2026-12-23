@@ -187,7 +187,7 @@ class VoiceUiRobolectricTest {
     @Test
     fun centreMicShowsOnTabScreens() {
         // v1.1.50: the tab bar carries the mic as a raised centre
-        // button between Markets and Portfolio.
+        // button between Markets and Tokens.
         // v1.1.52: exactly one mic shows at a time (Daniel,
         // 2026-12-08). The default placement is Tab bar, so a tab
         // screen shows the centre mic only, no header mic, and
@@ -196,7 +196,7 @@ class VoiceUiRobolectricTest {
         val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
             .fetchSemanticsNodes()
         assertEquals("Tab screens show exactly one mic", 1, mics.size)
-        for (tab in listOf("Home", "Markets", "Portfolio", "Wallet")) {
+        for (tab in listOf("Home", "Markets", "Tokens", "Wallet")) {
             composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
         }
     }

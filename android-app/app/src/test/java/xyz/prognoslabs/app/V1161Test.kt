@@ -1,0 +1,83 @@
+package xyz.prognoslabs.app
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class V1161Test {
+    private fun source(path: String): String {
+        val roots = listOf(
+            File("src/main/java/xyz/prognoslabs/app"),
+            File("app/src/main/java/xyz/prognoslabs/app"),
+            File("android-app/app/src/main/java/xyz/prognoslabs/app")
+        )
+        val f = roots.map { File(it, path) }.firstOrNull { it.exists() }
+        assertTrue("source $path", f != null)
+        return f!!.readText()
+    }
+
+    private fun mainSource(): String {
+        val roots = listOf(
+            File("src/main/java/xyz/prognoslabs/app/MainActivity.kt"),
+            File("app/src/main/java/xyz/prognoslabs/app/MainActivity.kt"),
+            File("android-app/app/src/main/java/xyz/prognoslabs/app/MainActivity.kt")
+        )
+        return roots.first { it.exists() }.readText()
+    }
+
+    @Test fun versionIs1161() {
+        assertEquals("1.1.61", BuildConfig.VERSION_NAME)
+        assertEquals(71, BuildConfig.VERSION_CODE)
+    }
+
+    @Test fun authIsSimpleSignupFirst() {
+        val screens = source("ui/Screens.kt")
+        val auth = screens.substringAfter("fun AuthScreen").substringBefore("fun shortTimeLeft")
+        assertTrue(auth.contains("var isSignup by remember { mutableStateOf(true) }"))
+        assertTrue(auth.contains("options = listOf(\"Sign up\", \"Log in\")"))
+        assertFalse(auth.contains("PricesCard"))
+        assertFalse(auth.contains("No account yet?"))
+        assertFalse(auth.contains("Already have an account?"))
+    }
+
+    @Test fun homeIsSimple() {
+        val screens = source("ui/Screens.kt")
+        val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
+        assertTrue(home.contains("LogoImage(36)"))
+        assertTrue(home.contains("WalletHeaderChip(vm)"))
+        assertTrue(home.contains("\"Trading balance\""))
+        assertEquals(1, home.split("\"Deposit\"").size - 1)
+        assertEquals(1, home.split("\"Withdraw\"").size - 1)
+        assertFalse(home.contains("QuickAction"))
+        assertFalse(home.contains("PointsRow"))
+        assertFalse(home.contains("DailyPnlSection"))
+        assertFalse(home.contains("Top movers"))
+        assertTrue(home.contains("MarketCategory.SPORTS"))
+        assertTrue(home.contains("SportsSection(vm)"))
+        assertTrue(home.contains("MarketRow("))
+    }
+
+    @Test fun navMicCenterNoPortfolioTab() {
+        val main = mainSource()
+        assertTrue(main.contains("Tab(\"dashboard\", \"Home\""))
+        assertTrue(main.contains("Tab(\"markets\", \"Markets\""))
+        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertTrue(main.contains("Tab(\"wallet\", \"Wallet\""))
+        assertFalse(main.contains("Tab(\"portfolio\""))
+        assertTrue(main.contains("if (index == 2 && showMic)"))
+        assertTrue(main.contains("WalletScreen(vm, onOpenPortfolio"))
+    }
+
+    @Test fun tokensCompactGreySticky() {
+        val tokens = source("ui/TokensScreen.kt")
+        assertTrue(tokens.contains("Not open yet"))
+        assertTrue(tokens.contains("disabledContainerColor = c.surface2"))
+        assertFalse(tokens.contains("0xFF0E7A5F"))
+        assertFalse(tokens.contains("0xFFE5485A"))
+        assertFalse(tokens.contains("MARKET CAP"))
+        assertFalse(tokens.contains("Text(\"-\")"))
+        assertFalse(tokens.contains("No trades yet"))
+    }
+}
