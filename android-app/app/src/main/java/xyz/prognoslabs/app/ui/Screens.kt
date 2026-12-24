@@ -598,7 +598,7 @@ fun DashboardScreen(
     }
     LaunchedEffect(Unit) { vm.onDashboardEntered() }
     val sportsState by vm.sports.collectAsState()
-    // v1.1.66: sports detail is its own full screen. It used to render
+    // v1.1.67: sports detail is its own full screen. It used to render
     // inside the Home scroll under the balance card, so its header
     // stayed stuck mid-page and Back was hard to reach.
     if (sportsState.selected != null) {
@@ -609,7 +609,7 @@ fun DashboardScreen(
     }
 
     // v1.1.65: whole Home scrolls, header to last market.
-    // v1.1.66: saveable scroll state, so refreshes and tab returns
+    // v1.1.67: saveable scroll state, so refreshes and tab returns
     // do not jump the list back to the top.
     Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
         Row(
@@ -665,7 +665,7 @@ fun DashboardScreen(
                 shape = RoundedCornerShape(24.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF333A24) else Color(0xFF2C3122))
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Text("Trading balance", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Lime)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
@@ -680,7 +680,7 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("Link wallet to start", fontSize = 14.sp, color = Color.White.copy(alpha = 0.65f))
                     }
-                    Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
                             onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
@@ -705,28 +705,6 @@ fun DashboardScreen(
                             )
                         ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
                     }
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth()
-                    .background(c.surface, RoundedCornerShape(20.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(20.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Speak to trade") { vm.onMicTapped() }
-                    .padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.size(48.dp).background(c.surface2, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.accentText, modifier = Modifier.size(24.dp))
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column {
-                    Text("Speak to trade", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text("Say a team or coin. Tap to confirm.", fontSize = 13.sp, color = c.grey)
                 }
             }
             if (positions.isNotEmpty()) {
@@ -1943,16 +1921,10 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(displayName, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                    if (auth.name.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(handleForName(auth.name), fontSize = 14.sp, lineHeight = 18.sp, color = c.grey)
-                    }
                     tradingSinceText(tradingSince)?.let { since ->
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(since, fontSize = 13.sp, lineHeight = 17.sp, color = c.grey)
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(auth.email, fontSize = 14.sp, lineHeight = 18.sp, color = c.grey)
                 }
             }
         }
@@ -2704,7 +2676,7 @@ fun MarketCategoryToggle(
 fun SportsSection(vm: AppViewModel) {
     val c = appColors()
     val sports by vm.sports.collectAsState()
-    // v1.1.66: list controls live above every branch. They used to be
+    // v1.1.67: list controls live above every branch. They used to be
     // remembered inside the loaded branch only, so a refresh reset
     // search, filter and page size and the list jumped and flickered.
     var query by rememberSaveable { mutableStateOf("") }
@@ -2846,7 +2818,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     league ?: "Sports",
@@ -2854,9 +2826,9 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Box(modifier = Modifier.size(7.dp).background(Color(0xFFFF5A5A), CircleShape))
+                    Box(modifier = Modifier.size(7.dp).background(Lime, CircleShape))
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFF5A5A), maxLines = 1, softWrap = false)
+                    Text("LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = c.accentText, maxLines = 1, softWrap = false)
                 } else if (status != null) {
                     Text(status, fontSize = 13.sp, color = c.grey, maxLines = 1)
                 }

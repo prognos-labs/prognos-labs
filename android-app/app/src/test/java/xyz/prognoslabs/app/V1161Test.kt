@@ -28,8 +28,8 @@ class V1161Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.66", BuildConfig.VERSION_NAME)
-        assertEquals(76, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.67", BuildConfig.VERSION_NAME)
+        assertEquals(77, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authIsSimpleSignupFirst() {

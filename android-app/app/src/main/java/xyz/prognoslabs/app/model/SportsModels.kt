@@ -110,7 +110,7 @@ fun sportsStatusLabel(event: SportsEvent, nowSec: Long): String? {
 fun sportsEventIsLive(event: SportsEvent, nowSec: Long): Boolean {
     val raw = event.matchStatus.trim().lowercase()
     return event.live && !event.ended && raw in setOf("in_progress", "live") &&
-        (event.startSec <= 0L || event.startSec <= nowSec + 300)
+        event.startSec in 1..nowSec && nowSec - event.startSec < 6 * 3600
 }
 
 /** Closed or ended events leave the list. */

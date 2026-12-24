@@ -36,7 +36,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Toll
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -234,8 +234,7 @@ private fun PrognosBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .offset(y = (-6).dp)
-                            .size(60.dp)
+                            .size(48.dp)
                             .background(Lime, CircleShape)
                             .clickable(
                                 role = Role.Button,
@@ -249,7 +248,7 @@ private fun PrognosBottomBar(
                             Icons.Filled.Mic,
                             contentDescription = "Voice trading",
                             tint = Color(0xFF111111),
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -268,13 +267,6 @@ private fun PrognosBottomBar(
                     ) { onSelect(t.route) },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Design v2: small dot, icon, label. Active is lime.
-                Box(
-                    modifier = Modifier.size(5.dp).background(
-                        if (sel) c.accent else c.grey2.copy(alpha = 0.55f), CircleShape
-                    )
-                )
-                Spacer(modifier = Modifier.height(4.dp))
                 Icon(
                     t.icon,
                     contentDescription = t.label,
@@ -318,7 +310,7 @@ fun MainScaffold(vm: AppViewModel) {
         // The route id stays "dashboard" internally.
         Tab("dashboard", "Home", Icons.Filled.Home),
         Tab("markets", "Markets", Icons.Filled.BarChart),
-        Tab("tokens", "Tokens", Icons.Filled.MonetizationOn),
+        Tab("tokens", "Tokens", Icons.Filled.Toll),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
     )
     var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
@@ -370,9 +362,9 @@ fun MainScaffold(vm: AppViewModel) {
             title = { Text("Choose wallet") },
             text = {
                 Column {
-                    Text("Link wallet: use your own wallet.")
+                    Text("Use your own wallet to deposit, trade and withdraw.")
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Create wallet: embedded wallet coming soon.")
+                    Text("A built in wallet is coming soon. For now, link your own wallet.")
                 }
             },
             confirmButton = {

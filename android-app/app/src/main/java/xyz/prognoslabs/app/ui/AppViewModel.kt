@@ -493,7 +493,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val sports = sportsDeferred.await()
-                // v1.1.66: publish once, merged. Publishing sports first
+                // v1.1.67: publish once, merged. Publishing sports first
                 // and the merged list second made the list reorder
                 // twice per refresh: flicker, double text, scroll jump.
                 val esports = esportsDeferred.await()

@@ -20,8 +20,8 @@ class V1163Test {
     }
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.66", BuildConfig.VERSION_NAME)
-        assertEquals(76, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.67", BuildConfig.VERSION_NAME)
+        assertEquals(77, BuildConfig.VERSION_CODE)
     }
 
     @Test fun darkThemeIsPremiumLime() {
@@ -45,8 +45,8 @@ class V1163Test {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen")
             .substringBefore("/** The gain colour")
-        assertTrue(home.contains("\"Speak to trade\""))
-        assertTrue(home.contains("\"Say a team or coin. Tap to confirm.\""))
+        assertFalse(home.contains("\"Speak to trade\""))
+        assertFalse(home.contains("Say a team or coin"))
         assertTrue(home.contains("\"Link wallet to start\""))
         assertFalse(home.contains("PointsRow"))
     }
@@ -73,8 +73,8 @@ class V1163Test {
 
     @Test fun micLowCentreActiveLime() {
         val main = source("MainActivity.kt")
-        assertTrue(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(60.dp)"))
+        assertFalse(main.contains(".offset(y = (-6).dp)"))
+        assertTrue(main.contains(".size(48.dp)"))
         assertTrue(main.contains("c.accentText"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
         assertFalse(tabs.contains("Portfolio"))

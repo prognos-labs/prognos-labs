@@ -144,7 +144,7 @@ fun SportsDetail(
                 }
                 sportsOpenMarkets(markets, nowSec).isEmpty() -> Column {
                     Text(
-                        if (markets.isEmpty()) "No markets yet." else "Closed",
+                        if (markets.isEmpty()) "No open markets for this match." else "This match has closed.",
                         fontSize = 15.sp, color = c.grey
                     )
                 }
