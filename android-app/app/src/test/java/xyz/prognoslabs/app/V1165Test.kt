@@ -54,8 +54,8 @@ class V1165Test {
         val main = source("MainActivity.kt")
         assertTrue(main.contains("showMic = true"))
         assertTrue(main.contains("Choose wallet"))
-        assertTrue(main.contains("Link wallet: use your own wallet."))
-        assertTrue(main.contains("Create wallet: embedded wallet coming soon."))
+        assertTrue(main.contains("Use your own wallet to deposit, trade and withdraw."))
+        assertTrue(main.contains("A built in wallet is coming soon. For now, link your own wallet."))
     }
 
     @Test fun settingsWordsFewClear() {
