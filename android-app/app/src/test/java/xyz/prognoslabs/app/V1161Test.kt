@@ -28,8 +28,8 @@ class V1161Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.67", BuildConfig.VERSION_NAME)
-        assertEquals(77, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.68", BuildConfig.VERSION_NAME)
+        assertEquals(78, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authIsSimpleSignupFirst() {
@@ -69,7 +69,7 @@ class V1161Test {
         assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(48.dp)"))
+        assertTrue(main.contains(".size(54.dp)"));assertTrue(main.contains(".offset(y = (-16).dp)"))
         assertTrue(main.contains("WalletScreen(vm"))
         assertFalse(main.contains("Portfolio"))
         assertTrue(main.contains("onOpenWallet"))

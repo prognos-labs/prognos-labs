@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +55,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -214,18 +216,23 @@ private fun PrognosBottomBar(
     showMic: Boolean = true
 ) {
     val c = appColors()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(c.surface)
+            .navigationBarsPadding()
+    ) {
+        // v1.1.68: a clear top line, mic raised above it in the centre.
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(c.border))
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.background)
-            .padding(top = 10.dp, bottom = 10.dp)
-            .navigationBarsPadding()
+            .padding(top = 8.dp, bottom = 8.dp)
     ) {
         for ((index, t) in tabs.withIndex()) {
             if (index == 2 && showMic) {
-                // Centre voice button: a 56dp lime circle in a 64dp
-                // touch slot, dropped low, close to the other buttons. The slot
-                // keeps the bar height and tab slots unchanged.
+                // v1.1.68: mic centred and raised a little above the
+                // bar line (Daniel: why is mic below the line).
                 Box(
                     modifier = Modifier
                         .width(68.dp)
@@ -234,8 +241,11 @@ private fun PrognosBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(48.dp)
+                            .offset(y = (-16).dp)
+                            .size(54.dp)
+                            .shadow(10.dp, CircleShape)
                             .background(Lime, CircleShape)
+                            .border(4.dp, c.surface, CircleShape)
                             .clickable(
                                 role = Role.Button,
                                 onClickLabel = "Voice trading",
@@ -248,7 +258,7 @@ private fun PrognosBottomBar(
                             Icons.Filled.Mic,
                             contentDescription = "Voice trading",
                             tint = Color(0xFF111111),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 }
@@ -285,6 +295,7 @@ private fun PrognosBottomBar(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -319,6 +330,10 @@ fun MainScaffold(vm: AppViewModel) {
     val showBar = route == "dashboard" || route == "markets" || route == "tokens" || route == "wallet"
 
     fun goTab(route: String) {
+        // v1.1.68: tapping a tab always returns to that tab root.
+        // Sports detail lived in the ViewModel, so tapping Home
+        // while a match was open left the match on screen.
+        vm.closeSportsEvent()
         tab = route
         nav.navigate(route) {
             popUpTo(nav.graph.startDestinationId) { saveState = true }

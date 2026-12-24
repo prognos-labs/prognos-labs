@@ -12,8 +12,8 @@ class V1155IconSizeTest {
 
     @Test
     fun versionIs1155Code65() {
-        assertEquals(77, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.67", BuildConfig.VERSION_NAME)
+        assertEquals(78, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.68", BuildConfig.VERSION_NAME)
     }
 
     @Test

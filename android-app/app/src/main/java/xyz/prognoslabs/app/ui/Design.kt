@@ -679,12 +679,12 @@ fun PricesCard(ticker: List<TickerAsset>) {
             .fillMaxWidth()
             .heightIn(min = 78.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (c.isDark) Color(0xFF141414) else Color(0xFFF7F8F2)
+            containerColor = if (c.isDark) Color(0xFF141414) else Color(0xFFFFFFFF)
         ),
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(
             1.dp,
-            if (c.isDark) Color(0xFF23261C) else Color(0xFFECEEE2)
+            if (c.isDark) Color(0xFF21242B) else Color(0xFFECEEF2)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -730,7 +730,7 @@ fun PricesCard(ticker: List<TickerAsset>) {
                         modifier = Modifier
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(if (c.isDark) Color(0xFF262626) else Color(0xFFE7E9DC))
+                            .background(if (c.isDark) Color(0xFF262626) else Color(0xFFE8EAEE))
                     )
                 }
             }
@@ -1030,7 +1030,7 @@ fun BalanceCard(
     val c = appColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (c.isDark) Color(0xFF1A1E12) else Color(0xFF171A10)),
+        colors = CardDefaults.cardColors(containerColor = if (c.isDark) Color(0xFF191C22) else Color(0xFF111318)),
         shape = RoundedCornerShape(24.dp),
         border = if (c.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null
     ) {

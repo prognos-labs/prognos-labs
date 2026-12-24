@@ -223,5 +223,5 @@ private fun SpreadRow(outcome: OrderBookOutcome) {
     }
 }
 
-val Panel = Color(0xFF161910)
-val PanelBorder = Color(0xFF2C3122)
+val Panel = Color(0xFF17191E)
+val PanelBorder = Color(0xFF262A32)

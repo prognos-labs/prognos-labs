@@ -628,6 +628,11 @@ fun DashboardScreen(
                 softWrap = false
             )
             HeaderIconButton(
+                icon = Icons.Filled.Search,
+                description = "Search markets",
+                onClick = onBrowseMarkets
+            )
+            HeaderIconButton(
                 icon = Icons.Filled.Notifications,
                 description = "Notifications",
                 onClick = onOpenNotifications,
@@ -661,9 +666,9 @@ fun DashboardScreen(
         Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF1A1E12) else Color(0xFF171A10)),
+                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF191C22) else Color(0xFF111318)),
                 shape = RoundedCornerShape(24.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF333A24) else Color(0xFF2C3122))
+                border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF2A2E37) else Color(0xFF262A32))
             ) {
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                     Text("Trading balance", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Lime)
@@ -2632,26 +2637,27 @@ fun MarketCategoryToggle(
     onSelect: (MarketCategory) -> Unit
 ) {
     val c = appColors()
+    // v1.1.68: full width segmented control. The left aligned pills
+    // looked lost (Daniel: why are they left).
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = ScreenPad)
-            .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(top = 14.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.surface2)
+            .border(1.dp, c.border, RoundedCornerShape(16.dp))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         listOf(MarketCategory.SPORTS, MarketCategory.CRYPTO).forEach { option ->
             val picked = option == selected
             Box(
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (picked) c.accent else c.surface2)
-                    .border(
-                        width = 1.dp,
-                        color = if (picked) Color.Transparent else c.border,
-                        shape = RoundedCornerShape(999.dp)
-                    )
-                    .padding(horizontal = 22.dp)
+                    .weight(1f)
+                    .heightIn(min = 46.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (picked) c.primary else Color.Transparent)
                     .semantics { this.selected = picked }
                     .clickable(
                         role = Role.Button,
@@ -2663,7 +2669,7 @@ fun MarketCategoryToggle(
                     option.label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (picked) c.onAccent else c.ink,
+                    color = if (picked) c.onPrimary else c.grey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2681,7 +2687,7 @@ fun SportsSection(vm: AppViewModel) {
     // search, filter and page size and the list jumped and flickered.
     var query by rememberSaveable { mutableStateOf("") }
     var liveOnly by rememberSaveable { mutableStateOf(false) }
-    var shownCount by rememberSaveable { mutableStateOf(30) }
+    var shownCount by rememberSaveable { mutableStateOf(12) }
     LaunchedEffect(Unit) { vm.refreshSports() }
     val selected = sports.selected
     if (selected != null) {
@@ -2737,6 +2743,9 @@ fun SportsSection(vm: AppViewModel) {
                     query.isBlank() || it.teamsLine.contains(query, ignoreCase = true) ||
                         it.title.contains(query, ignoreCase = true)
                 }
+                // v1.1.68: live first, then soonest. No endless plain line.
+                .sortedWith(compareByDescending<SportsEvent> { sportsEventIsLive(it, nowSec) }
+                    .thenBy { if (it.startSec > 0) it.startSec else Long.MAX_VALUE })
             Column(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
                 Spacer(modifier = Modifier.height(14.dp))
@@ -2784,12 +2793,19 @@ fun SportsSection(vm: AppViewModel) {
                 if (shown.isEmpty()) {
                     Text("No matches found.", color = c.grey, fontSize = 15.sp)
                 }
+                var lastHeading = ""
                 shown.take(shownCount).forEach { event -> key(event.id) {
+                    val heading = if (sportsEventIsLive(event, nowSec)) "Live now" else "Coming up"
+                    if (heading != lastHeading) {
+                        lastHeading = heading
+                        Text(heading, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
+                            modifier = Modifier.padding(top = 6.dp))
+                    }
                     SportsEventCard(event) { vm.openSportsEvent(event) }
                 } }
                 if (shown.size > shownCount) {
                     OutlinedButton(
-                        onClick = { shownCount += 30 },
+                        onClick = { shownCount += 12 },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp)
                     ) { Text("Show more", fontWeight = FontWeight.Bold) }
@@ -2810,11 +2826,15 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
     val status = sportsStatusLabel(event, nowSec)
     val league = event.title.substringBefore(":").trim()
         .takeIf { it.isNotBlank() && !event.teamsLine.contains(it) }
+    val startText = if (!live && event.startSec > nowSec) {
+        val fmt = java.text.SimpleDateFormat("EEE HH:mm", java.util.Locale.getDefault())
+        fmt.format(java.util.Date(event.startSec * 1000))
+    } else null
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = event.teamsLine) { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
@@ -2822,25 +2842,49 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     league ?: "Sports",
-                    fontSize = 13.sp, lineHeight = 17.sp, color = c.grey,
+                    fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp, color = c.grey,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
                     Box(modifier = Modifier.size(7.dp).background(Lime, CircleShape))
                     Spacer(modifier = Modifier.width(5.dp))
                     Text("LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = c.accentText, maxLines = 1, softWrap = false)
-                } else if (status != null) {
-                    Text(status, fontSize = 13.sp, color = c.grey, maxLines = 1)
+                } else {
+                    Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             val teams = if (event.teamNames.size >= 2) event.teamNames.take(2) else listOf(event.teamsLine)
-            teams.forEach { team ->
-                Text(
-                    team, fontSize = 17.sp, lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold, color = c.ink,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+            teams.forEachIndexed { index, team ->
+                if (index > 0) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+                        Text("VS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = c.grey2,
+                            modifier = Modifier.padding(horizontal = 10.dp))
+                        Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val initials = team.split(" ").filter { it.isNotBlank() }
+                        .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
+                    Box(
+                        modifier = Modifier.size(38.dp)
+                            .background(if (index == 0) c.primary else c.surface2, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(initials, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                            color = if (index == 0) c.onPrimary else c.ink, maxLines = 1)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        team, fontSize = 16.sp, lineHeight = 21.sp,
+                        fontWeight = FontWeight.Bold, color = c.ink,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey2, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }

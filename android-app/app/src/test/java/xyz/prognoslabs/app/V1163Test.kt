@@ -20,14 +20,14 @@ class V1163Test {
     }
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.67", BuildConfig.VERSION_NAME)
-        assertEquals(77, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.68", BuildConfig.VERSION_NAME)
+        assertEquals(78, BuildConfig.VERSION_CODE)
     }
 
     @Test fun darkThemeIsPremiumLime() {
         val theme = source("ui/Theme.kt")
-        assertTrue(theme.contains("background = Color(0xFF0A0B07)"))
-        assertTrue(theme.contains("surface = Color(0xFF161910)"))
+        assertTrue(theme.contains("background = Color(0xFF0C0D10)"))
+        assertTrue(theme.contains("surface = Color(0xFF17191E)"))
         assertTrue(theme.contains("primary = Lime"))
         assertTrue(theme.contains("val accentText"))
     }
@@ -74,7 +74,7 @@ class V1163Test {
     @Test fun micLowCentreActiveLime() {
         val main = source("MainActivity.kt")
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(48.dp)"))
+        assertTrue(main.contains(".size(54.dp)"));assertTrue(main.contains(".offset(y = (-16).dp)"))
         assertTrue(main.contains("c.accentText"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
         assertFalse(tabs.contains("Portfolio"))
