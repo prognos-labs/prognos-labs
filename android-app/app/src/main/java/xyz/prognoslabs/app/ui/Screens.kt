@@ -581,6 +581,9 @@ fun DashboardScreen(
     val alertsOn by vm.alertsEnabled.collectAsState()
     val watchIds by vm.watchlist.ids.collectAsState(initial = emptySet())
     val balance by vm.balance.collectAsState()
+    val vaultBalance by vm.vaultBalance.collectAsState()
+    val pointsState by vm.points.collectAsState()
+    val basket by vm.sportsBasket.collectAsState()
     val positions by vm.positions.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
@@ -619,15 +622,10 @@ fun DashboardScreen(
         ) {
             LogoImage(32)
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                "Prognos Labs",
-                fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = c.ink,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                softWrap = false
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Prognos Labs", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, softWrap = false)
+                Text("Portfolio and markets", fontSize = 11.sp, color = c.grey, maxLines = 1)
+            }
             // Search icon only where the header fits it. At 320dp
             // it pushed the wallet chip off screen in all three
             // wallet states (header320 tests).
@@ -673,11 +671,18 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF191C22) else Color(0xFF111318)),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(26.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF2A2E37) else Color(0xFF262A32))
             ) {
                 Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Text("Trading balance", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = Lime)
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Trading balance", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.weight(1f))
+                        if (tradingState is TradingState.Ready || tradingState is TradingState.Linked) {
+                            Box(modifier = Modifier.background(Lime.copy(alpha = 0.22f), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("Linked", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Lime)
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         if (!tradingDataLoaded) "Loading" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
@@ -691,8 +696,19 @@ fun DashboardScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("Link wallet to start", fontSize = 14.sp, color = Color.White.copy(alpha = 0.65f))
                     }
+                    val pointsTotal = (pointsState as? PointsUiState.Content)?.data?.pointsTotal
+                    if (vaultBalance != null || pointsTotal != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            listOfNotNull(
+                                vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) },
+                                pointsTotal?.let { "Points $it" }
+                            ).joinToString(" · "),
+                            fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1
+                        )
+                    }
                     Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
                             enabled = TradingLock.depositsOpen,
@@ -715,6 +731,58 @@ fun DashboardScreen(
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
                         ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
+                        Button(
+                            onClick = onOpenWallet,
+                            modifier = Modifier.heightIn(min = 52.dp),
+                            shape = RoundedCornerShape(999.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White)
+                        ) { Text("Move", fontWeight = FontWeight.Bold, maxLines = 1) }
+                    }
+                }
+            }
+            // v1.1.69 4D3: watchlist strip, real ticker prices only.
+            if (home.ticker.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Watchlist", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
+                    Text("Edit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.grey,
+                        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Watchlist") { onOpenWatchlist() }.padding(top = 14.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    home.ticker.take(3).forEach { a ->
+                        Card(
+                            modifier = Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = a.asset) { onBrowseMarkets() },
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = c.surface),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(fmtTickerPrice(a.price), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                ChangePill(a.chg24)
+                            }
+                        }
+                    }
+                }
+            }
+            // v1.1.69 4D3: slip preview on Home when picks exist.
+            if (basket.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open slip") { onBrowseMarkets() },
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
+                ) {
+                    Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Slip · ${basket.size} ${if (basket.size == 1) "pick" else "picks"}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("Stake and Win in slip", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+                        }
+                        Box(modifier = Modifier.background(Lime, RoundedCornerShape(999.dp)).padding(horizontal = 18.dp, vertical = 10.dp)) {
+                            Text("Place", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111))
+                        }
                     }
                 }
             }
@@ -2663,7 +2731,7 @@ fun MarketCategoryToggle(
                     .weight(1f)
                     .heightIn(min = 46.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (picked) c.primary else Color.Transparent)
+                    .background(if (picked) Color(0xFF111318) else Color.Transparent)
                     .semantics { this.selected = picked }
                     .clickable(
                         role = Role.Button,
@@ -2675,7 +2743,7 @@ fun MarketCategoryToggle(
                     option.label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (picked) c.onPrimary else c.grey,
+                    color = if (picked) Lime else c.grey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2840,7 +2908,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = event.teamsLine) { onClick() },
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
@@ -2853,9 +2921,9 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Box(modifier = Modifier.size(7.dp).background(Lime, CircleShape))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = c.accentText, maxLines = 1, softWrap = false)
+                    Box(modifier = Modifier.background(Lime, RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                        Text("● LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
+                    }
                 } else {
                     Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }

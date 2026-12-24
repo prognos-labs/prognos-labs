@@ -1229,11 +1229,15 @@ fun MarketRow(
     chg24: Double? = null
 ) {
     val c = appColors()
+    // v1.1.69 4D3: solid white card on glass ground.
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(c.surface)
+            .border(1.dp, c.border, RoundedCornerShape(20.dp))
             .clickable { onClick() }
-            .padding(vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(

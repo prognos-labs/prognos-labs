@@ -51,8 +51,8 @@ class V1158BasketTest {
     )
 
     @Test fun versionIs1159() {
-        assertEquals(78, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.68", BuildConfig.VERSION_NAME)
+        assertEquals(79, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.69", BuildConfig.VERSION_NAME)
     }
 
     @Test fun basketHoldsManyPicks() {

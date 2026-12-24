@@ -99,14 +99,16 @@ data class AppColors(
 // v1.1.49: grey and grey2 retuned to pass WCAG AA on light surfaces
 // (grey 5.98:1 on white, grey2 4.83:1). The old grey2 (#9CA3AF,
 // 2.54:1) made inactive tabs and field hints unreadable.
+// v1.1.69 4D3 Pro Glass: pale glass ground, solid white cards,
+// dark hero, lime only for action and selected state.
 private val LightAppColors = AppColors(
-    background = Color(0xFFF4F5F7),
+    background = Color(0xFFE9F0E6),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFECEEF2),
+    surface2 = Color(0xFFEFF4EC),
     ink = Color(0xFF101216),
     grey = Color(0xFF4E555F),
     grey2 = Color(0xFF646C77),
-    border = Color(0xFFE1E4EA),
+    border = Color(0xFFD9E3D4),
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     bid = Color(0xFF1E7D32),
@@ -149,11 +151,11 @@ private val LightScheme = lightColorScheme(
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     secondary = Lime,
-    background = Color(0xFFF4F5F7),
+    background = Color(0xFFE9F0E6),
     onBackground = Color(0xFF101216),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF101216),
-    surfaceVariant = Color(0xFFECEEF2),
+    surfaceVariant = Color(0xFFEFF4EC),
     onSurfaceVariant = Color(0xFF4E555F),
     error = AskRed
 )
