@@ -18,6 +18,7 @@ class V1168Test {
   assertTrue(toggle.contains(".weight(1f)"));assertTrue(toggle.contains("c.surface2"))
   // Header has search option
   assertTrue(s.contains("description = \"Search markets\""))
+  assertTrue(s.contains("screenWidthDp >= 360"))
   // Sports list sections, 12 at a time, card initials and VS divider
   assertTrue(s.contains("\"Live now\""));assertTrue(s.contains("\"Coming up\""))
   assertTrue(s.contains("mutableStateOf(12)"));assertTrue(s.contains("\"VS\""))}

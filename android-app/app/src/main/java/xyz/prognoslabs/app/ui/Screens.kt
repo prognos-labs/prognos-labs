@@ -83,6 +83,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -627,11 +628,16 @@ fun DashboardScreen(
                 maxLines = 1,
                 softWrap = false
             )
-            HeaderIconButton(
-                icon = Icons.Filled.Search,
-                description = "Search markets",
-                onClick = onBrowseMarkets
-            )
+            // Search icon only where the header fits it. At 320dp
+            // it pushed the wallet chip off screen in all three
+            // wallet states (header320 tests).
+            if (LocalConfiguration.current.screenWidthDp >= 360) {
+                HeaderIconButton(
+                    icon = Icons.Filled.Search,
+                    description = "Search markets",
+                    onClick = onBrowseMarkets
+                )
+            }
             HeaderIconButton(
                 icon = Icons.Filled.Notifications,
                 description = "Notifications",
