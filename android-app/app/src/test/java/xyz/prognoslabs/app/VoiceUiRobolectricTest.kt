@@ -229,10 +229,21 @@ class VoiceUiRobolectricTest {
             composeRule.onAllNodesWithText("Will BTC close above \$90k?")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Will BTC close above \$90k?").assertIsDisplayed()
+        // v1.1.69: the floating nav pill can cover the row centre
+        // in the small test viewport, so scroll the row clear of
+        // it before tapping, or the tap lands on the nav and the
+        // detail never opens.
+        composeRule.onNodeWithText("Will BTC close above \$90k?")
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
         composeRule.waitForIdle()
         // Market detail hides the bottom bar, so no mic shows.
+        // Wait for the NavHost transition to drop the Markets
+        // screen, which still carries the mic while it animates out.
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithContentDescription("Voice trading")
+                .fetchSemanticsNodes().isEmpty()
+        }
         composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
     }
 
