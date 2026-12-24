@@ -232,7 +232,8 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Will BTC close above \$90k?").assertIsDisplayed()
         composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(1)
+        // Market detail hides the bottom bar, so no mic shows.
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
     }
 
     @Test
@@ -519,11 +520,10 @@ class VoiceUiRobolectricTest {
 
     @Test
     fun micButtonHiddenInSettingsHeader() {
-        // v1.1.15: the mic is a header button in Settings, so it
-        // can no longer cover the "Help improve voice" toggle the
-        // floating button sat on in the video.
+        // Settings hides the bottom bar, so no mic shows and
+        // nothing covers the "Help improve voice" toggle.
         goToSettings()
-        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(1)
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
         composeRule.onNodeWithText("Help improve voice").performScrollTo().assertIsDisplayed()
     }
 
