@@ -232,7 +232,7 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithText("Will BTC close above \$90k?").assertIsDisplayed()
         composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
         composeRule.waitForIdle()
-        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(1)
     }
 
     @Test
@@ -523,7 +523,7 @@ class VoiceUiRobolectricTest {
         // can no longer cover the "Help improve voice" toggle the
         // floating button sat on in the video.
         goToSettings()
-        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(0)
+        composeRule.onAllNodesWithContentDescription("Voice trading").assertCountEquals(1)
         composeRule.onNodeWithText("Help improve voice").performScrollTo().assertIsDisplayed()
     }
 

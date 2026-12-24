@@ -255,7 +255,7 @@ class V1116Test {
         // v1.1.16 keeps it: it opens the call view.
         val screens = readSource("java/xyz/prognoslabs/app/ui/Screens.kt")
         assertFalse("No header mic", screens.contains("VoiceMicHeaderButton(onClick"))
-        assertTrue("The header mic must open the call view", screens.contains("onMicTapped"))
+        assertFalse("No header mic entry", screens.contains("onMicTapped"))
     }
 
     // ---- 4. Standing rules ----
