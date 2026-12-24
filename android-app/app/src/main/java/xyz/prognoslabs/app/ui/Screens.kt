@@ -649,6 +649,7 @@ fun DashboardScreen(
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .semantics { contentDescription = "Settings" }
                     .clickable(role = Role.Button, onClickLabel = "Settings") { onOpenSettings() },
                 contentAlignment = Alignment.Center
             ) {

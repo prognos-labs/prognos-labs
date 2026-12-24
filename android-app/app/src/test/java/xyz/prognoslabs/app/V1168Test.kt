@@ -10,9 +10,9 @@ class V1168Test {
   assertTrue(m.contains(".offset(y = (-16).dp)"));assertTrue(m.contains(".size(54.dp)"))
   // Tab tap exits sports detail back to tab root
   assertTrue(m.contains("vm.closeSportsEvent()"))
-  // Neutral colours, no olive cream
+  // Glass colours, no olive cream
   assertFalse(th.contains("0xFFF7F8F1"));assertFalse(th.contains("0xFF0A0B07"))
-  assertTrue(th.contains("0xFFF4F5F7"));assertTrue(th.contains("0xFF0C0D10"))
+  assertTrue(th.contains("0xFFE9F0E6"));assertTrue(th.contains("0xFF0C0D10"))
   // Sports and Crypto full width segmented, not left pills
   val toggle=s.substringAfter("fun MarketCategoryToggle").substringBefore("fun SportsSection")
   assertTrue(toggle.contains(".weight(1f)"));assertTrue(toggle.contains("c.surface2"))

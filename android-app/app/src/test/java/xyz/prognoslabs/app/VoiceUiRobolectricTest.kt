@@ -126,7 +126,7 @@ class VoiceUiRobolectricTest {
     /** The dashboard avatar (first letter of the name) opens Settings. */
     private fun goToSettings() {
         signIn()
-        composeRule.onNodeWithText("T").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Settings").assertIsDisplayed()
     }
@@ -439,7 +439,7 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitForIdle()
         switchToDark()
-        composeRule.onNodeWithText("T").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Set up your voice").fetchSemanticsNodes().let { nodes ->
             assertEquals("No voice setup button may remain in dark mode", 0, nodes.size)
@@ -453,7 +453,7 @@ class VoiceUiRobolectricTest {
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitForIdle()
         switchToDark()
-        composeRule.onNodeWithText("T").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Change password").performScrollTo().performClick()
         composeRule.waitForIdle()

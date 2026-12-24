@@ -207,7 +207,7 @@ class MicPlacementUiRobolectricTest {
         // so the avatar is on screen.
         composeRule.onNodeWithContentDescription("Home").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("D").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         assertTrue("No microphone position picker", composeRule.onAllNodesWithText("Microphone position").fetchSemanticsNodes().isEmpty())
         capture("mic-settings.png")

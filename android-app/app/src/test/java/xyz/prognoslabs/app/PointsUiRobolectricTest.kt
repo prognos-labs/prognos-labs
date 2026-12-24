@@ -190,7 +190,7 @@ class PointsUiRobolectricTest {
         composeRule.onNodeWithText("Withdraw").assertIsDisplayed()
         capture("app-home-light.png")
 
-        composeRule.onNodeWithText("D").performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         composeRule.waitUntil(timeoutMillis = 15_000) {
             setPoints(PointsUiState.Content(samplePoints()))
