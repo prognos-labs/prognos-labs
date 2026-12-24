@@ -71,7 +71,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -595,9 +597,21 @@ fun DashboardScreen(
         is TradingState.Ready -> "Balance unavailable"
     }
     LaunchedEffect(Unit) { vm.onDashboardEntered() }
+    val sportsState by vm.sports.collectAsState()
+    // v1.1.66: sports detail is its own full screen. It used to render
+    // inside the Home scroll under the balance card, so its header
+    // stayed stuck mid-page and Back was hard to reach.
+    if (sportsState.selected != null) {
+        Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
+            SportsSection(vm)
+        }
+        return
+    }
 
     // v1.1.65: whole Home scrolls, header to last market.
-    Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState())) {
+    // v1.1.66: saveable scroll state, so refreshes and tab returns
+    // do not jump the list back to the top.
+    Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -756,7 +770,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    cryptoMarkets(home.markets).forEach { m ->
+                    cryptoMarkets(home.markets).forEach { m -> key(m.id) {
                         MarketRow(
                             market = m,
                             starred = watchIds.contains(m.id),
@@ -764,7 +778,7 @@ fun DashboardScreen(
                             onClick = { onOpenMarket(m.id) },
                             chg24 = tickerChg[m.asset]
                         )
-                    }
+                    } }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
@@ -1256,9 +1270,16 @@ fun MarketsScreen(
     val displayed = remember(visible, shown) { pageMarkets(visible, shown) }
     val sectorLabel = if (sector == "all") "All assets" else sectors.find { it.first == sector }?.second ?: "All assets"
 
+    val sportsState by vm.sports.collectAsState()
+    if (category == MarketCategory.SPORTS && sportsState.selected != null) {
+        Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
+            SportsSection(vm)
+        }
+        return
+    }
     Box(modifier = Modifier.fillMaxSize().background(c.background)) {
     // v1.1.65: whole Markets page scrolls.
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
         // v1.1.15: the mic is a header button in the layout, never
         // a floating button over the rows. The header sits above
         // the loading and error gates, like the dashboard header,
@@ -1430,7 +1451,7 @@ fun MarketsScreen(
                     )
                 }
             } else {
-                displayed.forEach { m ->
+                displayed.forEach { m -> key(m.id) {
                     MarketRow(
                         market = m,
                         starred = watchIds.contains(m.id),
@@ -1438,7 +1459,7 @@ fun MarketsScreen(
                         onClick = { onOpenMarket(m.id) },
                         chg24 = tickerChg[m.asset]
                     )
-                }
+                } }
                 Column {
                     Spacer(modifier = Modifier.height(16.dp))
                     if (remainingCount(visible.size, shown) > 0) {
@@ -2683,6 +2704,12 @@ fun MarketCategoryToggle(
 fun SportsSection(vm: AppViewModel) {
     val c = appColors()
     val sports by vm.sports.collectAsState()
+    // v1.1.66: list controls live above every branch. They used to be
+    // remembered inside the loaded branch only, so a refresh reset
+    // search, filter and page size and the list jumped and flickered.
+    var query by rememberSaveable { mutableStateOf("") }
+    var liveOnly by rememberSaveable { mutableStateOf(false) }
+    var shownCount by rememberSaveable { mutableStateOf(30) }
     LaunchedEffect(Unit) { vm.refreshSports() }
     val selected = sports.selected
     if (selected != null) {
@@ -2731,8 +2758,6 @@ fun SportsSection(vm: AppViewModel) {
             }
         }
         else -> {
-            var query by remember { mutableStateOf("") }
-            var liveOnly by remember { mutableStateOf(false) }
             val nowSec = System.currentTimeMillis() / 1000
             val shown = sports.events.filter { sportsEventVisible(it) }
                 .filter { !liveOnly || sportsEventIsLive(it, nowSec) }
@@ -2780,7 +2805,6 @@ fun SportsSection(vm: AppViewModel) {
                 }
                 Spacer(modifier = Modifier.height(14.dp))
             }
-            var shownCount by remember { mutableStateOf(30) }
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -2788,9 +2812,9 @@ fun SportsSection(vm: AppViewModel) {
                 if (shown.isEmpty()) {
                     Text("No matches found.", color = c.grey, fontSize = 15.sp)
                 }
-                shown.take(shownCount).forEach { event ->
+                shown.take(shownCount).forEach { event -> key(event.id) {
                     SportsEventCard(event) { vm.openSportsEvent(event) }
-                }
+                } }
                 if (shown.size > shownCount) {
                     OutlinedButton(
                         onClick = { shownCount += 30 },

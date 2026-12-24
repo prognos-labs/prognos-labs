@@ -493,14 +493,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 val sports = sportsDeferred.await()
-                if (sports.isNotEmpty()) {
-                    _sports.value = _sports.value.copy(
-                        loading = false,
-                        error = false,
-                        events = sports,
-                        lastUpdatedMs = System.currentTimeMillis()
-                    )
-                }
+                // v1.1.66: publish once, merged. Publishing sports first
+                // and the merged list second made the list reorder
+                // twice per refresh: flicker, double text, scroll jump.
                 val esports = esportsDeferred.await()
                 val merged = (sports + esports)
                     .distinctBy { it.id }
@@ -508,12 +503,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         compareByDescending<SportsEvent> { it.live }
                             .thenBy { if (it.startSec > 0) it.startSec else Long.MAX_VALUE }
                     )
-                _sports.value = _sports.value.copy(
-                    loading = false,
-                    error = false,
-                    events = merged,
-                    lastUpdatedMs = System.currentTimeMillis()
-                )
+                if (merged != _sports.value.events) {
+                    _sports.value = _sports.value.copy(
+                        loading = false,
+                        error = false,
+                        events = merged,
+                        lastUpdatedMs = System.currentTimeMillis()
+                    )
+                } else {
+                    _sports.value = _sports.value.copy(loading = false, error = false)
+                }
             } catch (e: Exception) {
                 _sports.value = _sports.value.copy(
                     loading = false,
