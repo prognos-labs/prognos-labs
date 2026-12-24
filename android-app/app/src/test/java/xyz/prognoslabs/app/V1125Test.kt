@@ -45,7 +45,7 @@ class V1125Test {
     fun versionIs1125() {
         val gradle = readSource("app/build.gradle.kts")
         assertTrue(gradle.contains("versionCode = 76"))
-        assertTrue(gradle.contains("versionName = \"1.1.65\""))
+        assertTrue(gradle.contains("versionName = \"1.1.66\""))
     }
 
     // ---- Fix 1A: the proxy returns the language (verbose_json) ----
