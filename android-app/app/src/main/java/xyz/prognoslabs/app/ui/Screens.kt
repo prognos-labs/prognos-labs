@@ -629,10 +629,10 @@ fun DashboardScreen(
                 Text("Prognos Labs", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
                 Text("Trade by voice", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
             }
-            // Search icon only where the header fits it. At 320dp
-            // it pushed the wallet chip off screen in all three
-            // wallet states (header320 tests).
-            if (LocalConfiguration.current.screenWidthDp >= 360) {
+            // Search only where the full Prognos Labs title still
+            // fits beside logo, bell and avatar. Below 390dp the
+            // title clipped to Prog in code renders.
+            if (LocalConfiguration.current.screenWidthDp >= 390) {
                 HeaderIconButton(
                     icon = Icons.Filled.Search,
                     description = "Search markets",
@@ -648,8 +648,6 @@ fun DashboardScreen(
                 onDark = true
             )
             TabScreenHeaderMic(vm, leadingGap = true)
-            Spacer(modifier = Modifier.width(8.dp))
-            WalletHeaderChip(vm)
             Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
@@ -684,11 +682,11 @@ fun DashboardScreen(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("TOTAL BALANCE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111).copy(alpha = 0.65f), modifier = Modifier.weight(1f))
-                        if (tradingState is TradingState.Ready || tradingState is TradingState.Linked) {
-                            Box(modifier = Modifier.background(Color(0xFF111111), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                                Text("Linked", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Lime)
-                            }
-                        }
+                        // Wallet chip lives in the lime strip, not the
+                        // header row: header space goes to the full
+                        // title at every width, chip keeps Connect,
+                        // Link wallet, address, balance and menu.
+                        WalletHeaderChip(vm, onLime = true)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(

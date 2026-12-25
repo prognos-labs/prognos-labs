@@ -46,7 +46,10 @@ class V1159ShotsRobolectricTest {
         composeRule.waitForIdle()
     }
 
+    private fun forceLight() { repeat(20) { composeRule.waitForIdle(); if (vm().darkMode.value) { vm().toggleDarkMode(); composeRule.waitUntil(timeoutMillis = 5000) { !vm().darkMode.value }; return }; Thread.sleep(100) } }
+
     private fun seedSignedIn() {
+        forceLight()
         val f = AppViewModel::class.java.getDeclaredField("authStore"); f.isAccessible = true; val store = f.get(vm()); val sf = store.javaClass.getDeclaredField("_state"); sf.isAccessible = true; (sf.get(store) as MutableStateFlow<AuthState>).value = AuthState(loading = false, loggedIn = true, name = "Daniel O", email = "daniel@example.com", createdAtEpochSec = 1796083200L); composeRule.waitForIdle()
     }
 

@@ -62,7 +62,8 @@ fun headerWalletState(state: TradingState): HeaderWalletState = when (state) {
 @Composable
 fun WalletHeaderChip(
     vm: AppViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLime: Boolean = false
 ) {
     val tradingStateState by vm.tradingState.collectAsState()
     val tradingState = tradingStateState
@@ -89,7 +90,9 @@ fun WalletHeaderChip(
             modifier = Modifier
                 .heightIn(min = HeaderSizes.CHIP_HEIGHT.dp)
                 .background(
-                    if (walletState == HeaderWalletState.Disconnected) Lime else Panel,
+                    if (walletState == HeaderWalletState.Disconnected) {
+                        if (onLime) Color(0xFF111111) else Lime
+                    } else Panel,
                     RoundedCornerShape(999.dp)
                 )
                 .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
@@ -108,7 +111,7 @@ fun WalletHeaderChip(
         ) {
             when (walletState) {
                 HeaderWalletState.Disconnected -> Text(
-                    "Connect", color = Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
+                    "Connect", color = if (onLime) Lime else Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 HeaderWalletState.ConnectedUnlinked -> Column {

@@ -23,5 +23,9 @@ class V1170Test {
   assertTrue(m.contains("widthIn(max = 560.dp)"));assertTrue(s.contains("widthIn(max = 560.dp)"))
   // 320dp: home action labels fit, long balance steps down.
   assertTrue(s.contains("three white icon cards"))
-  assertTrue(s.contains("balanceText.length <= 11"))}
+  assertTrue(s.contains("balanceText.length <= 11"))
+  // Header: full title fits all widths. Wallet chip sits in the
+  // lime strip, search only from 390dp where title still fits.
+  assertTrue(s.contains("WalletHeaderChip(vm, onLime = true)"))
+  assertTrue(s.contains("screenWidthDp >= 390"))}
 }
