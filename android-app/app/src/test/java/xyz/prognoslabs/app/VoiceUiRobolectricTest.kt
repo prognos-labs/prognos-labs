@@ -426,16 +426,29 @@ class VoiceUiRobolectricTest {
         // the first tap expands the row in place, the button inside
         // it opens the request flow.
         goToSettings()
-        composeRule.onNodeWithText("Change password").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().performClick()
+        // The row expands with an animation: wait for its content
+        // and its button instead of assuming one idle pass is enough.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("A code goes to", substring = true)
+                .fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().size >= 2
+        }
         composeRule.onNodeWithText("A code goes to", substring = true).performScrollTo().assertIsDisplayed()
         // The expanded row holds a second "Change password" node,
         // the button: it opens the flow.
         val changeNodes = composeRule.onAllNodesWithText("Change password")
         changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
-        composeRule.waitForIdle()
+        // Settings and the request screen can both be composed
+        // during the transition, so wait for the request step and
+        // take the first title node, never a single-node lookup.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Send code").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
-        composeRule.waitForIdle()
         composeRule.onNodeWithText("We will send a 6-digit code", substring = true).assertExists()
         composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
@@ -466,13 +479,25 @@ class VoiceUiRobolectricTest {
         switchToDark()
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Change password").performScrollTo().performClick()
-        composeRule.waitForIdle()
-        // v1.1.51: the points card pushes the expanded button
-        // below the fold; scroll it into view before the tap.
-        composeRule.onAllNodesWithText("Change password")[1].performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().performClick()
+        // The row expands with an animation and the points card
+        // pushes the button below the fold: wait for the second
+        // node, then scroll it into view before the tap.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().size >= 2
+        }
+        val changeNodes = composeRule.onAllNodesWithText("Change password")
+        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        // Settings and the request screen can both be composed
+        // during the transition, so wait for the request step and
+        // take the first title node, never a single-node lookup.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Send code").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
     }
 
