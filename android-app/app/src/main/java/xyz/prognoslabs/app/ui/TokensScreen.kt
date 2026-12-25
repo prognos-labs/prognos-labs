@@ -68,7 +68,10 @@ private fun TokenList(onOpen: () -> Unit) {
             .background(c.background)
             .padding(16.dp)
     ) {
-        Text("Tokens", color = c.ink, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Column(modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Text("Tokens", color = c.onHeader, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text("Meme and RWA terminal", color = c.headerGrey, fontSize = 11.sp, maxLines = 1)
+        }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query,

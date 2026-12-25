@@ -217,16 +217,16 @@ private fun PrognosBottomBar(
     showMic: Boolean = true
 ) {
     val c = appColors()
-    // v1.1.69 4D3 Pro Glass: floating glass nav pill.
+    // v1.1.70 B3 Editorial Pro: white nav pill, tighter radius.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .shadow(14.dp, RoundedCornerShape(28.dp))
-            .clip(RoundedCornerShape(28.dp))
+            .shadow(14.dp, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(c.surface.copy(alpha = 0.96f))
-            .border(1.dp, c.border, RoundedCornerShape(28.dp))
+            .border(1.dp, c.border, RoundedCornerShape(22.dp))
     ) {
     Row(
         modifier = Modifier
@@ -291,7 +291,7 @@ private fun PrognosBottomBar(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (sel) Lime.copy(alpha = 0.35f) else Color.Transparent)
+                        .background(if (sel) Lime.copy(alpha = 0.45f) else Color.Transparent)
                         .padding(horizontal = 14.dp, vertical = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {

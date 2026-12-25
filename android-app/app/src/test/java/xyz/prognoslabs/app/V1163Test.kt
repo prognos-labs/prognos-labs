@@ -20,14 +20,14 @@ class V1163Test {
     }
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.69", BuildConfig.VERSION_NAME)
-        assertEquals(79, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
+        assertEquals(80, BuildConfig.VERSION_CODE)
     }
 
     @Test fun darkThemeIsPremiumLime() {
         val theme = source("ui/Theme.kt")
-        assertTrue(theme.contains("background = Color(0xFF0C0D10)"))
-        assertTrue(theme.contains("surface = Color(0xFF17191E)"))
+        assertTrue(theme.contains("background = Color(0xFF070A06)"))
+        assertTrue(theme.contains("surface = Color(0xFF12160F)"))
         assertTrue(theme.contains("primary = Lime"))
         assertTrue(theme.contains("val accentText"))
     }

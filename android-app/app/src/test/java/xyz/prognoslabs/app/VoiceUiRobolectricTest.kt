@@ -229,7 +229,7 @@ class VoiceUiRobolectricTest {
             composeRule.onAllNodesWithText("Will BTC close above \$90k?")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        // v1.1.69: the floating nav pill can cover the row centre
+        // v1.1.70: the floating nav pill can cover the row centre
         // in the small test viewport, so scroll the row clear of
         // it before tapping, or the tap lands on the nav and the
         // detail never opens.

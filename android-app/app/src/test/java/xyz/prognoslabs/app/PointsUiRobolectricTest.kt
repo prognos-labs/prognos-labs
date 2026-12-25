@@ -185,7 +185,7 @@ class PointsUiRobolectricTest {
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithText("Prognos Points").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Daily PnL").fetchSemanticsNodes().isEmpty())
-        composeRule.onNodeWithText("Trading balance").assertIsDisplayed()
+        composeRule.onNodeWithText("TOTAL BALANCE").assertIsDisplayed()
         composeRule.onNodeWithText("Deposit").assertIsDisplayed()
         composeRule.onNodeWithText("Withdraw").assertIsDisplayed()
         capture("app-home-light.png")

@@ -93,22 +93,27 @@ data class AppColors(
     val onAccent: Color = Color(0xFF111111),
     /** Accent as text/icon: lime on dark, deep green on light. */
     val accentText: Color = Color(0xFF4A6B00),
+    /** B3 Editorial Pro dark header band, same in both themes. */
+    val headerBg: Color = Color(0xFF0A0F07),
+    val onHeader: Color = Color(0xFFFFFFFF),
+    val headerGrey: Color = Color(0xFFA9B8A0),
     val isDark: Boolean = false
 )
 
 // v1.1.49: grey and grey2 retuned to pass WCAG AA on light surfaces
 // (grey 5.98:1 on white, grey2 4.83:1). The old grey2 (#9CA3AF,
 // 2.54:1) made inactive tabs and field hints unreadable.
-// v1.1.69 4D3 Pro Glass: pale glass ground, solid white cards,
-// dark hero, lime only for action and selected state.
+// v1.1.70 B3 Editorial Pro (Daniel pick from his Pinterest pins):
+// dark green-black header band, lime balance strip, white sheet
+// body, white nav, tighter radius, denser rows, more markets.
 private val LightAppColors = AppColors(
-    background = Color(0xFFE9F0E6),
+    background = Color(0xFFF3F5F0),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFEFF4EC),
+    surface2 = Color(0xFFEDF1E8),
     ink = Color(0xFF101216),
     grey = Color(0xFF4E555F),
     grey2 = Color(0xFF646C77),
-    border = Color(0xFFD9E3D4),
+    border = Color(0xFFDFE6D8),
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     bid = Color(0xFF1E7D32),
@@ -124,13 +129,13 @@ private val LightAppColors = AppColors(
 // v1.1.68 (Daniel 2026-12-24): dark was the worst. Olive ground
 // dropped for neutral charcoal, lime only for action and active.
 private val DarkAppColors = AppColors(
-    background = Color(0xFF0C0D10),
-    surface = Color(0xFF17191E),
-    surface2 = Color(0xFF21242B),
+    background = Color(0xFF070A06),
+    surface = Color(0xFF12160F),
+    surface2 = Color(0xFF1A2016),
     ink = Color(0xFFF4F5F7),
     grey = Color(0xFFAEB5C0),
     grey2 = Color(0xFF939BA7),
-    border = Color(0xFF282C34),
+    border = Color(0xFF26301F),
     primary = Lime,
     onPrimary = Color(0xFF111111),
     bid = Color(0xFF7BC98A),
@@ -151,11 +156,11 @@ private val LightScheme = lightColorScheme(
     primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
     secondary = Lime,
-    background = Color(0xFFE9F0E6),
+    background = Color(0xFFF3F5F0),
     onBackground = Color(0xFF101216),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF101216),
-    surfaceVariant = Color(0xFFEFF4EC),
+    surfaceVariant = Color(0xFFEDF1E8),
     onSurfaceVariant = Color(0xFF4E555F),
     error = AskRed
 )
@@ -164,11 +169,11 @@ private val DarkScheme = darkColorScheme(
     primary = Lime,
     onPrimary = Color(0xFF111111),
     secondary = Lime,
-    background = Color(0xFF0C0D10),
+    background = Color(0xFF070A06),
     onBackground = Color(0xFFF4F5F7),
-    surface = Color(0xFF17191E),
+    surface = Color(0xFF12160F),
     onSurface = Color(0xFFF4F5F7),
-    surfaceVariant = Color(0xFF21242B),
+    surfaceVariant = Color(0xFF1A2016),
     onSurfaceVariant = Color(0xFFAEB5C0),
     error = Color(0xFFF08A8A)
 )

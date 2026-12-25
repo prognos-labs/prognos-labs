@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class V1167Test {
  private fun source(p:String):String{val r=listOf(File("src/main/java/xyz/prognoslabs/app"),File("app/src/main/java/xyz/prognoslabs/app"),File("android-app/app/src/main/java/xyz/prognoslabs/app"));return r.map{File(it,p)}.first{it.exists()}.readText()}
- @Test fun version(){assertEquals("1.1.69",BuildConfig.VERSION_NAME);assertEquals(79,BuildConfig.VERSION_CODE)}
+ @Test fun version(){assertEquals("1.1.70",BuildConfig.VERSION_NAME);assertEquals(80, BuildConfig.VERSION_CODE)}
  @Test fun videoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt")
   assertFalse(s.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour").contains("Speak to trade"))
   assertFalse(s.contains("0xFFFF5A5A"));assertFalse(s.contains("handleForName(auth.name)"))

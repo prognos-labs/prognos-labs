@@ -1030,16 +1030,16 @@ fun BalanceCard(
     val c = appColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = if (c.isDark) Color(0xFF191C22) else Color(0xFF111318)),
-        shape = RoundedCornerShape(24.dp),
-        border = if (c.isDark) BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)) else null
+        colors = CardDefaults.cardColors(containerColor = Lime),
+        shape = RoundedCornerShape(18.dp),
+        border = null
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.matchParentSize()
             ) {
                 val step = 14.dp.toPx()
-                val dotColor = Color.White.copy(alpha = 0.13f)
+                val dotColor = Color(0xFF111111).copy(alpha = 0.10f)
                 var y = 12.dp.toPx()
                 var row = 0
                 while (y < size.height - 8.dp.toPx() && row < 8) {
@@ -1054,18 +1054,18 @@ fun BalanceCard(
                     row++
                 }
             }
-            Column(modifier = Modifier.padding(18.dp)) {
-                Text(title, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Text(title, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
                 Spacer(modifier = Modifier.height(4.dp))
                 if (balanceLoading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp))
+                        CircularProgressIndicator(color = Color(0xFF111111), modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             "Loading balance",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.7f)
+                            color = Color(0xFF111111).copy(alpha = 0.65f)
                         )
                     }
                 } else if (balanceText != null) {
@@ -1081,7 +1081,7 @@ fun BalanceCard(
                         balanceText,
                         fontSize = balanceSize,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = Color(0xFF111111),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1090,7 +1090,7 @@ fun BalanceCard(
                         balanceFallback,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = Color(0xFF111111).copy(alpha = 0.65f),
                         maxLines = 2
                     )
                 }
@@ -1099,7 +1099,7 @@ fun BalanceCard(
                 // hardcoded price.
                 if (btcText != null) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(btcText, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+                    Text(btcText, fontSize = 14.sp, color = Color(0xFF111111).copy(alpha = 0.65f), maxLines = 1)
                 }
                 // Vault line, shown only when the Vault balance differs
                 // from the trading balance above it. Tappable: it opens
@@ -1113,37 +1113,37 @@ fun BalanceCard(
                                 .clickable(role = Role.Button, onClickLabel = "How Vault works") { onVaultClick() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(vaultText, fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
+                            Text(vaultText, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.8f), maxLines = 1)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "How it works",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = Color(0xFF111111),
                                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                             )
                             Icon(
                                 Icons.Filled.ChevronRight,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = Color(0xFF111111),
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     } else {
-                        Text(vaultText, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                        Text(vaultText, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
                     }
                 }
                 if (note != null) {
-                    Text(note, fontSize = 13.sp, color = Color.White.copy(alpha = 0.7f))
+                    Text(note, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
                 }
                 if (showButtons) {
                 var depositAmount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
                 var depositError by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
-                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Lime), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = Color.White.copy(alpha = 0.55f), fontSize = 16.sp); inner() })
-                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFFFFC7C7)) }
+                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF111111), fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF111111)), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = Color(0xFF111111).copy(alpha = 0.5f), fontSize = 16.sp); inner() })
+                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFF8F1D1D)) }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
@@ -1152,8 +1152,8 @@ fun BalanceCard(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Lime,
-                                contentColor = Color(0xFF111111),
+                                containerColor = Color(0xFF111111),
+                                contentColor = Lime,
                                 disabledContainerColor = Color(0xFF2E2E2E),
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
@@ -1171,8 +1171,8 @@ fun BalanceCard(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color.White,
-                                disabledContentColor = Color.White.copy(alpha = 0.45f)
+                                contentColor = Color(0xFF111111),
+                                disabledContentColor = Color(0xFF111111).copy(alpha = 0.4f)
                             )
                         ) {
                             Icon(
@@ -1229,15 +1229,15 @@ fun MarketRow(
     chg24: Double? = null
 ) {
     val c = appColors()
-    // v1.1.69 4D3: solid white card on glass ground.
+    // v1.1.70 B3: white sheet row, tighter radius, denser.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(c.surface)
-            .border(1.dp, c.border, RoundedCornerShape(20.dp))
+            .border(1.dp, c.border, RoundedCornerShape(16.dp))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(
@@ -1370,7 +1370,8 @@ fun HeaderIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     onClick: () -> Unit,
-    showBadge: Boolean = false
+    showBadge: Boolean = false,
+    onDark: Boolean = false
 ) {
     val c = appColors()
     val (scale, source) = rememberPressScale()
@@ -1388,11 +1389,11 @@ fun HeaderIconButton(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .border(1.dp, c.border, RoundedCornerShape(20.dp))
+                .border(1.dp, if (onDark) Color.White.copy(alpha = 0.25f) else c.border, RoundedCornerShape(20.dp))
                 .graphicsLayer(scaleX = scale, scaleY = scale),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = description, tint = c.ink, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = description, tint = if (onDark) c.onHeader else c.ink, modifier = Modifier.size(20.dp))
             if (showBadge) {
                 Box(
                     modifier = Modifier

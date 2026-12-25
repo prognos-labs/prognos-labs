@@ -616,15 +616,16 @@ fun DashboardScreen(
     // v1.1.67: saveable scroll state, so refreshes and tab returns
     // do not jump the list back to the top.
     Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
+        // v1.1.70 B3: dark header band over the white sheet.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LogoImage(32)
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Prognos Labs", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, softWrap = false)
-                Text("Portfolio and markets", fontSize = 11.sp, color = c.grey, maxLines = 1)
+                Text("Prognos Labs", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
+                Text("Trade by voice", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
             }
             // Search icon only where the header fits it. At 320dp
             // it pushed the wallet chip off screen in all three
@@ -633,14 +634,16 @@ fun DashboardScreen(
                 HeaderIconButton(
                     icon = Icons.Filled.Search,
                     description = "Search markets",
-                    onClick = onBrowseMarkets
+                    onClick = onBrowseMarkets,
+                    onDark = true
                 )
             }
             HeaderIconButton(
                 icon = Icons.Filled.Notifications,
                 description = "Notifications",
                 onClick = onOpenNotifications,
-                showBadge = hasAlerts
+                showBadge = hasAlerts,
+                onDark = true
             )
             TabScreenHeaderMic(vm, leadingGap = true)
             Spacer(modifier = Modifier.width(8.dp))
@@ -656,30 +659,31 @@ fun DashboardScreen(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(if (dark) Lime else Color(0xFF111111), RoundedCornerShape(20.dp)),
+                        .background(Lime, RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         firstName.take(1).ifBlank { "P" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (dark) Color(0xFF111111) else Lime
+                        color = Color(0xFF111111)
                     )
                 }
             }
         }
         Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
+            Spacer(modifier = Modifier.height(14.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = if (dark) Color(0xFF191C22) else Color(0xFF111318)),
-                shape = RoundedCornerShape(26.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, if (dark) Color(0xFF2A2E37) else Color(0xFF262A32))
+                colors = CardDefaults.cardColors(containerColor = Lime),
+                shape = RoundedCornerShape(18.dp),
+                border = null
             ) {
-                Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Trading balance", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.weight(1f))
+                        Text("TOTAL BALANCE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111).copy(alpha = 0.65f), modifier = Modifier.weight(1f))
                         if (tradingState is TradingState.Ready || tradingState is TradingState.Linked) {
-                            Box(modifier = Modifier.background(Lime.copy(alpha = 0.22f), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+                            Box(modifier = Modifier.background(Color(0xFF111111), RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                                 Text("Linked", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Lime)
                             }
                         }
@@ -689,13 +693,13 @@ fun DashboardScreen(
                         if (!tradingDataLoaded) "Loading" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
                         fontSize = if (balanceText != null) 36.sp else 30.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = Color(0xFF111111),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (balanceText == null && tradingDataLoaded && tradingState is TradingState.NotLinked) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Link wallet to start", fontSize = 14.sp, color = Color.White.copy(alpha = 0.65f))
+                        Text("Link wallet to start", fontSize = 14.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
                     }
                     val pointsTotal = (pointsState as? PointsUiState.Content)?.data?.pointsTotal
                     if (vaultBalance != null || pointsTotal != null) {
@@ -705,10 +709,10 @@ fun DashboardScreen(
                                 vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) },
                                 pointsTotal?.let { "Points $it" }
                             ).joinToString(" · "),
-                            fontSize = 13.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1
+                            fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.7f), maxLines = 1
                         )
                     }
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
@@ -716,10 +720,10 @@ fun DashboardScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Lime,
-                                contentColor = Color(0xFF111111),
-                                disabledContainerColor = Color(0xFF2E2E2E),
-                                disabledContentColor = Color.White.copy(alpha = 0.45f)
+                                containerColor = Color(0xFF111111),
+                                contentColor = Lime,
+                                disabledContainerColor = Color(0xFF111111).copy(alpha = 0.35f),
+                                disabledContentColor = Color.White.copy(alpha = 0.6f)
                             )
                         ) { Text("Deposit", fontWeight = FontWeight.Bold) }
                         OutlinedButton(
@@ -728,20 +732,20 @@ fun DashboardScreen(
                             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
                             shape = RoundedCornerShape(999.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color.White,
-                                disabledContentColor = Color.White.copy(alpha = 0.45f)
+                                contentColor = Color(0xFF111111),
+                                disabledContentColor = Color(0xFF111111).copy(alpha = 0.4f)
                             )
                         ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
                         Button(
                             onClick = onOpenWallet,
                             modifier = Modifier.heightIn(min = 52.dp),
                             shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.14f), contentColor = Color.White)
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.55f), contentColor = Color(0xFF111111))
                         ) { Text("Move", fontWeight = FontWeight.Bold, maxLines = 1) }
                     }
                 }
             }
-            // v1.1.69 4D3: watchlist strip, real ticker prices only.
+            // v1.1.70 B3: watchlist strip, real ticker prices only.
             if (home.ticker.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -768,7 +772,7 @@ fun DashboardScreen(
                     }
                 }
             }
-            // v1.1.69 4D3: slip preview on Home when picks exist.
+            // v1.1.70 B3: slip preview on Home when picks exist.
             if (basket.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Card(
@@ -826,7 +830,7 @@ fun DashboardScreen(
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     cryptoMarkets(home.markets).forEach { m -> key(m.id) {
                         MarketRow(
@@ -1343,10 +1347,13 @@ fun MarketsScreen(
         // the loading and error gates, like the dashboard header,
         // so the mic is there even while the list loads.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad).padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(category.label, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Markets", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1)
+                Text("Sports and crypto", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
+            }
             // v1.1.52: shown only with Header placement.
             TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
@@ -2909,11 +2916,11 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = event.teamsLine) { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     league ?: "Sports",
@@ -2929,11 +2936,11 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             val teams = if (event.teamNames.size >= 2) event.teamNames.take(2) else listOf(event.teamsLine)
             teams.forEachIndexed { index, team ->
                 if (index > 0) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
                         Text("VS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = c.grey2,
                             modifier = Modifier.padding(horizontal = 10.dp))
@@ -2944,7 +2951,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     val initials = team.split(" ").filter { it.isNotBlank() }
                         .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
                     Box(
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(34.dp)
                             .background(if (index == 0) c.primary else c.surface2, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -3399,16 +3406,19 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Wallet", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = c.ink, modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Wallet", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1)
+                    Text("Your money", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
+                }
                 // v1.1.52: shown only with Header placement.
                 TabScreenHeaderMic(vm); WalletHeaderChip(vm)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(
-                title = "Trading balance",
+                title = "TOTAL BALANCE",
                 note = null,
                 showButtons = false,
                 balanceText = balanceText,

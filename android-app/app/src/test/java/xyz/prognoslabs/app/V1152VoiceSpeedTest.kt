@@ -43,9 +43,9 @@ class V1152VoiceSpeedTest {
     @Test
     fun versionIs1152() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 79"))
-        assertTrue(gradle.contains("versionName = \"1.1.69\""))
-        assertEquals("1.1.69", BuildConfig.VERSION_NAME)
+        assertTrue(gradle.contains("versionCode = 80"))
+        assertTrue(gradle.contains("versionName = \"1.1.70\""))
+        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
     }
 
     // ---- Speculative start ----
