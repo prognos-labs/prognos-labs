@@ -64,7 +64,7 @@ class V1163Test {
 
     @Test fun tokensTerminalDesignV2() {
         val tokens = source("ui/TokensScreen.kt")
-        assertTrue(tokens.contains("fontSize = 30.sp"))
+        assertTrue(tokens.contains("fontSize = 20.sp"))
         assertTrue(tokens.contains("\"Search token\""))
         assertTrue(tokens.contains("if (picked) c.accent else c.surface2"))
         assertTrue(tokens.contains("\"No trades yet\""))
