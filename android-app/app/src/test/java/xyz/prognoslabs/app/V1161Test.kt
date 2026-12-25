@@ -45,7 +45,7 @@ class V1161Test {
     @Test fun homeIsSimple() {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
-        assertTrue(home.contains("LogoImage(32)"))
+        assertTrue(home.contains("LogoImage(40)"))
         assertTrue(home.contains("WalletHeaderChip(vm)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
         assertEquals(1, home.split("\"Deposit\"").size - 1)
@@ -69,7 +69,7 @@ class V1161Test {
         assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(54.dp)"));assertTrue(main.contains(".offset(y = (-16).dp)"))
+        assertTrue(main.contains(".size(64.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
         assertTrue(main.contains("WalletScreen(vm"))
         assertFalse(main.contains("Portfolio"))
         assertTrue(main.contains("onOpenWallet"))

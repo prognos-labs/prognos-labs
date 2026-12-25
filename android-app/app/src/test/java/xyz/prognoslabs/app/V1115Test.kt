@@ -252,7 +252,7 @@ class V1115Test {
         ).readText()
         assertTrue("MarketPriceLabel must exist", design.contains("fun MarketPriceLabel"))
         assertTrue("No-price text must exist", design.contains("\"No price yet\""))
-        assertTrue("MarketRow must use it", design.contains("MarketPriceLabel(market.p0, extraBold = true)"))
+        assertTrue("MarketRow must use it when no price", design.contains("MarketPriceLabel(null, extraBold = true)"))
         assertTrue("WatchlistRow must use it", design.contains("MarketPriceLabel(market.p0, extraBold = false)"))
     }
 

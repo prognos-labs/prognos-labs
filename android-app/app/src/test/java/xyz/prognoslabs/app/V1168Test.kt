@@ -7,7 +7,7 @@ class V1168Test {
  @Test fun version(){assertEquals("1.1.70",BuildConfig.VERSION_NAME);assertEquals(80, BuildConfig.VERSION_CODE)}
  @Test fun newVideoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt")
   // Mic centred, raised above the nav line
-  assertTrue(m.contains(".offset(y = (-16).dp)"));assertTrue(m.contains(".size(54.dp)"))
+  assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains(".size(64.dp)"))
   // Tab tap exits sports detail back to tab root
   assertTrue(m.contains("vm.closeSportsEvent()"))
   // Glass colours, no olive cream

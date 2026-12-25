@@ -8,6 +8,6 @@ class V1167Test {
  @Test fun videoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt")
   assertFalse(s.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour").contains("Speak to trade"))
   assertFalse(s.contains("0xFFFF5A5A"));assertFalse(s.contains("handleForName(auth.name)"))
-  assertTrue(m.contains(".size(54.dp)"));assertTrue(m.contains(".offset(y = (-16).dp)"));assertTrue(m.contains("Icons.Filled.Toll"));assertFalse(m.contains("MonetizationOn"))
+  assertTrue(m.contains(".size(64.dp)"));assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains("Icons.Filled.Toll"));assertFalse(m.contains("MonetizationOn"))
   assertFalse(m.contains("small dot, icon, label"))}
 }

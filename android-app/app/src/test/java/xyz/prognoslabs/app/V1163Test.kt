@@ -74,7 +74,7 @@ class V1163Test {
     @Test fun micLowCentreActiveLime() {
         val main = source("MainActivity.kt")
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(54.dp)"));assertTrue(main.contains(".offset(y = (-16).dp)"))
+        assertTrue(main.contains(".size(64.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
         assertTrue(main.contains("c.accentText"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
         assertFalse(tabs.contains("Portfolio"))
