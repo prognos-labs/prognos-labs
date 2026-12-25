@@ -46,7 +46,7 @@ class V1159ShotsRobolectricTest {
         composeRule.waitForIdle()
     }
 
-    private fun forceLight() { repeat(20) { composeRule.waitForIdle(); if (vm().darkMode.value) { vm().toggleDarkMode(); composeRule.waitUntil(timeoutMillis = 5000) { !vm().darkMode.value }; return }; Thread.sleep(100) } }
+    private fun forceLight() { repeat(20) { composeRule.waitForIdle(); if (vm().darkMode.value) { vm().setDarkMode(false); composeRule.waitUntil(timeoutMillis = 15_000) { !vm().darkMode.value }; return }; Thread.sleep(100) } }
 
     private fun seedSignedIn() {
         forceLight()

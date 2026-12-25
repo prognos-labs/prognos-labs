@@ -2466,7 +2466,7 @@ if (showLanguagePicker) {
                 Spacer(modifier = Modifier.weight(1f))
                 Switch(
                     checked = dark,
-                    onCheckedChange = { vm.toggleDarkMode() },
+                    onCheckedChange = { vm.setDarkMode(it) },
                     modifier = Modifier.semantics { contentDescription = "Dark mode switch" },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color(0xFF111111),

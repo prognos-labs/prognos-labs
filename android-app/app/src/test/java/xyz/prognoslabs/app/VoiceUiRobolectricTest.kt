@@ -146,19 +146,67 @@ class VoiceUiRobolectricTest {
      * left it on; then there is nothing to tap. Ends back on the
      * dashboard. */
     private fun switchToDark() {
-        // Let a persisted dark setting arrive before deciding:
-        // toggling on a stale false turns dark back off.
-        repeat(10) {
-            composeRule.waitForIdle()
-            if (vm().darkMode.value) return
-            Thread.sleep(100)
-        }
+        composeRule.waitForIdle()
         if (vm().darkMode.value) return
         goToSettings()
-        composeRule.onNodeWithContentDescription("Dark mode switch").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 5000) { vm().darkMode.value }
+        val darkSwitch =
+            composeRule.onNodeWithContentDescription("Dark mode switch")
+        darkSwitch.performScrollTo()
+        composeRule.waitForIdle()
+        // A persisted dark setting can arrive while navigating:
+        // recheck at the switch itself and never tap a switch
+        // that is already on. The switch sets an explicit value,
+        // so a tap here can only turn dark on.
+        if (!vm().darkMode.value) {
+            darkSwitch.performClick()
+        }
+        composeRule.waitUntil(timeoutMillis = 15_000) { vm().darkMode.value }
+        // The page is scrolled deep by now; bring the header back
+        // before tapping Back, or the tap lands off screen.
+        composeRule.onNodeWithText("Settings").performScrollTo()
         composeRule.onNodeWithContentDescription("Back").performClick()
         composeRule.waitForIdle()
+    }
+
+    /** Opens the change-password request step from Settings.
+     * Shared by the light and dark flow tests so both wait the
+     * same way: row present, row expanded with its button,
+     * request step shown. Every wait is generous because the
+     * row expansion animates and the points card pushes the
+     * button below the fold. */
+    private fun openChangePasswordFlow() {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Change password")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Change password")[0]
+            .performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("A code goes to", substring = true)
+                .fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Change password")
+                    .fetchSemanticsNodes().size >= 2
+        }
+        composeRule.onNodeWithText("A code goes to", substring = true)
+            .performScrollTo().assertIsDisplayed()
+        // The expanded row holds a second "Change password" node,
+        // the button: it opens the flow.
+        val changeNodes = composeRule.onAllNodesWithText("Change password")
+        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex]
+            .performScrollTo().performClick()
+        // Settings and the request screen can both be composed
+        // during the transition, so wait for the request step and
+        // take the first title node, never a single-node lookup.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText("Send code")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText("Change password")[0]
+            .performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("We will send a 6-digit code", substring = true)
+            .assertExists()
+        composeRule.onNodeWithText("Send code")
+            .performScrollTo().assertIsDisplayed()
     }
 
     private fun testMarket(): Market = Market(
@@ -441,31 +489,7 @@ class VoiceUiRobolectricTest {
         // the first tap expands the row in place, the button inside
         // it opens the request flow.
         goToSettings()
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().performClick()
-        // The row expands with an animation: wait for its content
-        // and its button instead of assuming one idle pass is enough.
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("A code goes to", substring = true)
-                .fetchSemanticsNodes().isNotEmpty() &&
-                composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().size >= 2
-        }
-        composeRule.onNodeWithText("A code goes to", substring = true).performScrollTo().assertIsDisplayed()
-        // The expanded row holds a second "Change password" node,
-        // the button: it opens the flow.
-        val changeNodes = composeRule.onAllNodesWithText("Change password")
-        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
-        // Settings and the request screen can both be composed
-        // during the transition, so wait for the request step and
-        // take the first title node, never a single-node lookup.
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Send code").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("We will send a 6-digit code", substring = true).assertExists()
-        composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
+        openChangePasswordFlow()
     }
 
     @Test
@@ -494,26 +518,8 @@ class VoiceUiRobolectricTest {
         switchToDark()
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().performClick()
-        // The row expands with an animation and the points card
-        // pushes the button below the fold: wait for the second
-        // node, then scroll it into view before the tap.
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Change password").fetchSemanticsNodes().size >= 2
-        }
-        val changeNodes = composeRule.onAllNodesWithText("Change password")
-        changeNodes[changeNodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
-        // Settings and the request screen can both be composed
-        // during the transition, so wait for the request step and
-        // take the first title node, never a single-node lookup.
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText("Send code").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText("Change password")[0].performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Send code").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Settings").assertIsDisplayed()
+        openChangePasswordFlow()
     }
 
     // ---- v1.1.14: video-review fixes ----

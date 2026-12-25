@@ -163,13 +163,16 @@ class PointsUiRobolectricTest {
 
     /** Dark mode lives in Settings; the caller is already there. */
     private fun switchToDarkFromSettings() {
-        if (vm().darkMode.value) {
-            composeRule.onNodeWithContentDescription("Back").performClick()
-            composeRule.waitForIdle()
-            return
+        val darkSwitch =
+            composeRule.onNodeWithContentDescription("Dark mode switch")
+        darkSwitch.performScrollTo()
+        composeRule.waitForIdle()
+        // A persisted dark setting can arrive while scrolling:
+        // recheck at the switch and never tap one already on.
+        if (!vm().darkMode.value) {
+            darkSwitch.performClick()
         }
-        composeRule.onNodeWithContentDescription("Dark mode switch").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 5000) { vm().darkMode.value }
+        composeRule.waitUntil(timeoutMillis = 15_000) { vm().darkMode.value }
         // The page is scrolled deep by now; bring the header back
         // before tapping Back, or the tap lands off screen.
         composeRule.onNodeWithText("Settings").performScrollTo()

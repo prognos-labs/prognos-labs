@@ -1539,6 +1539,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         viewModelScope.launch { themeStore.setDark(!darkMode.value) }
     }
 
+    /** Sets dark mode to an explicit value. The Settings switch
+     * passes its new checked value here instead of toggling:
+     * negating the state flow races a persisted value still
+     * loading from DataStore and can turn dark back off. */
+    fun setDarkMode(dark: Boolean) {
+        viewModelScope.launch { themeStore.setDark(dark) }
+    }
+
     fun setMicPosition(position: MicPosition) {
         viewModelScope.launch { micPositionStore.setPosition(position) }
     }
