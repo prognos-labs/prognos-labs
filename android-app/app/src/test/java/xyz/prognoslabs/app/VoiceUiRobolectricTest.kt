@@ -483,7 +483,14 @@ class VoiceUiRobolectricTest {
         goToSettings()
         // The Account section sits below the fold on the long
         // settings page: each row is scrolled into view first.
-        composeRule.onNodeWithText("Link wallet").performScrollTo().assertIsDisplayed()
+        // The referral card above also shows "Link wallet" when not
+        // linked, so the Account row is the last matching node.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Link wallet").fetchSemanticsNodes().isNotEmpty()
+        }
+        val linkWalletNodes = composeRule.onAllNodesWithText("Link wallet")
+        linkWalletNodes[linkWalletNodes.fetchSemanticsNodes().size - 1]
+            .performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Change password").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Currency").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Default trade size").performScrollTo().assertIsDisplayed()
@@ -497,7 +504,14 @@ class VoiceUiRobolectricTest {
     @Test
     fun walletRowExpandsInPlace() {
         goToSettings()
-        composeRule.onNodeWithText("Link wallet").performScrollTo().performClick()
+        // Last "Link wallet" node is the Account row; the referral
+        // card above can show the same words when not linked.
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithText("Link wallet").fetchSemanticsNodes().isNotEmpty()
+        }
+        val linkWalletNodes = composeRule.onAllNodesWithText("Link wallet")
+        linkWalletNodes[linkWalletNodes.fetchSemanticsNodes().size - 1]
+            .performScrollTo().performClick()
         composeRule.waitForIdle()
         // The expanded field opens below the row header, which may
         // sit at the bottom edge after the scroll: bring it up.

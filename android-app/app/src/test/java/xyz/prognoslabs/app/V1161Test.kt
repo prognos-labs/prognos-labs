@@ -48,8 +48,10 @@ class V1161Test {
         assertTrue(home.contains("LogoImage(40)"))
         assertTrue(home.contains("WalletHeaderChip(vm)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
-        assertEquals(1, home.split("\"Deposit\"").size - 1)
-        assertEquals(1, home.split("\"Withdraw\"").size - 1)
+        // One Deposit and one Withdraw action card. The label also
+        // appears in the tap handler, so count the cards, not words.
+        assertEquals(1, home.split("Triple(Icons.Filled.ArrowDownward, \"Deposit\"").size - 1)
+        assertEquals(1, home.split("Triple(Icons.Filled.ArrowUpward, \"Withdraw\"").size - 1)
         assertFalse(home.contains("QuickAction"))
         assertFalse(home.contains("PointsRow"))
         assertFalse(home.contains("DailyPnlSection"))
