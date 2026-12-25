@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import xyz.prognoslabs.app.data.AuthState
+import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.VoiceOrder
 import xyz.prognoslabs.app.data.VoiceParseResult
 import xyz.prognoslabs.app.data.parseVoiceUtterance
@@ -119,6 +120,13 @@ class VoiceUiRobolectricTest {
 
     private fun goToMarkets() {
         signIn()
+        // Category persists in DataStore: the B3 screenshot test
+        // leaves it on Sports, so set Crypto here or the BTC
+        // rows these tests drive never show.
+        vm().setMarketCategory(MarketCategory.CRYPTO)
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            vm().marketCategory.value == MarketCategory.CRYPTO
+        }
         composeRule.onNodeWithContentDescription("Markets").performClick()
         composeRule.waitForIdle()
     }
@@ -138,6 +146,13 @@ class VoiceUiRobolectricTest {
      * left it on; then there is nothing to tap. Ends back on the
      * dashboard. */
     private fun switchToDark() {
+        // Let a persisted dark setting arrive before deciding:
+        // toggling on a stale false turns dark back off.
+        repeat(10) {
+            composeRule.waitForIdle()
+            if (vm().darkMode.value) return
+            Thread.sleep(100)
+        }
         if (vm().darkMode.value) return
         goToSettings()
         composeRule.onNodeWithContentDescription("Dark mode switch").performScrollTo().performClick()
@@ -582,7 +597,11 @@ class VoiceUiRobolectricTest {
         // v1.1.15: a market with no bid, ask or last trade has no
         // price yet. The row says so instead of a bare dash.
         goToMarkets()
-        setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
-        composeRule.waitUntil(timeoutMillis = 5000) { composeRule.onAllNodesWithText("No price yet").fetchSemanticsNodes().isNotEmpty() }; composeRule.onNodeWithText("No price yet").assertExists()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            setHomeMarkets(listOf(testMarket().copy(p0 = null, p1 = null)))
+            composeRule.onAllNodesWithText("No price yet")
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("No price yet").assertExists()
     }
 }

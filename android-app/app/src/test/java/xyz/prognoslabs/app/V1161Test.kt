@@ -46,7 +46,7 @@ class V1161Test {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
         assertTrue(home.contains("LogoImage(40)"))
-        assertTrue(home.contains("WalletHeaderChip(vm)"))
+        assertTrue(home.contains("WalletHeaderChip(vm, onLime = true)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
         // One Deposit and one Withdraw action card. The label also
         // appears in the tap handler, so count the cards, not words.

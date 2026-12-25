@@ -8,7 +8,7 @@ class V1169Test {
  @Test fun proGlass(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt");val d=source("ui/Design.kt")
   assertTrue(th.contains("B3 Editorial Pro"));assertTrue(th.contains("0xFFF3F5F0"))
   assertTrue(m.contains("white nav pill"));assertTrue(m.contains("\"Speak\""))
-  assertTrue(s.contains("Trade by voice"));assertTrue(s.contains("\"Linked\""))
+  assertTrue(s.contains("Trade by voice"));assertTrue(s.contains("WalletHeaderChip(vm, onLime = true)"))
   assertTrue(s.contains("\"Watchlist\""));assertTrue(s.contains("Slip ·"))
   assertTrue(s.contains("● LIVE"));assertTrue(d.contains("white sheet row"))}
 }

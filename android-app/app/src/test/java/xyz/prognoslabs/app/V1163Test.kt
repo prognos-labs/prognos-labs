@@ -82,7 +82,7 @@ class V1163Test {
 
     @Test fun connectChipIsLime() {
         val header = source("ui/WalletHeader.kt")
-        assertTrue(header.contains("HeaderWalletState.Disconnected) Lime else Panel"))
+        assertTrue(header.contains("if (onLime) Color(0xFF111111) else Lime"))
         assertTrue(header.contains("\"Connect\""))
     }
 }
