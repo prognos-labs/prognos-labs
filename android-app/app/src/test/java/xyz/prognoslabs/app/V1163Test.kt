@@ -54,7 +54,7 @@ class V1163Test {
     @Test fun sportsSearchLiveFilterStackedTeams() {
         val screens = source("ui/Screens.kt")
         assertTrue(screens.contains("\"Search team or league\""))
-        assertTrue(screens.contains("listOf(true to \"Live\", false to \"All\")"))
+        assertTrue(screens.contains("\"Football\", \"Tennis\", \"Esports\""))
         assertTrue(screens.contains("\"No matches found.\""))
         val card = screens.substringAfter("fun SportsEventCard")
             .substringBefore("fun MarketDetailScreen")

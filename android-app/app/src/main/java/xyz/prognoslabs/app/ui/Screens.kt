@@ -198,10 +198,10 @@ fun AuthScreen(vm: AppViewModel) {
     // verified the app moves straight to the login code).
     LaunchedEffect(pending) { otp = "" }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         AuthBackground()
         Column(
-            modifier = Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp)
                 .statusBarsPadding()
         ) {
             // Preview: brand row at y62 (status bar ends ~48), logo 36dp,
@@ -209,7 +209,7 @@ fun AuthScreen(vm: AppViewModel) {
             // v7's "PREDICTION MARKET" line pushed everything down.
             Spacer(modifier = Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LogoImage(36)
+                LogoImage(56)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     "Prognos Labs",
@@ -222,16 +222,18 @@ fun AuthScreen(vm: AppViewModel) {
             // Preview: headline y128 (30px below the brand row), 31sp/800.
             Spacer(modifier = Modifier.height(30.dp))
             Text(
-                "Trade the question.",
-                fontSize = 31.sp,
+                "Trade by voice",
+                fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 lineHeight = 35.sp,
-                color = c.ink,
+                color = Lime,
                 letterSpacing = (-0.8).sp
             )
             Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Football","Crypto","RWA").forEach { chip -> Box(modifier = Modifier.background(Color(0xFF111318), RoundedCornerShape(999.dp)).padding(horizontal = 16.dp, vertical = 9.dp)) { Text(chip, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) } } }
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                if (isSignup) "Create your account." else "Welcome back.",
+                "Say it. See it. Tap confirm.",
                 fontSize = 15.sp,
                 color = c.grey
             )
@@ -621,10 +623,10 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LogoImage(32)
+            LogoImage(40)
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Prognos Labs", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
+                Text("Prognos Labs", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
                 Text("Trade by voice", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
             }
             // Search icon only where the header fits it. At 320dp
@@ -676,7 +678,7 @@ fun DashboardScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = Lime),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(24.dp),
                 border = null
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -691,7 +693,13 @@ fun DashboardScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         if (!tradingDataLoaded) "Loading" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
-                        fontSize = if (balanceText != null) 36.sp else 30.sp,
+                        // Fit 320dp: long balances step down, never ellipsis money.
+                        fontSize = when {
+                            balanceText == null -> 30.sp
+                            balanceText.length <= 11 -> 40.sp
+                            balanceText.length <= 14 -> 30.sp
+                            else -> 25.sp
+                        },
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF111111),
                         maxLines = 1,
@@ -704,44 +712,23 @@ fun DashboardScreen(
                     val pointsTotal = (pointsState as? PointsUiState.Content)?.data?.pointsTotal
                     if (vaultBalance != null || pointsTotal != null) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            listOfNotNull(
-                                vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) },
-                                pointsTotal?.let { "Points $it" }
-                            ).joinToString(" · "),
-                            fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.7f), maxLines = 1
-                        )
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) } ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111).copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (pointsTotal != null) Text("Points $pointsTotal", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111).copy(alpha = 0.75f), maxLines = 1)
+                        }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { if (TradingLock.depositsOpen) vm.requestWalletConnect("deposit") },
-                            enabled = TradingLock.depositsOpen,
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF111111),
-                                contentColor = Lime,
-                                disabledContainerColor = Color(0xFF111111).copy(alpha = 0.35f),
-                                disabledContentColor = Color.White.copy(alpha = 0.6f)
-                            )
-                        ) { Text("Deposit", fontWeight = FontWeight.Bold) }
-                        OutlinedButton(
-                            onClick = { if (TradingLock.withdrawalsOpen) vm.openMoneyScreen("withdraw") },
-                            enabled = TradingLock.withdrawalsOpen,
-                            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFF111111),
-                                disabledContentColor = Color(0xFF111111).copy(alpha = 0.4f)
-                            )
-                        ) { Text("Withdraw", fontWeight = FontWeight.Bold) }
-                        Button(
-                            onClick = onOpenWallet,
-                            modifier = Modifier.heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(999.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.55f), contentColor = Color(0xFF111111))
-                        ) { Text("Move", fontWeight = FontWeight.Bold, maxLines = 1) }
+                }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            // B3 exact: three white icon cards under lime strip.
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true)).forEach { (icon, label, open) ->
+                    Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); else -> onOpenWallet() } }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(modifier = Modifier.size(40.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color(0xFF111111), modifier = Modifier.size(20.dp)) }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -761,10 +748,10 @@ fun DashboardScreen(
                             colors = CardDefaults.cardColors(containerColor = c.surface),
                             border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.padding(10.dp)) {
                                 Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(fmtTickerPrice(a.price), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1)
+                                Text(fmtTickerPrice(a.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 ChangePill(a.chg24)
                             }
@@ -1485,7 +1472,9 @@ fun MarketsScreen(
                         fontSize = 13.sp,
                         color = c.grey,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp)
                     )
                 }
                 // v1.1.52: quiet freshness wording instead of the
@@ -1968,7 +1957,7 @@ fun SettingsScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
             Spacer(modifier = Modifier.width(12.dp))
-            Text("Settings", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
+            Text("Settings", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
             // v1.1.15: the mic is a header button in the layout,
             // never a floating button over the voice toggle.
             // No tab bar on this screen: this header mic is the
@@ -2726,9 +2715,9 @@ fun MarketCategoryToggle(
             .fillMaxWidth()
             .padding(horizontal = ScreenPad)
             .padding(top = 14.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(c.surface2)
-            .border(1.dp, c.border, RoundedCornerShape(16.dp))
+            .border(1.dp, c.border, RoundedCornerShape(24.dp))
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -2737,8 +2726,8 @@ fun MarketCategoryToggle(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 46.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .heightIn(min = 40.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(if (picked) Color(0xFF111318) else Color.Transparent)
                     .semantics { this.selected = picked }
                     .clickable(
@@ -2769,6 +2758,7 @@ fun SportsSection(vm: AppViewModel) {
     // search, filter and page size and the list jumped and flickered.
     var query by rememberSaveable { mutableStateOf("") }
     var liveOnly by rememberSaveable { mutableStateOf(false) }
+    var sportChip by rememberSaveable { mutableStateOf("Live") }
     var shownCount by rememberSaveable { mutableStateOf(12) }
     LaunchedEffect(Unit) { vm.refreshSports() }
     val selected = sports.selected
@@ -2821,6 +2811,7 @@ fun SportsSection(vm: AppViewModel) {
             val nowSec = System.currentTimeMillis() / 1000
             val shown = sports.events.filter { sportsEventVisible(it) }
                 .filter { !liveOnly || sportsEventIsLive(it, nowSec) }
+                .filter { sportChip == "Live" || it.title.contains(sportChip, ignoreCase = true) || it.teamsLine.contains(sportChip, ignoreCase = true) }
                 .filter {
                     query.isBlank() || it.teamsLine.contains(query, ignoreCase = true) ||
                         it.title.contains(query, ignoreCase = true)
@@ -2849,17 +2840,18 @@ fun SportsSection(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(true to "Live", false to "All").forEach { (value, label) ->
-                        val picked = liveOnly == value
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Live", "Football", "Tennis", "Esports").forEach { label ->
+                        val value = false // Live chip shows Live now + Coming up, as design
+                        val picked = sportChip == label
                         Box(
                             modifier = Modifier.heightIn(min = 44.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(if (picked) c.accent else c.surface2)
                                 .border(1.dp, if (picked) Color.Transparent else c.border, RoundedCornerShape(999.dp))
                                 .semantics { this.selected = picked }
-                                .clickable(role = Role.Button, onClickLabel = label) { liveOnly = value }
-                                .padding(horizontal = 20.dp),
+                                .clickable(role = Role.Button, onClickLabel = label) { sportChip = label; liveOnly = value }
+                                .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(label, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (picked) c.onAccent else c.ink)
@@ -3068,7 +3060,10 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         val asset = home.ticker.find { it.asset == market.asset }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Text(market.question, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 27.sp, color = c.ink)
+        Column(modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(24.dp)).padding(16.dp)) {
+        Text(market.question, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 27.sp, color = c.onHeader)
+        if (market.p0 != null) { Spacer(modifier = Modifier.height(8.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text((kotlin.math.round(market.p0 * 100).toInt()).toString() + "\u00a2", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Lime); Spacer(modifier = Modifier.width(10.dp)); Text(market.outcomes.getOrNull(0)?.label ?: "Yes", fontSize = 14.sp, color = c.headerGrey) } }
+        }
         Spacer(modifier = Modifier.height(8.dp))
         // v1.1.4: real asset logo + "Bitcoin · BTC" + green dot + "3:24 left".
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3326,11 +3321,11 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (tradingReady) {
-                    if (selectedSide == TradeSide.UP) BidGreen else AskRed
+                    if (selectedSide == TradeSide.UP) Lime else c.surface2
                 } else {
                     c.primary
                 },
-                contentColor = if (tradingReady) Color.White else c.onPrimary,
+                contentColor = if (tradingReady) Color(0xFF111111) else c.onPrimary,
                 disabledContainerColor = if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE5E7EB),
                 disabledContentColor = if (c.isDark) Color(0xFFA8B0BC) else Color(0xFF5B6472)
             )
@@ -3432,42 +3427,18 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
             // Deposit and Withdraw follow the same lock as the
             // dashboard card: live buttons while open, locked only
             // while the lock says so.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { vm.requestWalletConnect("deposit") },
-                    enabled = TradingLock.depositsOpen,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Lime,
-                        contentColor = Color(0xFF111111),
-                        disabledContainerColor = if (c.isDark) Color(0xFF1C1C1C) else Color(0xFFEFEFEC),
-                        disabledContentColor = c.grey
-                    )
-                ) {
-                    Icon(
-                        if (TradingLock.depositsOpen) Icons.Filled.ArrowDownward else Icons.Filled.Lock,
-                        contentDescription = null, modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Deposit", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true)).forEach { (icon, label, open) ->
+                    Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); else -> vm.openMoneyScreen("transfer") } }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(modifier = Modifier.size(40.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color(0xFF111111), modifier = Modifier.size(20.dp)) }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
+                        }
+                    }
                 }
-                OutlinedButton(
-                    onClick = { vm.openMoneyScreen("withdraw") },
-                    enabled = TradingLock.withdrawalsOpen,
-                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = c.ink,
-                        disabledContentColor = c.grey
-                    )
-                ) {
-                    Icon(
-                        if (TradingLock.withdrawalsOpen) Icons.Filled.ArrowUpward else Icons.Filled.Lock,
-                        contentDescription = null, modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Withdraw", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis); }; }; Spacer(modifier = Modifier.height(12.dp)); OutlinedButton(onClick = { vm.openMoneyScreen("transfer") }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, PanelBorder)) { Text("Move USDT", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             if (!TradingLock.depositsOpen || !TradingLock.withdrawalsOpen) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(

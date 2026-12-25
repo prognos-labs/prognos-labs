@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -218,15 +219,19 @@ private fun PrognosBottomBar(
 ) {
     val c = appColors()
     // v1.1.70 B3 Editorial Pro: white nav pill, tighter radius.
+    // Fit all devices: nav caps at 560dp centred on tablet,
+    // full width on phones (320 to 412dp unchanged).
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     Column(
         modifier = Modifier
+            .widthIn(max = 560.dp)
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 14.dp, vertical = 10.dp)
-            .shadow(14.dp, RoundedCornerShape(22.dp))
-            .clip(RoundedCornerShape(22.dp))
+            .shadow(14.dp, RoundedCornerShape(32.dp))
+            .clip(RoundedCornerShape(32.dp))
             .background(c.surface.copy(alpha = 0.96f))
-            .border(1.dp, c.border, RoundedCornerShape(22.dp))
+            .border(1.dp, c.border, RoundedCornerShape(32.dp))
     ) {
     Row(
         modifier = Modifier
@@ -245,8 +250,8 @@ private fun PrognosBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .offset(y = (-16).dp)
-                            .size(54.dp)
+                            .offset(y = (-20).dp)
+                            .size(64.dp)
                             .shadow(10.dp, CircleShape)
                             .background(Lime, CircleShape)
                             .border(4.dp, c.surface, CircleShape)
@@ -262,7 +267,7 @@ private fun PrognosBottomBar(
                             Icons.Filled.Mic,
                             contentDescription = "Voice trading",
                             tint = Color(0xFF111111),
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                     Text(
@@ -313,6 +318,7 @@ private fun PrognosBottomBar(
                 )
             }
         }
+    }
     }
     }
 }
@@ -431,10 +437,17 @@ fun MainScaffold(vm: AppViewModel) {
             val screen = moneyScreen ?: return@LaunchedEffect
             if (nav.currentDestination?.route != screen) nav.navigate(screen)
         }
+        // Fit all devices: content caps at 560dp centred on
+        // tablet so B3 rows keep phone proportions; phones
+        // 320 to 412dp are below the cap and unchanged.
+        Box(
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentAlignment = Alignment.TopCenter
+        ) {
         NavHost(
             navController = nav,
             startDestination = "dashboard",
-            modifier = Modifier.padding(padding)
+            modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()
         ) {
             composable("dashboard") {
                 tab = "dashboard"
@@ -519,6 +532,7 @@ fun MainScaffold(vm: AppViewModel) {
                     onOpenWallet = { goTab("wallet") }
                 )
             }
+        }
         }
     }
         VoiceSheetHost(vm)

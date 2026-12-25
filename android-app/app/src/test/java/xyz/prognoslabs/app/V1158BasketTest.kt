@@ -349,7 +349,7 @@ class V1158BasketTest {
         assertTrue(sports.contains("fmtMultiplier(row.price)"))
         assertTrue(sports.contains("No price yet."))
         assertTrue(sports.contains("toggleBasketPick"))
-        assertTrue(sports.contains("Color.Black"))
+        assertTrue(sports.contains("B3 white sheet"))
         assertTrue(sports.contains("Slip"))
         assertTrue(sports.contains("Clear"))
         assertTrue(sports.contains("Hide"))

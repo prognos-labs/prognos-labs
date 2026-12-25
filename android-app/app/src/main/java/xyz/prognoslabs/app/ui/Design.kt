@@ -316,7 +316,9 @@ fun ChangePill(chg: Double?) {
             color = if (up) c.bid else c.ask,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = PrognosMonoFamily
+            fontFamily = PrognosMonoFamily,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -1031,29 +1033,10 @@ fun BalanceCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Lime),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(24.dp),
         border = null
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier.matchParentSize()
-            ) {
-                val step = 14.dp.toPx()
-                val dotColor = Color(0xFF111111).copy(alpha = 0.10f)
-                var y = 12.dp.toPx()
-                var row = 0
-                while (y < size.height - 8.dp.toPx() && row < 8) {
-                    var x = size.width - 8.dp.toPx() - 5 * step + if (row % 2 == 0) 0f else step / 2f
-                    var col = 0
-                    while (x < size.width - 8.dp.toPx() && col < 5) {
-                        drawCircle(dotColor, radius = 1.8f, center = Offset(x, y))
-                        x += step
-                        col++
-                    }
-                    y += step
-                    row++
-                }
-            }
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 Text(title, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1267,16 +1250,26 @@ fun MarketRow(
             lineHeight = 20.sp,
             modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            MarketPriceLabel(market.p0, extraBold = true)
-            Spacer(modifier = Modifier.height(2.dp))
-            ChangePill(chg24)
+        Spacer(modifier = Modifier.width(8.dp))
+        // B3 exact: Yes lime / No neutral, real prices only.
+        // No price yet stays honest, never invented.
+        if (market.p0 != null) {
+            val yesC = kotlin.math.round(market.p0 * 100).toInt()
+            val noC = 100 - yesC
+            Box(modifier = Modifier.background(Lime, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                Text((market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + "\u00a2", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(modifier = Modifier.background(c.surface2, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(1)?.label ?: "No") + " " + noC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                Text((market.outcomes.getOrNull(1)?.label ?: "No") + " " + noC + "\u00a2", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
+            }
+        } else {
+            MarketPriceLabel(null, extraBold = true)
         }
-        Spacer(modifier = Modifier.width(4.dp))
+        Spacer(modifier = Modifier.width(2.dp))
         IconButton(
             onClick = onStar,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(36.dp)
         ) {
             Icon(
                 if (starred) Icons.Filled.Star else Icons.Outlined.StarOutline,

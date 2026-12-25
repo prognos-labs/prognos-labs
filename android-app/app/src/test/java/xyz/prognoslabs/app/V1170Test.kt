@@ -17,4 +17,11 @@ class V1170Test {
   assertTrue(d.contains("RoundedCornerShape(16.dp)"));assertTrue(d.contains("vertical = 9.dp"))
   assertTrue(m.contains("white nav pill"));assertTrue(m.contains("\"Speak\""))
   assertTrue(s.contains("● LIVE"));assertFalse(s.contains("Portfolio and markets"))}
+ @Test fun fitsAllDevices(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt")
+  // Tablet: content, nav and login cap at 560dp centred.
+  // Phones 320/360/390/412 are below the cap, unchanged.
+  assertTrue(m.contains("widthIn(max = 560.dp)"));assertTrue(s.contains("widthIn(max = 560.dp)"))
+  // 320dp: home action labels fit, long balance steps down.
+  assertTrue(s.contains("three white icon cards"))
+  assertTrue(s.contains("balanceText.length <= 11"))}
 }

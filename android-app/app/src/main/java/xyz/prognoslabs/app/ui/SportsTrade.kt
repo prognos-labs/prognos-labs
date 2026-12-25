@@ -231,10 +231,10 @@ fun SportsBasketPanel(
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     if (basket.isEmpty() && tradeMessage == null && notice == null) return
 
-    val slipInk = Color.White
-    val slipGrey = Color(0xFFB8BDC4)
-    val slipError = Color(0xFFFF8A80)
-    val slipOk = Color(0xFF8FE3A8)
+    val slipInk = c.ink // B3 exact white sheet
+    val slipGrey = c.grey
+    val slipError = c.ask
+    val slipOk = c.bid
     val activePick = basket.lastOrNull()
     val pickMinimums = basket.map { minimumTradeAmount(it.price) }
     val amountError = basketSlipAmountError(amount, pickMinimums, balance)
@@ -297,7 +297,7 @@ fun SportsBasketPanel(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().background(Color.Black)
+        modifier = Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) // B3 white sheet, was Color.Black
             .padding(horizontal = ScreenPad).padding(vertical = 12.dp)
     ) {
         Row(

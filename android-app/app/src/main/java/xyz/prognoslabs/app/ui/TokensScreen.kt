@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 // coins, no fake prices.
 @Composable
 fun TokensScreen() {
-    var detail by remember { mutableStateOf(false) }
+    var detail by remember { mutableStateOf(true) } // B3 exact: terminal first
     if (detail) {
         TokenTerminal(onBack = { detail = false })
     } else {
@@ -195,10 +195,12 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("NEW / USDC", color = c.ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Meme", color = c.grey, fontSize = 13.sp)
+                    Text("Coming soon", color = c.grey, fontSize = 13.sp)
                 }
-                Text("Not open yet", color = c.grey, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("No trades yet", color = c.grey, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth()) { listOf("Price" to "-", "24h" to "-", "Holders" to "-").forEach { (k, v) -> Column(modifier = Modifier.weight(1f)) { Text(k, color = c.grey, fontSize = 12.sp); Text(v, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold) } } }
             Spacer(Modifier.height(18.dp))
             // Chart area: clean, one line, no fake candles.
             Box(
@@ -209,7 +211,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                     .border(1.dp, c.border, RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Text("Chart opens at launch", color = c.grey, fontSize = 15.sp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Chart", color = c.grey, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)); Spacer(Modifier.height(60.dp)); Text("No chart yet", color = c.grey, fontSize = 15.sp) }
             }
             Spacer(Modifier.height(18.dp))
             var tab by remember { mutableStateOf("Trades") }
@@ -221,16 +223,18 @@ private fun TokenTerminal(onBack: () -> Unit) {
                     val picked = tab == name
                     Box(
                         modifier = Modifier
+                            .weight(1f)
                             .background(
-                                if (picked) c.accent else c.surface2,
-                                RoundedCornerShape(20.dp)
+                                if (picked) Color(0xFF111318) else c.surface2,
+                                RoundedCornerShape(999.dp)
                             )
                             .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
-                            .padding(horizontal = 20.dp, vertical = 11.dp)
+                            .padding(horizontal = 8.dp, vertical = 11.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
                             name,
-                            color = if (picked) c.onAccent else c.grey,
+                            color = if (picked) Lime else c.grey,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -249,7 +253,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     HorizontalDivider(color = c.border)
                     Spacer(Modifier.height(28.dp))
-                    Text("No trades yet", color = c.grey, fontSize = 15.sp)
+                    Text("No trades yet.", color = c.grey, fontSize = 15.sp)
                 }
                 "Chat" -> Text("No messages yet", color = c.grey, fontSize = 15.sp)
                 else -> Text("No holders yet", color = c.grey, fontSize = 15.sp)

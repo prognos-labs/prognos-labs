@@ -80,7 +80,7 @@ class V1161Test {
         assertTrue(tokens.contains("Search token"))
         assertTrue(tokens.contains("listOf(\"Meme\", \"RWA\")"))
         assertTrue(tokens.contains("NEW / USDC"))
-        assertTrue(tokens.contains("Chart opens at launch"))
+        assertTrue(tokens.contains("No chart yet"))
         assertTrue(tokens.contains("No RWA tokens yet"))
         assertTrue(tokens.contains("Not open yet"))
         assertTrue(tokens.contains("disabledContainerColor = c.surface2"))
