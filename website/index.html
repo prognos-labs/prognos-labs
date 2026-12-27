@@ -1249,8 +1249,28 @@
     function appLinkNonce(){
       try {
         var m = new URLSearchParams(window.location.search).get("app_link_nonce");
-        return (m && /^[0-9a-fA-F]{32,128}$/.test(m)) ? m : null;
+        if (m && /^[0-9a-fA-F]{32,128}$/.test(m)) {
+          /* Keep it for this tab: disconnect, connect and reload
+           * must not lose it, or the web link succeeds and the app
+           * never gets its session (Daniel video 2026-12-27). */
+          try { sessionStorage.setItem("prognos-app-link-nonce", m); } catch (e) {}
+          return m;
+        }
+        var kept = null;
+        try { kept = sessionStorage.getItem("prognos-app-link-nonce"); } catch (e) {}
+        return (kept && /^[0-9a-fA-F]{32,128}$/.test(kept)) ? kept : null;
       } catch (e) { return null; }
+    }
+    function clearAppLinkNonce(){
+      try { sessionStorage.removeItem("prognos-app-link-nonce"); } catch (e) {}
+    }
+    /* Already linked on the web with a live session: hand that
+     * session straight back to the app, no second signature. */
+    function returnToAppIfLinked(){
+      if (!appLinkNonce() || !S.wallet || !S.session || !S.walletLinked) return false;
+      clearAppLinkNonce();
+      window.location.href = "/linked?session=" + encodeURIComponent(S.session) + "&address=" + encodeURIComponent(S.wallet);
+      return true;
     }
     function linkWallet(){
       if (!S.wallet) return connectWallet().then(function(){ if (S.wallet) return linkWallet(); return null; });
@@ -1289,6 +1309,7 @@
               /* The link was started from the app: hand the session
                * back so the app can unlock trading for this wallet. */
               if (appNonce && j && j.session) {
+                clearAppLinkNonce();
                 window.location.href = "/linked?session=" + encodeURIComponent(j.session) + "&address=" + encodeURIComponent(S.wallet);
                 return true;
               }
@@ -3091,7 +3112,7 @@
       if (!banner || !btn) return;
       if (!appLinkNonce()) return;
       banner.style.display = "block";
-      btn.addEventListener("click", function () { linkWallet(); });
+      btn.addEventListener("click", function () { if (!returnToAppIfLinked()) linkWallet(); });
     })();
     /* restore a connected wallet from this device, then refresh its balance and positions. */
     try {

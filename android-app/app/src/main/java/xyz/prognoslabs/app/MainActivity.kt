@@ -153,7 +153,14 @@ class MainActivity : FragmentActivity() {
                 } catch (e: Exception) {
                     emptyList()
                 }
-                val browser = xyz.prognoslabs.app.data.chooseBrowserPackage(handlers, packageName)
+                val browsers = try {
+                    packageManager.queryIntentActivities(
+                        Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER), 0
+                    ).map { it.activityInfo.packageName }
+                } catch (e: Exception) {
+                    emptyList()
+                }
+                val browser = xyz.prognoslabs.app.data.chooseBrowserPackage(handlers, packageName, browsers)
                 try {
                     if (browser != null) {
                         startActivity(Intent(view).setPackage(browser))

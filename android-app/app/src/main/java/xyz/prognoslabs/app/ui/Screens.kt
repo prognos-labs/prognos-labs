@@ -3608,6 +3608,32 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                                 fontSize = 14.sp
                             )
                         }
+                        if (tradingState is TradingState.Linked && link.linkUrl != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                val clipboard = LocalClipboardManager.current
+                                OutlinedButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(link.linkUrl!!))
+                                        vm.onLinkCopied()
+                                    },
+                                    enabled = !link.checking,
+                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                                ) { Text("Copy link", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                OutlinedButton(
+                                    onClick = { vm.openLinkPage() },
+                                    enabled = !link.checking,
+                                    modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
+                                ) { Text("Open link", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                        }
                         if (tradingState is TradingState.Unreachable) {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedButton(

@@ -149,7 +149,7 @@ class V115Test {
             ?: throw AssertionError("Cannot find app/build.gradle.kts from $cwd")
         val text = gradle.readText()
         assertTrue("versionCode must be 84", text.contains("versionCode = 84"))
-        assertTrue("versionName must be 1.1.74", text.contains("versionName = \"1.1.74\""))
+        assertTrue("versionName must be 1.1.75", text.contains("versionName = \"1.1.75\""))
     }
 }
 

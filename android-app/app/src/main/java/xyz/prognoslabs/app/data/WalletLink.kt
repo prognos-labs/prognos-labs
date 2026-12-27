@@ -57,8 +57,27 @@ fun walletAddressType(address: String): String =
  * must name a handler that is not this app. Null means no browser
  * handler exists and the UI must say so, never fail silently.
  */
-fun chooseBrowserPackage(candidates: List<String>, ownPackage: String): String? =
-    candidates.firstOrNull { it.isNotBlank() && it != ownPackage }
+/** Wallet apps that also claim https links. Opening one lands on
+ * the wallet home and drops the link page URL (Daniel video
+ * 2026-12-27 23:16: MetaMask home, copy-paste search, nonce lost,
+ * web linked but app kept Finish linking). Never pick one. */
+val WALLET_PACKAGES = setOf(
+    "io.metamask", "com.wallet.crypto.trustapp", "app.phantom",
+    "com.coinbase.wallet", "com.binance.dev", "org.toshi",
+    "com.okinc.okex.gp", "io.zerion.android", "me.rainbow"
+)
+
+fun chooseBrowserPackage(
+    candidates: List<String>,
+    ownPackage: String,
+    browserPackages: List<String> = emptyList()
+): String? {
+    val usable = candidates.filter {
+        it.isNotBlank() && it != ownPackage && it !in WALLET_PACKAGES
+    }
+    // A real browser (CATEGORY_APP_BROWSER) first, in handler order.
+    return usable.firstOrNull { it in browserPackages } ?: usable.firstOrNull()
+}
 
 /** Plain words when no browser can open the link page. */
 const val BROWSER_OPEN_FAILED_MESSAGE =

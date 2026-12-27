@@ -51,8 +51,8 @@ class V1174Test {
     )
 
     @Test fun version() {
-        assertEquals("1.1.74", BuildConfig.VERSION_NAME)
-        assertEquals(84, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.75", BuildConfig.VERSION_NAME)
+        assertEquals(85, BuildConfig.VERSION_CODE)
     }
 
     // ---- Link intent: never resolve back to this app ----
@@ -75,7 +75,7 @@ class V1174Test {
 
     @Test fun linkIntentWiringIsVisibleOnFailure() {
         val main = mainFile("java/xyz/prognoslabs/app/MainActivity.kt")
-        assertTrue(main.contains("chooseBrowserPackage(handlers, packageName)"))
+        assertTrue(main.contains("chooseBrowserPackage(handlers, packageName, browsers)"))
         assertTrue(main.contains("setPackage(browser)"))
         assertTrue(main.contains("EXTRA_EXCLUDE_COMPONENTS"))
         assertTrue(main.contains("vm.onBrowserOpenFailed()"))

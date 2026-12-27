@@ -30,8 +30,8 @@ class V1165Test {
     )
 
     @Test fun versionIs1165() {
-        assertEquals("1.1.74", BuildConfig.VERSION_NAME)
-        assertEquals(84, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.75", BuildConfig.VERSION_NAME)
+        assertEquals(85, BuildConfig.VERSION_CODE)
     }
 
     @Test fun whatIsBitcoinOpensMarket() {

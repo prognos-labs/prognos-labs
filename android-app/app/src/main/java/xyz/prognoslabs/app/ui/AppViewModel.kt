@@ -4489,7 +4489,7 @@ private fun restartListening() {
             _link.value = _link.value.copy(
                 linkUrl = url,
                 pendingAddress = normalizedWalletAddress(address),
-                message = "Link ready. Open it in your browser, or copy it and paste it in your own wallet app, then sign the message there and come back and tap Check link. We never open your wallet for you.",
+                message = "Link ready. Sign in your wallet, then come back here.",
                 isError = false
             )
         }
