@@ -595,6 +595,10 @@ fun DashboardScreen(
     val positions by vm.positions.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
     val tradingState by vm.tradingState.collectAsState()
+    val link by vm.link.collectAsState()
+    // v1.1.74: per-minute tick so expired 5 minute windows leave
+    // the home list on time, not at the next refresh.
+    val nowMinute by vm.nowMinute.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     var category by remember { mutableStateOf(MarketCategory.SPORTS) }
@@ -720,6 +724,12 @@ fun DashboardScreen(
                     }
                 }
             }
+            // v1.1.74: a link tap that could not open the browser
+            // says so here, where the tap happened.
+            if (link.isError && link.message != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(link.message!!, fontSize = 13.sp, color = c.ask)
+            }
             Spacer(modifier = Modifier.height(12.dp))
             // B3 exact: three white icon cards under lime strip.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -767,10 +777,15 @@ fun DashboardScreen(
                             colors = CardDefaults.cardColors(containerColor = c.surface),
                             border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
+                            // v1.1.74: watchlist card text centred
+                            // (Daniel: BTC sat left, centre it).
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, textAlign = TextAlign.Center)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text(fmtTickerPrice(a.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(fmtTickerPrice(a.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                 Spacer(modifier = Modifier.height(4.dp))
                                 ChangePill(a.chg24)
                             }
@@ -817,7 +832,7 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    cryptoMarkets(home.markets).forEach { m -> key(m.id) {
+                    cryptoMarkets(home.markets, nowMinute * 60).forEach { m -> key(m.id) {
                         MarketRow(
                             market = m,
                             starred = watchIds.contains(m.id),
@@ -1296,7 +1311,7 @@ fun MarketsScreen(
         }
     }
 
-    val cryptoHome = remember(home.markets) { cryptoMarkets(home.markets) }
+    val cryptoHome = remember(home.markets, nowMinute) { cryptoMarkets(home.markets, nowMinute * 60) }
     val sectors = remember(cryptoHome) {
         val counts = linkedMapOf<String, Pair<String, Int>>()
         for (m in cryptoHome) {
@@ -2768,6 +2783,8 @@ fun SportsSection(vm: AppViewModel) {
     var liveOnly by rememberSaveable { mutableStateOf(false) }
     var sportChip by rememberSaveable { mutableStateOf("Live") }
     var shownCount by rememberSaveable { mutableStateOf(12) }
+    // v1.1.74: minute tick drops stale live events on time.
+    val nowMinute by vm.nowMinute.collectAsState()
     LaunchedEffect(Unit) { vm.refreshSports() }
     val selected = sports.selected
     if (selected != null) {
@@ -2814,8 +2831,8 @@ fun SportsSection(vm: AppViewModel) {
             }
         }
         else -> {
-            val nowSec = System.currentTimeMillis() / 1000
-            val shown = sports.events.filter { sportsEventVisible(it) }
+            val nowSec = maxOf(System.currentTimeMillis() / 1000, nowMinute * 60)
+            val shown = sports.events.filter { sportsEventVisible(it, nowSec) }
                 .filter { !liveOnly || sportsEventIsLive(it, nowSec) }
                 .filter { sportChip == "Live" || it.title.contains(sportChip, ignoreCase = true) || it.teamsLine.contains(sportChip, ignoreCase = true) }
                 .filter {
@@ -2927,7 +2944,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Text("Live", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.ask, maxLines = 1, softWrap = false)
+                    Text("Live", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.live, maxLines = 1, softWrap = false)
                 } else {
                     Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }
@@ -3062,6 +3079,9 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         val price = if (selectedSide == TradeSide.UP) market.p0 else market.p1
         val tokenId = if (selectedSide == TradeSide.UP) market.outcomes[0].tokenId else market.outcomes[1].tokenId
         val asset = home.ticker.find { it.asset == market.asset }
+        // v1.1.74: one closed read for the whole detail screen.
+        val marketClosed = market.closed || market.isResolved ||
+            (market.end > 0 && nowMinute * 60 >= market.end)
 
         Spacer(modifier = Modifier.height(16.dp))
         // D3 black title band, then paired prices that sum to 100c.
@@ -3104,7 +3124,6 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(8.dp))
-            val marketClosed = market.closed || (market.end > 0 && nowMinute * 60 >= market.end)
             Box(
                 modifier = Modifier.size(8.dp)
                     .background(if (marketClosed) c.grey2 else Lime, RoundedCornerShape(4.dp))
@@ -3125,6 +3144,32 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             market, nowMinute * 60,
             buildForecastContext(market, home.ticker, home.news, detail.bookUp, detail.bookDown, detail.chart)
         )
+        if (marketClosed) {
+            // v1.1.74: closed detail is plain. No chart skeleton, no
+            // order book, no buy controls on a finished market.
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(c.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Closed", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = c.ink)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "This market has closed. Live markets are in the list.",
+                    fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onBack,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
+                ) { Text("Back to markets", fontWeight = FontWeight.Bold, maxLines = 1) }
+            }
+        } else {
         Spacer(modifier = Modifier.height(16.dp))
         // Chart, no card border: "Win line" label, dashed win line, lime
         // fill, green end dot.
@@ -3164,16 +3209,33 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                     }
                 }
             }
-        } else if (detail.loading && chart == null) {
+        } else if (detail.loading && chart == null && !detail.chartFailed) {
             Text("Loading chart...", fontSize = 13.sp, color = c.grey)
             Spacer(modifier = Modifier.height(8.dp))
             SkeletonRows(2)
         } else {
-            DesignedEmptyState(
-                Icons.Filled.ShowChart,
-                "Chart not available yet",
-                "The chart shows the last hour of price once the market has quotes."
-            )
+            // v1.1.74: unavailable only after a real load finished
+            // with no chart, with a retry. No skeleton loop.
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(c.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Chart not available yet", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    "The chart shows the price once the market has quotes.",
+                    fontSize = 13.sp, color = c.grey, textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = { vm.loadDetail(marketId) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Try again", fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1) }
+            }
         }
         Spacer(modifier = Modifier.height(20.dp))
         SectionHeader("Order book")
@@ -3393,6 +3455,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        }
         Spacer(modifier = Modifier.height(32.dp))
     }
     if (showVaultInfo) {
@@ -3536,6 +3599,14 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                             ) {
                                 BusyButtonContent(link.checking, "Link again", "Checking...", c.ink)
                             }
+                        }
+                        if (link.message != null && !link.setupNeeded) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                link.message!!,
+                                color = if (link.isError) c.ask else c.ink,
+                                fontSize = 14.sp
+                            )
                         }
                         if (tradingState is TradingState.Unreachable) {
                             Spacer(modifier = Modifier.height(12.dp))

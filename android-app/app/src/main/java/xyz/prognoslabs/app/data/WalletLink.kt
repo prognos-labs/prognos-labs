@@ -48,6 +48,22 @@ fun isValidWalletAddress(v: String): Boolean {
 fun walletAddressType(address: String): String =
     if (address.trim().startsWith("0x", ignoreCase = true)) "evm" else "solana"
 
+/**
+ * v1.1.74: which package opens a Prognos link page. The link page
+ * is https://prognoslabs.xyz/ and the app claims that exact path
+ * as a verified App Link for referral links, so a plain ACTION_VIEW
+ * from inside the app resolved back to the app itself and Link
+ * wallet / Link again did nothing on screen. The browser intent
+ * must name a handler that is not this app. Null means no browser
+ * handler exists and the UI must say so, never fail silently.
+ */
+fun chooseBrowserPackage(candidates: List<String>, ownPackage: String): String? =
+    candidates.firstOrNull { it.isNotBlank() && it != ownPackage }
+
+/** Plain words when no browser can open the link page. */
+const val BROWSER_OPEN_FAILED_MESSAGE =
+    "Could not open your browser. Copy the link in Wallet and paste it in your wallet app, then sign there."
+
 /** The browser URL that starts the link, carrying the fresh nonce. */
 fun linkPageUrl(nonce: String?, referralRef: String? = null): String {
     val base = AppConfig.LINK_PAGE_URL

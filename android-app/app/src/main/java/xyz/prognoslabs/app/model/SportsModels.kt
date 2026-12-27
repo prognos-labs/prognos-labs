@@ -42,6 +42,8 @@ data class SportsEventDto(
     @SerializedName("start_time") val startTime: Any? = null,
     val live: Boolean? = null,
     val ended: Boolean? = null,
+    val closed: Boolean? = null,
+    val active: Boolean? = null,
     @SerializedName("match_status") val matchStatus: String? = null,
     val tags: List<SportsTagDto>? = null,
     val volume: Any? = null
@@ -84,7 +86,9 @@ data class SportsEvent(
     val startSec: Long,
     val live: Boolean,
     val ended: Boolean,
-    val matchStatus: String
+    val matchStatus: String,
+    val closed: Boolean = false,
+    val active: Boolean = true
 ) {
     val teamsLine: String
         get() = when {
@@ -98,7 +102,7 @@ data class SportsEvent(
 fun sportsStatusLabel(event: SportsEvent, nowSec: Long): String? {
     val raw = event.matchStatus.trim().lowercase()
     return when {
-        event.ended || raw in setOf("finished", "ended", "closed", "complete", "completed") -> "Closed"
+        event.ended || event.closed || raw in setOf("finished", "ended", "closed", "complete", "completed") -> "Closed"
         raw == "in_progress" || raw == "live" -> if (event.live && !event.ended) "Live" else null
         raw == "not_started" || raw == "scheduled" -> "Starts soon"
         raw.isBlank() -> null
@@ -109,19 +113,47 @@ fun sportsStatusLabel(event: SportsEvent, nowSec: Long): String? {
 /** LIVE only for an open event that has started and not ended. */
 fun sportsEventIsLive(event: SportsEvent, nowSec: Long): Boolean {
     val raw = event.matchStatus.trim().lowercase()
-    return event.live && !event.ended && raw in setOf("in_progress", "live") &&
+    return event.live && !event.ended && !event.closed && raw in setOf("in_progress", "live") &&
         event.startSec in 1..nowSec && nowSec - event.startSec < 6 * 3600
 }
 
-/** Closed or ended events leave the list. */
-fun sportsEventVisible(event: SportsEvent): Boolean {
+/**
+ * Closed or ended events leave the list. v1.1.74: the feed also
+ * sends closed=true on not_started events (24 of 60 esports rows
+ * on 2026-12-27) and the app ignored the field, so closed matches
+ * showed as coming up. A live match that started over 6 hours ago
+ * is stale feed data, not a live event.
+ */
+fun sportsEventVisible(
+    event: SportsEvent,
+    nowSec: Long = System.currentTimeMillis() / 1000
+): Boolean {
     val raw = event.matchStatus.trim().lowercase()
-    return !event.ended && raw !in setOf("finished", "ended", "closed", "complete", "completed")
+    if (event.ended || event.closed || !event.active) return false
+    if (raw in setOf("finished", "ended", "closed", "complete", "completed")) return false
+    if (raw in setOf("in_progress", "live") && event.startSec > 0L &&
+        nowSec - event.startSec >= 6 * 3600
+    ) return false
+    return true
 }
 
-/** Open sports markets only. Closed markets leave detail. */
+/**
+ * Open, priced sports markets only. Closed markets leave detail.
+ * v1.1.74: a market whose rows carry no real price (the totals
+ * book at 0/1 or 99.9c/100c, a finished map at 100c/0c) leaves
+ * detail too, instead of showing Over/Under "No price yet" rows.
+ * One priced row keeps the market.
+ */
 fun sportsOpenMarkets(markets: List<SportsMarket>, nowSec: Long): List<SportsMarket> =
-    markets.filter { !it.closed && (it.endSec <= 0L || it.endSec > nowSec) }
+    markets
+        .filter { !it.closed && (it.endSec <= 0L || it.endSec > nowSec) }
+        .filter { market ->
+            market.rows.any { row ->
+                val p = row.price
+                p != null && p > 0.005 && p < 0.995
+            }
+        }
+        .distinctBy { it.id.ifBlank { it.type + ":" + it.heading } }
 
 
 fun SportsEventDto.toSportsEvent(): SportsEvent? {
@@ -137,7 +169,9 @@ fun SportsEventDto.toSportsEvent(): SportsEvent? {
         startSec = if (start != null && start > 1000000000) start.toLong() else 0L,
         live = live == true,
         ended = ended == true,
-        matchStatus = matchStatus ?: ""
+        matchStatus = matchStatus ?: "",
+        closed = closed == true,
+        active = active != false
     )
 }
 

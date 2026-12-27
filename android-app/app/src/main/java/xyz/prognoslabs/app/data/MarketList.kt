@@ -30,6 +30,39 @@ fun remainingCount(total: Int, shown: Int): Int {
     return maxOf(0, total - shown)
 }
 
+/**
+ * v1.1.74: a market belongs in a list only while it is live.
+ * Closed, expired and resolved windows leave the list at once.
+ * The server list and the disk cache can both carry a window
+ * that ended minutes ago (5 minute markets expire between
+ * refreshes), and showing it as a live row with Up 100c Down 0c
+ * is the closed-market fault Daniel filmed. Price alone never
+ * hides a market: an active market at 0.4c or 99.6c is still
+ * open and tradable, so only closed, status and expiry hide it.
+ * A closed 100c/0c window still leaves by those checks.
+ */
+fun isLiveMarket(m: Market, nowSec: Long): Boolean {
+    if (m.closed || m.isResolved) return false
+    val status = m.status.trim().lowercase()
+    if (status in setOf("closed", "resolved", "finished", "ended", "complete", "completed")) return false
+    if (m.end > 0L && m.end <= nowSec) return false
+    return true
+}
+
+/**
+ * Dedupe key: collapse only identical markets. The market id is
+ * the identity when present. With no id, fall back to the exact
+ * normalized title plus end time. Distinct windows (5 minute
+ * against 15 minute), distinct ends and distinct strikes are
+ * different markets and stay, even for the same asset.
+ */
+fun marketDedupeKey(m: Market): String {
+    val id = m.id.trim()
+    if (id.isNotEmpty()) return "id:" + id
+    val q = m.question.trim().lowercase().replace(Regex("\\s+"), " ")
+    return "title:" + q + ":" + m.end
+}
+
 /** Crypto list only: known crypto asset, no sports rows. */
 fun isCryptoMarket(m: Market): Boolean {
     if (m.asset == null) return false
@@ -39,7 +72,27 @@ fun isCryptoMarket(m: Market): Boolean {
     return !q.contains(" fc ") && !q.endsWith(" fc win on") && !q.contains(" vs ")
 }
 
-fun cryptoMarkets(markets: List<Market>): List<Market> = markets.filter { isCryptoMarket(it) }
+/**
+ * The crypto list a person sees: live markets only, identical
+ * duplicates collapsed to one row, ending soonest first. The
+ * duplicate BNB rows Daniel filmed were a closed 100c/0c window
+ * beside the live 67c/33c window; the closed filter removes the
+ * closed row. Distinct live windows for one asset both stay.
+ */
+fun cryptoMarkets(
+    markets: List<Market>,
+    nowSec: Long = System.currentTimeMillis() / 1000
+): List<Market> =
+    markets
+        .filter { isCryptoMarket(it) && isLiveMarket(it, nowSec) }
+        .distinctBy { marketDedupeKey(it) }
+        .sortedWith(
+            compareBy<Market> { it.end <= 0L }
+                .thenBy { it.end }
+                .thenBy { it.asset ?: "" }
+                .thenBy { it.question }
+                .thenBy { it.id }
+        )
 
 fun marketMatchesQuery(m: Market, query: String): Boolean {
     if (query.isBlank()) return true
@@ -97,7 +150,7 @@ fun sortMarkets(markets: List<Market>, sort: MarketSort): List<Market> {
  */
 fun firstLiveMarketForAsset(markets: List<Market>, asset: String, nowSec: Long): Market? =
     markets
-        .filter { it.asset == asset && !it.closed && (it.end <= 0L || it.end > nowSec) }
+        .filter { it.asset == asset && isLiveMarket(it, nowSec) }
         .minByOrNull { if (it.end <= 0L) Long.MAX_VALUE else it.end }
 
 fun topMovers(ticker: List<TickerAsset>, count: Int = 4): List<TickerAsset> {

@@ -23,7 +23,7 @@ class V1145Test {
     }
 
     @Test fun customSchemeAcceptedForWalletBrowserReturn() {
-        // v1.1.73: wallet browsers do not honour https App Links, so the
+        // v1.1.74: wallet browsers do not honour https App Links, so the
         // linked page returns through the custom scheme. Exact host only.
         assertTrue(isLinkedReturnUrl("prognoslabs://linked#session=$session"))
         assertFalse(isLinkedReturnUrl("prognoslabs://linkedXYZ#session=$session"))

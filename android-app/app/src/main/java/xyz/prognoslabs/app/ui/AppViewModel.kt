@@ -203,7 +203,10 @@ data class DetailState(
     val market: Market? = null,
     val bookUp: BookResponse? = null,
     val bookDown: BookResponse? = null,
-    val chart: ChartResponse? = null
+    val chart: ChartResponse? = null,
+    /** v1.1.74: true only after a chart load really failed, so the
+     * screen shows unavailable with retry, never a skeleton loop. */
+    val chartFailed: Boolean = false
 )
 
 /** Move and withdraw screen state. */
@@ -1665,11 +1668,13 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 val downJob = async { downToken?.let { repo.loadBook(it) } }
                 val chartJob = async { repo.loadChart(id) }
                 val m = marketJob.await() ?: listed
+                val loadedChart = chartJob.await()
                 _detail.value = DetailState(
                     loading = false, market = m,
                     bookUp = upJob.await() ?: _detail.value.bookUp,
                     bookDown = downJob.await() ?: _detail.value.bookDown,
-                    chart = chartJob.await() ?: _detail.value.chart
+                    chart = loadedChart ?: _detail.value.chart,
+                    chartFailed = loadedChart == null && _detail.value.chart == null
                 )
             }
         }
@@ -1720,7 +1725,12 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     if (listed != null) runCatching { repo.loadBook(listed.outcomes[1].tokenId) }.getOrNull() ?: curDown else curDown
                 }
                 marketJob.await()?.let { m -> _detail.value = _detail.value.copy(market = m) }
-                chartJob.await()?.let { c -> _detail.value = _detail.value.copy(chart = c) }
+                val tickChart = chartJob.await()
+                if (tickChart != null) {
+                    _detail.value = _detail.value.copy(chart = tickChart, chartFailed = false)
+                } else if (_detail.value.chart == null) {
+                    _detail.value = _detail.value.copy(chartFailed = true)
+                }
                 _detail.value = _detail.value.copy(bookUp = upJob.await(), bookDown = downJob.await())
             }
         } finally {
@@ -4187,6 +4197,13 @@ private fun restartListening() {
     }
 
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
+        // v1.1.74: a linked wallet with no session goes straight to
+        // the link page. The Choose wallet dialog in between read as
+        // Link wallet doing nothing.
+        if (_tradingState.value is TradingState.Linked) {
+            startWalletConnect(pendingAction, basketAmount)
+            return
+        }
         // v1.1.65: no wallet yet, show the choice first.
         // Create wallet is embedded and not live yet.
         if (_tradingState.value !is TradingState.Ready) {
@@ -4476,6 +4493,16 @@ private fun restartListening() {
                 isError = false
             )
         }
+    }
+
+    /** v1.1.74: no browser opened the link page. Say so where the
+     * user tapped, with the copy-the-link next step. */
+    fun onBrowserOpenFailed() {
+        _link.value = _link.value.copy(
+            checking = false,
+            message = xyz.prognoslabs.app.data.BROWSER_OPEN_FAILED_MESSAGE,
+            isError = true
+        )
     }
 
     /** Opens the link page the user already asked for, in their browser. */

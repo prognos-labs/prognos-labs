@@ -144,7 +144,11 @@ fun SportsDetail(
                 }
                 sportsOpenMarkets(markets, nowSec).isEmpty() -> Column {
                     Text(
-                        if (markets.isEmpty()) "No open markets for this match." else "This match has closed.",
+                        // v1.1.74: unpriced groups are hidden, so an
+                        // empty detail is not always a closed match.
+                        if (markets.isEmpty()) "No open markets for this match."
+                        else if (markets.all { it.closed }) "This match has closed."
+                        else "No live prices for this match right now.",
                         fontSize = 15.sp, color = c.grey
                     )
                 }

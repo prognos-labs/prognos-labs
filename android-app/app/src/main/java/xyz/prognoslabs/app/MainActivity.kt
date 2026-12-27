@@ -138,11 +138,35 @@ class MainActivity : FragmentActivity() {
         // intent, so the user signs in their own browser and wallet.
         lifecycleScope.launch {
             vm.openBrowser.collect { url ->
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                // v1.1.74: the link page is prognoslabs.xyz/ and this
+                // app claims that path as a verified App Link, so a
+                // plain ACTION_VIEW opened the app itself and Link
+                // wallet did nothing. Name a real browser handler
+                // that is not this app; fall back to a chooser with
+                // this app excluded; say so on screen if neither
+                // works. Never fail silently.
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                    .addCategory(Intent.CATEGORY_BROWSABLE)
+                val handlers = try {
+                    packageManager.queryIntentActivities(view, 0)
+                        .map { it.activityInfo.packageName }
                 } catch (e: Exception) {
-                    // No browser on the device: the link screen in the
-                    // Wallet tab still explains the next step.
+                    emptyList()
+                }
+                val browser = xyz.prognoslabs.app.data.chooseBrowserPackage(handlers, packageName)
+                try {
+                    if (browser != null) {
+                        startActivity(Intent(view).setPackage(browser))
+                    } else {
+                        val chooser = Intent.createChooser(view, "Open link in")
+                        chooser.putExtra(
+                            Intent.EXTRA_EXCLUDE_COMPONENTS,
+                            arrayOf(android.content.ComponentName(this@MainActivity, MainActivity::class.java))
+                        )
+                        startActivity(chooser)
+                    }
+                } catch (e: Exception) {
+                    vm.onBrowserOpenFailed()
                 }
             }
         }

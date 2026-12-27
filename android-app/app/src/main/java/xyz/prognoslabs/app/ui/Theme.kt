@@ -17,6 +17,8 @@ import xyz.prognoslabs.app.R
 val Lime = Color(0xFFC8F542)
 val BidGreen = Color(0xFF111111) // D3: Up is neutral ink, never green
 val AskRed = Color(0xFFD92D20)
+/** v1.1.74: Live is green, never the red ask colour. */
+val LiveGreen = Color(0xFF067647)
 val StarGold = Color(0xFF6B6B6B)
 
 /**
@@ -96,6 +98,8 @@ data class AppColors(
     val headerBg: Color = Color(0xFF101010),
     val onHeader: Color = Color(0xFFFFFFFF),
     val headerGrey: Color = Color(0xFFAAAAAA),
+    /** Live label colour: readable green on light, lime on dark. */
+    val live: Color = LiveGreen,
     val isDark: Boolean = false
 )
 
@@ -145,6 +149,7 @@ private val DarkAppColors = AppColors(
     bidTint = Color(0xFF1A1A1A),
     askTint = Color(0xFF2A1414),
     placeholder = Color(0xFFAAAAAA),
+    live = Lime,
     accent = Color(0xFFFFFFFF),
     onAccent = Color(0xFF000000),
     accentText = Color(0xFFFFFFFF),

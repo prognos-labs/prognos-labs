@@ -4,15 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 import xyz.prognoslabs.app.data.isLinkedReturnUrl
 import xyz.prognoslabs.app.data.parseLinkedReturn
-/** v1.1.73 wallet link session handoff: custom scheme return. */
+/** v1.1.74 wallet link session handoff: custom scheme return. */
 class V1173Test {
     private fun mainFile(p: String): String {
         val r = listOf(File("src/main"), File("app/src/main"), File("android-app/app/src/main"))
         return r.map { File(it, p) }.first { it.exists() }.readText()
     }
     @Test fun version() {
-        assertEquals("1.1.73", BuildConfig.VERSION_NAME)
-        assertEquals(83, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.74", BuildConfig.VERSION_NAME)
+        assertEquals(84, BuildConfig.VERSION_CODE)
     }
     @Test fun customSchemeReturnAccepted() {
         // The linked page inside a wallet browser opens this URL.
