@@ -35,10 +35,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CurrencyBitcoin
+import androidx.compose.material.icons.filled.SportsSoccer
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Toll
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import xyz.prognoslabs.app.data.MarketCategory
 import xyz.prognoslabs.app.data.MicPosition
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
@@ -227,11 +228,8 @@ private fun PrognosBottomBar(
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-            .shadow(14.dp, RoundedCornerShape(32.dp))
-            .clip(RoundedCornerShape(32.dp))
-            .background(c.surface.copy(alpha = 0.96f))
-            .border(1.dp, c.border, RoundedCornerShape(32.dp))
+            .background(c.surface)
+            .border(1.dp, c.border)
     ) {
     Row(
         modifier = Modifier
@@ -251,10 +249,10 @@ private fun PrognosBottomBar(
                     Box(
                         modifier = Modifier
                             .offset(y = (-20).dp)
-                            .size(64.dp)
+                            .size(56.dp)
                             .shadow(10.dp, CircleShape)
-                            .background(Lime, CircleShape)
-                            .border(4.dp, c.surface, CircleShape)
+                            .background(Color(0xFF1C1B17), CircleShape)
+                            .border(3.dp, Lime, CircleShape)
                             .clickable(
                                 role = Role.Button,
                                 onClickLabel = "Voice trading",
@@ -266,8 +264,8 @@ private fun PrognosBottomBar(
                         Icon(
                             Icons.Filled.Mic,
                             contentDescription = "Voice trading",
-                            tint = Color(0xFF111111),
-                            modifier = Modifier.size(28.dp)
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                     Text(
@@ -294,10 +292,7 @@ private fun PrognosBottomBar(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (sel) Lime.copy(alpha = 0.45f) else Color.Transparent)
-                        .padding(horizontal = 14.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -311,11 +306,15 @@ private fun PrognosBottomBar(
                 Text(
                     t.label,
                     fontSize = 11.sp,
-                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.Normal,
-                    color = if (sel) c.accentText else c.grey2,
+                    fontWeight = if (sel) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    color = if (sel) c.ink else c.grey2,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
+                if (sel) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Box(modifier = Modifier.size(5.dp).background(Lime, CircleShape))
+                }
             }
         }
     }
@@ -344,15 +343,17 @@ fun MainScaffold(vm: AppViewModel) {
     val tabs = listOf(
         // v1.1.52: the first tab reads Home (Daniel, 2026-12-08).
         // The route id stays "dashboard" internally.
+        // D3 pick (Daniel, 2026-12-27): Home, Sports, Speak,
+        // Crypto, Wallet. Tokens is a Home entry, not a tab.
         Tab("dashboard", "Home", Icons.Filled.Home),
-        Tab("markets", "Markets", Icons.Filled.BarChart),
-        Tab("tokens", "Tokens", Icons.Filled.Toll),
+        Tab("sports", "Sports", Icons.Filled.SportsSoccer),
+        Tab("crypto", "Crypto", Icons.Filled.CurrencyBitcoin),
         Tab("wallet", "Wallet", Icons.Filled.AccountBalanceWallet)
     )
     var marketsInitialTab by remember { mutableStateOf<Int?>(null) }
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
-    val showBar = route == "dashboard" || route == "markets" || route == "tokens" || route == "wallet"
+    val showBar = route == "dashboard" || route == "sports" || route == "crypto" || route == "tokens" || route == "wallet"
 
     fun goTab(route: String) {
         // v1.1.68: tapping a tab always returns to that tab root.
@@ -377,7 +378,9 @@ fun MainScaffold(vm: AppViewModel) {
             if (route.startsWith("market/")) {
                 nav.navigate(route)
             } else {
-                goTab(route)
+                // D3 nav has no Markets tab: spoken markets
+                // opens Sports, spoken tokens opens Tokens.
+                goTab(if (route == "markets") "sports" else route)
             }
             vm.clearVoiceNavRequest()
         }
@@ -419,16 +422,43 @@ fun MainScaffold(vm: AppViewModel) {
             }
         )
     }
+    val basket by vm.sportsBasket.collectAsState()
+    val sportsState by vm.sports.collectAsState()
     Scaffold(
         bottomBar = {
             if (showBar) {
+                Column {
+                    // D3 slip bar above nav. Win is dash here: only a
+                    // fresh full quote in the slip can show Win.
+                    if (basket.isNotEmpty() && sportsState.selected == null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+                                .background(Color(0xFF1E1D19), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(basket.size.toString() + if (basket.size == 1) " pick · Stake — USDT" else " picks · Stake — USDT", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1, softWrap = false)
+                                Text("Win per pick —", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1)
+                                Text("Total winning —", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                            }
+                            Box(
+                                modifier = Modifier.background(Lime, RoundedCornerShape(12.dp))
+                                    .clickable(role = Role.Button, onClickLabel = "Open slip to place") { goTab("sports") }
+                                    .padding(horizontal = 18.dp, vertical = 13.dp)
+                            ) {
+                                Text("Place", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF141605), maxLines = 1)
+                            }
+                        }
+                    }
                 PrognosBottomBar(
                     tabs = tabs,
                     selected = tab,
                     onSelect = { goTab(it) },
                     onMic = { vm.onMicTapped() },
-                    showMic = true // v1.1.65: one mic only, bottom centre
+                    showMic = true // D3: one mic only, centred raised
                 )
+                }
             }
         }
     ) { padding ->
@@ -454,32 +484,46 @@ fun MainScaffold(vm: AppViewModel) {
                 DashboardScreen(
                     vm,
                     onOpenMarket = { id -> nav.navigate("market/$id") },
-                    onBrowseMarkets = { goTab("markets") },
+                    onBrowseMarkets = { goTab("crypto") },
+                    onOpenTokens = { nav.navigate("tokens") },
                     onOpenNotifications = { nav.navigate("notifications") },
                     onOpenSettings = { nav.navigate("settings") },
                     onOpenWallet = { goTab("wallet") },
                     onOpenWatchlist = {
                         marketsInitialTab = 3
-                        goTab("markets")
+                        goTab("crypto")
                     }
                 )
             }
-            composable("markets") {
-                tab = "markets"
+            composable("sports") {
+                tab = "sports"
+                MarketsScreen(
+                    vm,
+                    onOpenMarket = { id -> nav.navigate("market/$id") },
+                    forcedCategory = MarketCategory.SPORTS,
+                    onCategoryTab = { goTab(it.code) }
+                )
+            }
+            composable("crypto") {
+                tab = "crypto"
                 MarketsScreen(
                     vm,
                     onOpenMarket = { id -> nav.navigate("market/$id") },
                     initialTab = marketsInitialTab,
-                    onInitialTabConsumed = { marketsInitialTab = null }
+                    onInitialTabConsumed = { marketsInitialTab = null },
+                    forcedCategory = MarketCategory.CRYPTO,
+                    onCategoryTab = { goTab(it.code) }
                 )
             }
             composable("tokens") {
-                tab = "tokens"
+                // Tokens opens from the Home entry. Home stays
+                // the selected tab, as on the D3 sheet.
+                tab = "dashboard"
                 TokensScreen()
             }
             composable("wallet") {
                 tab = "wallet"
-                WalletScreen(vm, onBrowseMarkets = { goTab("markets") })
+                WalletScreen(vm, onBrowseMarkets = { goTab("sports") })
             }
             composable("notifications") {
                 NotificationsScreen(

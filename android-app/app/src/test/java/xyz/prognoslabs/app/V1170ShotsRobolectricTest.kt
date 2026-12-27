@@ -40,9 +40,9 @@ import xyz.prognoslabs.app.ui.MoneyFlowState
 import xyz.prognoslabs.app.ui.SportsState
 
 /**
- * Light B3 screenshots, all screens, real MainActivity at 390dp.
+ * Light D3 screenshots, all screens, real MainActivity at 390dp.
  * Dark is forced off first: a dark setting left by another test
- * made the first v1.1.70 renders dark, not B3 light sheet.
+ * made the first v1.1.70 renders dark, not D3 light sheet.
  * Files land in build/v1159-shots so the existing CI screenshot
  * artefact uploads them with no workflow change.
  */
@@ -78,7 +78,7 @@ class V1170ShotsRobolectricTest {
             }
             Thread.sleep(100)
         }
-        assertFalse("B3 screenshots must be light", vm().darkMode.value)
+        assertFalse("D3 screenshots must be light", vm().darkMode.value)
     }
 
     private fun setAuth(loggedIn: Boolean) {
@@ -141,7 +141,7 @@ class V1170ShotsRobolectricTest {
     }
 
     private fun capture(name: String) {
-        assertFalse("B3 screenshots must stay light", vm().darkMode.value)
+        assertFalse("D3 screenshots must stay light", vm().darkMode.value)
         composeRule.waitForIdle()
         val decor = composeRule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(
@@ -171,33 +171,30 @@ class V1170ShotsRobolectricTest {
         )
     }
 
-    @Test fun lightB3AllScreens() {
+    @Test fun lightD3AllScreens() {
         forceLight()
         setAuth(loggedIn = false)
         assertText("Trade by voice")
-        capture("b3-light-login.png")
+        capture("d3-light-login.png")
 
         setAuth(loggedIn = true)
         seed()
         assertText("Prognos Labs")
         assertTitleFits()
-        capture("b3-light-home.png")
+        capture("d3-light-home.png")
 
-        // Sports, then Crypto, on Markets.
-        vm().setMarketCategory(MarketCategory.SPORTS)
-        composeRule.waitUntil(timeoutMillis = 5000) { vm().marketCategory.value == MarketCategory.SPORTS }
-        composeRule.onNodeWithContentDescription("Markets").performClick()
+        // D3 tabs: Sports, then Crypto.
+        composeRule.onNodeWithContentDescription("Sports").performClick()
         composeRule.waitForIdle()
         seed()
         assertText("Arsenal")
-        capture("b3-light-sports.png")
+        capture("d3-light-sports.png")
 
-        vm().setMarketCategory(MarketCategory.CRYPTO)
-        composeRule.waitUntil(timeoutMillis = 5000) { vm().marketCategory.value == MarketCategory.CRYPTO }
+        composeRule.onNodeWithContentDescription("Crypto").performClick()
         composeRule.waitForIdle()
         seed()
         assertText("Bitcoin up in 5 min")
-        capture("b3-light-crypto.png")
+        capture("d3-light-crypto.png")
 
         // Market detail.
         seed()
@@ -205,7 +202,7 @@ class V1170ShotsRobolectricTest {
         composeRule.waitForIdle()
         seed()
         assertText("Bitcoin up in 5 min")
-        capture("b3-light-detail.png")
+        capture("d3-light-detail.png")
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
         composeRule.waitForIdle()
 
@@ -249,23 +246,26 @@ class V1170ShotsRobolectricTest {
                     .performScrollTo()
             }
         composeRule.waitForIdle()
-        capture("b3-light-slip.png")
+        capture("d3-light-slip.png")
         setFlow(vm(), "_sportsBasket", emptyList<BasketPick>())
         vm().closeSportsEvent()
         composeRule.waitForIdle()
 
-        // Tokens terminal.
-        composeRule.onNodeWithContentDescription("Tokens").performClick()
+        // Tokens terminal, from the Home entry (D3: no Tokens tab).
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitForIdle()
+        seed()
+        composeRule.onNodeWithContentDescription("Tokens").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertText("NEW / USDC")
-        capture("b3-light-tokens.png")
+        capture("d3-light-tokens.png")
 
         // Wallet.
         composeRule.onNodeWithContentDescription("Wallet").performClick()
         composeRule.waitForIdle()
         seed()
         assertText("Your money")
-        capture("b3-light-wallet.png")
+        capture("d3-light-wallet.png")
 
         // Notifications and Settings from Home header.
         composeRule.onNodeWithContentDescription("Home").performClick()
@@ -274,7 +274,7 @@ class V1170ShotsRobolectricTest {
         composeRule.onNodeWithContentDescription("Notifications").performClick()
         composeRule.waitForIdle()
         assertText("Notifications")
-        capture("b3-light-notifications.png")
+        capture("d3-light-notifications.png")
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
         composeRule.waitForIdle()
 
@@ -282,7 +282,7 @@ class V1170ShotsRobolectricTest {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitForIdle()
         assertText("Settings")
-        capture("b3-light-settings.png")
+        capture("d3-light-settings.png")
         composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
         composeRule.waitForIdle()
 
@@ -292,12 +292,12 @@ class V1170ShotsRobolectricTest {
         setFlow(vm(), "_moneyScreen", "withdraw")
         composeRule.waitForIdle()
         assertText("Withdraw")
-        capture("b3-light-withdraw.png")
+        capture("d3-light-withdraw.png")
 
         setFlow(vm(), "_moneyScreen", "transfer")
         composeRule.waitForIdle()
         assertText("Move USDT")
-        capture("b3-light-transfer.png")
+        capture("d3-light-transfer.png")
         setFlow<String?>(vm(), "_moneyScreen", null)
     }
 }

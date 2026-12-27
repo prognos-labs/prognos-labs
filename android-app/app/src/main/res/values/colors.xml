@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="white">#FFFFFF</color>
-    <color name="dark">#0B0B0B</color>
-    <color name="surface_dark">#161616</color>
-    <color name="ink">#111111</color>
-    <color name="grey">#6B7280</color>
-    <color name="grey2">#9CA3AF</color>
+    <color name="dark">#101010</color>
+    <color name="surface_dark">#1E1D19</color>
+    <color name="ink">#1C1B17</color>
+    <color name="grey">#5C584C</color>
+    <color name="grey2">#716D60</color>
     <color name="lime">#C8F542</color>
-    <color name="bid_green">#1E7D32</color>
-    <color name="ask_red">#C62828</color>
+    <color name="bid_green">#1C1B17</color>
+    <color name="ask_red">#D92D20</color>
+    <color name="warm_grey">#EAE6DB</color>
 </resources>

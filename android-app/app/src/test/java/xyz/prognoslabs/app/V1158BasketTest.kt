@@ -51,8 +51,8 @@ class V1158BasketTest {
     )
 
     @Test fun versionIs1159() {
-        assertEquals(80, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
+        assertEquals(81, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
     }
 
     @Test fun basketHoldsManyPicks() {
@@ -349,7 +349,7 @@ class V1158BasketTest {
         assertTrue(sports.contains("fmtMultiplier(row.price)"))
         assertTrue(sports.contains("No price yet."))
         assertTrue(sports.contains("toggleBasketPick"))
-        assertTrue(sports.contains("B3 white sheet"))
+        assertTrue(sports.contains("D3 black title band"))
         assertTrue(sports.contains("Slip"))
         assertTrue(sports.contains("Clear"))
         assertTrue(sports.contains("Hide"))

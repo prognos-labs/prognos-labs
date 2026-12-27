@@ -30,8 +30,8 @@ class V1165Test {
     )
 
     @Test fun versionIs1165() {
-        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
-        assertEquals(80, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
+        assertEquals(81, BuildConfig.VERSION_CODE)
     }
 
     @Test fun whatIsBitcoinOpensMarket() {
@@ -83,8 +83,10 @@ class V1165Test {
         assertFalse(screens.contains("PortfolioScreen"))
         assertFalse(main.contains("composable(\"portfolio\")"))
         assertTrue(main.contains("Tab(\"dashboard\", \"Home\""))
-        assertTrue(main.contains("Tab(\"markets\", \"Markets\""))
-        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertTrue(main.contains("Tab(\"sports\", \"Sports\""))
+        assertTrue(main.contains("Tab(\"crypto\", \"Crypto\""))
+        assertFalse(main.contains("Tab(\"markets\", \"Markets\""))
+        assertFalse(main.contains("Tab(\"tokens\", \"Tokens\""))
         assertTrue(main.contains("Tab(\"wallet\", \"Wallet\""))
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertTrue(screens.contains("WalletPositionsSection(vm, onBrowseMarkets)"))

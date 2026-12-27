@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 // coins, no fake prices.
 @Composable
 fun TokensScreen() {
-    var detail by remember { mutableStateOf(true) } // B3 exact: terminal first
+    var detail by remember { mutableStateOf(false) } // D3: token list first
     if (detail) {
         TokenTerminal(onBack = { detail = false })
     } else {
@@ -60,17 +60,22 @@ private fun TokenList(onOpen: () -> Unit) {
     val c = appColors()
     var tab by remember { mutableStateOf("Meme") }
     var query by remember { mutableStateOf("") }
+    val normalizedQuery = query.lowercase().replace(" ", "").replace("/", "")
     val showNew = tab == "Meme" &&
-        ("new new / usdc".contains(query.trim().lowercase()) || query.isBlank())
+        (normalizedQuery.isBlank() || "newusdc".contains(normalizedQuery) || normalizedQuery == "new/usdc".replace("/", ""))
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(c.background)
             .padding(16.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text("Tokens", color = c.onHeader, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-            Text("Meme and RWA terminal", color = c.headerGrey, fontSize = 11.sp, maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoImage(38)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text("Tokens", color = c.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                Text("NEW / USDC", color = c.grey, fontSize = 11.sp, maxLines = 1)
+            }
         }
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
@@ -80,7 +85,7 @@ private fun TokenList(onOpen: () -> Unit) {
             singleLine = true,
             placeholder = { Text("Search token", color = c.placeholder) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = c.surface2,
                 focusedContainerColor = c.surface2,
@@ -125,8 +130,8 @@ private fun TokenList(onOpen: () -> Unit) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(c.surface, RoundedCornerShape(20.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(20.dp))
+                    .background(c.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button, onClickLabel = "NEW / USDC") { onOpen() }
                     .padding(18.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -134,11 +139,11 @@ private fun TokenList(onOpen: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(c.accent, CircleShape)
+                        .background(c.surface2, CircleShape)
                         .border(1.dp, c.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("?", color = c.onAccent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("?", color = c.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -186,34 +191,36 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(c.accent, CircleShape)
+                        .background(c.surface2, CircleShape)
                         .border(1.dp, c.border, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("?", color = c.onAccent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("?", color = c.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("NEW / USDC", color = c.ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Coming soon", color = c.grey, fontSize = 13.sp)
+                    Text("No trades yet", color = c.grey, fontSize = 13.sp)
                 }
                 Text("No trades yet", color = c.grey, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.fillMaxWidth()) { listOf("Price" to "-", "24h" to "-", "Holders" to "-").forEach { (k, v) -> Column(modifier = Modifier.weight(1f)) { Text(k, color = c.grey, fontSize = 12.sp); Text(v, color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold) } } }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Price" to "—", "24h" to "—", "Holders" to "—").forEach { (k, v) -> Column(modifier = Modifier.weight(1f).background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(k.uppercase(), color = c.grey, fontSize = 11.sp, fontWeight = FontWeight.Bold); Text(v, color = c.ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold) } } }
             Spacer(Modifier.height(18.dp))
             // Chart area: clean, one line, no fake candles.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(220.dp)
-                    .background(c.surface, RoundedCornerShape(20.dp))
-                    .border(1.dp, c.border, RoundedCornerShape(20.dp)),
+                    .background(c.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("Chart", color = c.grey, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)); Spacer(Modifier.height(60.dp)); Text("No chart yet", color = c.grey, fontSize = 15.sp) }
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(6.dp))
+            Text("Chart by TradingView", color = c.grey, fontSize = 11.sp)
+            Spacer(Modifier.height(12.dp))
             var tab by remember { mutableStateOf("Trades") }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -225,7 +232,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .background(
-                                if (picked) Color(0xFF111318) else c.surface2,
+                                if (picked) Color(0xFF22211D) else c.surface,
                                 RoundedCornerShape(999.dp)
                             )
                             .clickable(role = Role.Tab, onClickLabel = name) { tab = name }
@@ -234,7 +241,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                     ) {
                         Text(
                             name,
-                            color = if (picked) Lime else c.grey,
+                            color = if (picked) Color.White else c.grey,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -272,7 +279,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 onClick = {},
                 enabled = false,
                 modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = c.surface2,
                     disabledContentColor = c.grey
@@ -282,7 +289,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                 onClick = {},
                 enabled = false,
                 modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     disabledContainerColor = c.surface2,
                     disabledContentColor = c.grey

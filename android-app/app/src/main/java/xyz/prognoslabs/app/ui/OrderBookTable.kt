@@ -47,14 +47,11 @@ import xyz.prognoslabs.app.model.orderBookSpread
 import xyz.prognoslabs.app.model.orderBookState
 
 
-private val CardBg = Color(0xFF111827)
-private val Line = Color(0xFF263244)
-private val Ink = Color(0xFFF4F7FA)
-val Muted = Color(0xFF9AA7B4)
-private val Accent = Color(0xFFB7F04A)
-val Bg = Color(0xFF0B1018)
-private val Up = Color(0xFF3DDC84)
-private val Down = Color(0xFFFF6B6B)
+// D3 order book: white card, warm grey body, Ask red, Bid ink.
+val Muted = Color(0xFF716D60)
+val Bg = Color(0xFFEAE6DB)
+val Panel = Color(0xFFFFFFFF)
+val PanelBorder = Color(0xFFDCD6C6)
 
 @Composable
 fun OrderBookTable(
@@ -72,16 +69,17 @@ fun OrderBookTable(outcomes: List<OrderBookOutcome>, initialOutcomeIndex: Int = 
     var outcomeIndex by remember(outcomes.map { it.label }) {
         mutableStateOf(initialOutcomeIndex.coerceIn(0, outcomes.lastIndex))
     }
+    val c = appColors()
     var side by remember { mutableStateOf(OrderBookSide.Spread) }
     val outcome = outcomes[outcomeIndex.coerceIn(0, outcomes.lastIndex)]
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = CardBg),
-        border = BorderStroke(1.dp, Line)
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = c.surface),
+        border = BorderStroke(1.dp, c.border)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Order book", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("Order book · Price / Size", color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 outcomes.forEachIndexed { index, item ->
@@ -118,11 +116,12 @@ private fun BookToggleChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val c = appColors()
     Box(
         modifier = modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Accent else Line)
+            .background(if (selected) Color(0xFF22211D) else c.surface2)
             .clickable { onClick() }
             .semantics {
                 contentDescription = description
@@ -133,7 +132,7 @@ private fun BookToggleChip(
     ) {
         Text(
             label,
-            color = if (selected) Bg else Ink,
+            color = if (selected) Color.White else c.ink,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -144,12 +143,9 @@ private fun BookToggleChip(
 @Composable
 private fun OrderBookBody(outcome: OrderBookOutcome, side: OrderBookSide) {
     when (orderBookState(outcome.book, outcome.loading, outcome.error)) {
-        is OrderBookState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator(Modifier.size(16.dp), color = Accent, strokeWidth = 2.dp)
-            Text("  Loading order book", color = Muted, fontSize = 13.sp)
-        }
-        is OrderBookState.Error -> Text("Order book unavailable.", color = Muted, fontSize = 13.sp)
-        is OrderBookState.Empty -> Text("No orders yet.", color = Muted, fontSize = 13.sp)
+        is OrderBookState.Loading -> SkeletonRows(2)
+        is OrderBookState.Error -> Text("Order book unavailable.", color = appColors().grey, fontSize = 13.sp)
+        is OrderBookState.Empty -> Text("No orders yet.", color = appColors().grey, fontSize = 13.sp)
         is OrderBookState.Ready -> {
             val asks = orderBookLevels(outcome.book, OrderBookSide.Asks)
             val bids = orderBookLevels(outcome.book, OrderBookSide.Bids)
@@ -169,7 +165,7 @@ private fun OrderBookBody(outcome: OrderBookOutcome, side: OrderBookSide) {
 @Composable
 private fun LevelRows(kind: String, levels: List<BookEntry>) {
     if (levels.isEmpty()) {
-        Text("No ${kind.lowercase()}s yet.", color = Muted, fontSize = 13.sp)
+        Text("No ${kind.lowercase()}s yet.", color = appColors().grey, fontSize = 13.sp)
         return
     }
     levels.forEach { level ->
@@ -185,14 +181,14 @@ private fun LevelRows(kind: String, levels: List<BookEntry>) {
                 Modifier.fillMaxWidth(fraction)
                     .height(36.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(if (kind == "Ask") Down.copy(alpha = 0.16f) else Up.copy(alpha = 0.16f))
+                    .background(if (kind == "Ask") appColors().ask.copy(alpha = 0.12f) else appColors().surface2)
             )
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(fmtPct(level.price?.toDoubleOrNull() ?: 0.0), color = if (kind == "Ask") Down else Up, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text((level.size?.toDoubleOrNull() ?: 0.0).toLong().toString(), color = Muted, fontSize = 13.sp)
+                Text(fmtPct(level.price?.toDoubleOrNull() ?: 0.0), color = if (kind == "Ask") appColors().ask else appColors().ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text((level.size?.toDoubleOrNull() ?: 0.0).toLong().toString(), color = appColors().grey, fontSize = 13.sp)
             }
         }
     }
@@ -215,13 +211,11 @@ private fun SpreadRow(outcome: OrderBookOutcome) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Spread", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text("Spread", color = appColors().grey, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         Text(
             if (spread != null) fmtPct(spread) else "No spread yet.",
-            color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold
+            color = appColors().ink, fontSize = 13.sp, fontWeight = FontWeight.Bold
         )
     }
 }
 
-val Panel = Color(0xFF17191E)
-val PanelBorder = Color(0xFF262A32)

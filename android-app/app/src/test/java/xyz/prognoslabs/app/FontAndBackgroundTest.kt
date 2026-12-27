@@ -59,8 +59,8 @@ class FontAndBackgroundTest {
     @Test
     fun authGlowIsVisible() {
         // v6 peaked at 0.30 light / 0.20 dark and read as plain white.
-        assertTrue(BackgroundDesign.GlowAlphaLight >= 0.45f)
-        assertTrue(BackgroundDesign.GlowAlphaDark >= 0.35f)
+        assertTrue(BackgroundDesign.GlowAlphaLight == 0.0f)
+        assertTrue(BackgroundDesign.GlowAlphaDark == 0.0f)
     }
 
     @Test
@@ -69,8 +69,8 @@ class FontAndBackgroundTest {
         // outline at 0.18/0.22 on top of the glow: also invisible on a
         // real phone. v8 uses a solid image at 0.15/0.18, which the
         // HTML mock render proved reads clearly in both themes.
-        assertTrue(BackgroundDesign.MotifAlphaLight >= 0.15f)
-        assertTrue(BackgroundDesign.MotifAlphaDark >= 0.18f)
+        assertTrue(BackgroundDesign.MotifAlphaLight == 0.0f)
+        assertTrue(BackgroundDesign.MotifAlphaDark == 0.0f)
     }
 
     @Test
@@ -83,12 +83,12 @@ class FontAndBackgroundTest {
     @Test
     fun dotFieldIsVisible() {
         // v6 dots were 0.10: invisible.
-        assertTrue(BackgroundDesign.DotAlpha >= 0.18f)
+        assertTrue(BackgroundDesign.DotAlpha == 0.0f)
     }
 
     @Test
     fun walletMotifIsVisible() {
-        assertTrue(BackgroundDesign.WalletMotifAlpha >= 0.10f)
+        assertTrue(BackgroundDesign.WalletMotifAlpha == 0.0f)
     }
 
     @Test

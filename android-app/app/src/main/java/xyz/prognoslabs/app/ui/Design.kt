@@ -136,9 +136,9 @@ import xyz.prognoslabs.app.model.parseNum
  * beige, no italic serif, no pulsing dot).
  */
 // Design v2: more air, softer cards.
-val ScreenPad = 18.dp
-val SectionGap = 28.dp
-val CardRadius = 20.dp
+val ScreenPad = 16.dp
+val SectionGap = 20.dp
+val CardRadius = 12.dp
 
 /** Dashed border, as the approved preview draws its empty states:
  *  1.5px dashed border, 18dp radius, on a near-white surface. */
@@ -227,21 +227,21 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
  * one colour everywhere.
  */
 val TraderAvatarPastels = listOf(
-    Color(0xFFE8D9A0),
-    Color(0xFFB7D3B0),
-    Color(0xFFC5CBE8),
-    Color(0xFFEBC4B8),
-    Color(0xFFC9D8CE),
-    Color(0xFFD8C7E0),
-    Color(0xFFBCD3DE),
-    Color(0xFFE3D7C3)
+    Color(0xFFE3DED0),
+    Color(0xFFD8D3C4),
+    Color(0xFFCFC9B8),
+    Color(0xFFE7E3D6),
+    Color(0xFFDDD8CA),
+    Color(0xFFD3CEBE),
+    Color(0xFFC9C3B2),
+    Color(0xFFEAE6DB)
 )
 
 /** A trader avatar: the name initial on its pastel circle. The
  * reader's own row wears the lime circle instead. */
 @Composable
 fun TraderAvatar(name: String, isYou: Boolean = false, sizeDp: Int = 36) {
-    val bg = if (isYou) Lime else TraderAvatarPastels[
+    val bg = if (isYou) Color(0xFF22211D) else TraderAvatarPastels[
         xyz.prognoslabs.app.data.avatarPastelIndex(name, TraderAvatarPastels.size)
     ]
     Box(
@@ -254,7 +254,7 @@ fun TraderAvatar(name: String, isYou: Boolean = false, sizeDp: Int = 36) {
             xyz.prognoslabs.app.data.avatarInitialForName(name),
             fontSize = (sizeDp * 0.42f).sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF111111)
+            color = if (isYou) Color.White else Color(0xFF1C1B17)
         )
     }
 }
@@ -266,12 +266,12 @@ fun BoardPill(text: String, filled: Boolean) {
     Box(
         modifier = Modifier
             .background(
-                if (filled) Lime else Color.Transparent,
+                if (filled) Color(0xFF22211D) else Color.Transparent,
                 RoundedCornerShape(20.dp)
             )
             .border(
                 1.dp,
-                if (filled) Lime else c.border,
+                if (filled) Color(0xFF22211D) else c.border,
                 RoundedCornerShape(20.dp)
             )
             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -281,7 +281,7 @@ fun BoardPill(text: String, filled: Boolean) {
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
-            color = if (filled) Color(0xFF111111) else c.grey
+            color = if (filled) Color.White else c.grey
         )
     }
 }
@@ -442,10 +442,10 @@ fun DesignedEmptyState(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (c.isDark) Color(0xFF121212) else Color(0xFFFCFCFA),
+                c.surface,
                 RoundedCornerShape(18.dp)
             )
-            .dashedBorder(if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE0E0DA))
+            .dashedBorder(c.border)
             .padding(vertical = 20.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -453,12 +453,12 @@ fun DesignedEmptyState(
             modifier = Modifier
                 .size(46.dp)
                 .background(
-                    if (c.isDark) Color(0xFF232B12) else Color(0xFFEFF5D8),
+                    c.surface2,
                     RoundedCornerShape(23.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = if (c.isDark) Lime else Color(0xFF5B7014), modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(title, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink, textAlign = TextAlign.Center)
@@ -497,10 +497,10 @@ fun HorizontalEmptyState(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (c.isDark) Color(0xFF121212) else Color(0xFFFCFCFA),
+                c.surface,
                 RoundedCornerShape(18.dp)
             )
-            .dashedBorder(if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE0E0DA))
+            .dashedBorder(c.border)
             .padding(vertical = 16.dp, horizontal = 16.dp)
     ) {
         val stacked = maxWidth < 400.dp
@@ -509,12 +509,12 @@ fun HorizontalEmptyState(
                 modifier = Modifier
                     .size(46.dp)
                     .background(
-                        if (c.isDark) Color(0xFF232B12) else Color(0xFFEFF5D8),
+                        c.surface2,
                         RoundedCornerShape(23.dp)
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = if (c.isDark) Lime else Color(0xFF5B7014), modifier = Modifier.size(24.dp))
+                Icon(icon, contentDescription = null, tint = c.ink, modifier = Modifier.size(24.dp))
             }
         }
         val texts: @Composable () -> Unit = {
@@ -617,7 +617,7 @@ fun assetLetterColor(code: String?): Color {
         "XRP" -> Color(0xFF23292F)
         "DOGE" -> Color(0xFFC2A633)
         "BNB" -> Color(0xFFF0B90B)
-        "HYPE" -> Color(0xFF00C389)
+        "HYPE" -> Color(0xFF5C584C)
         "ZEC" -> Color(0xFFF4B400)
         else -> Color(0xFF6B7280)
     }
@@ -879,7 +879,7 @@ fun ForecastCard(market: Market, nowSec: Long, ctx: ForecastContext? = null) {
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                if (c.isDark) Color(0xFF232B12) else Color(0xFFEFF5D8),
+                c.surface2,
                 RoundedCornerShape(16.dp)
             )
             .padding(16.dp)
@@ -891,7 +891,7 @@ fun ForecastCard(market: Market, nowSec: Long, ctx: ForecastContext? = null) {
                         .background(Color(0xFF111111), RoundedCornerShape(6.dp))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Text("FORECAST", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = PrognosMonoFamily, color = Lime)
+                    Text("FORECAST", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, fontFamily = PrognosMonoFamily, color = Color.White)
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 if (verdict != null) {
@@ -1032,25 +1032,19 @@ fun BalanceCard(
     val c = appColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Lime),
-        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = c.headerBg),
+        shape = RoundedCornerShape(12.dp),
         border = null
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text(title, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
+                Text(title, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = c.headerGrey)
                 Spacer(modifier = Modifier.height(4.dp))
                 if (balanceLoading) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(color = Color(0xFF111111), modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            "Loading balance",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF111111).copy(alpha = 0.65f)
-                        )
-                    }
+                    // D3 skeleton: dash balance, never the word Loading as money.
+                    Text("— USDT", fontSize = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, softWrap = false)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth(0.45f).height(12.dp).background(Color(0xFF2B2B26), RoundedCornerShape(6.dp)))
                 } else if (balanceText != null) {
                     // Shrink to fit: long amounts step the size down
                     // instead of wrapping. Money is never abbreviated.
@@ -1064,7 +1058,7 @@ fun BalanceCard(
                         balanceText,
                         fontSize = balanceSize,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF111111),
+                        color = Color.White,
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1073,7 +1067,7 @@ fun BalanceCard(
                         balanceFallback,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF111111).copy(alpha = 0.65f),
+                        color = c.headerGrey,
                         maxLines = 2
                     )
                 }
@@ -1082,7 +1076,7 @@ fun BalanceCard(
                 // hardcoded price.
                 if (btcText != null) {
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text(btcText, fontSize = 14.sp, color = Color(0xFF111111).copy(alpha = 0.65f), maxLines = 1)
+                    Text(btcText, fontSize = 14.sp, color = c.headerGrey, maxLines = 1)
                 }
                 // Vault line, shown only when the Vault balance differs
                 // from the trading balance above it. Tappable: it opens
@@ -1096,37 +1090,37 @@ fun BalanceCard(
                                 .clickable(role = Role.Button, onClickLabel = "How Vault works") { onVaultClick() },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(vaultText, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.8f), maxLines = 1)
+                            Text(vaultText, fontSize = 13.sp, color = Color.White, maxLines = 1)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "How it works",
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF111111),
+                                color = Color.White,
                                 textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline
                             )
                             Icon(
                                 Icons.Filled.ChevronRight,
                                 contentDescription = null,
-                                tint = Color(0xFF111111),
+                                tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                         }
                     } else {
-                        Text(vaultText, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
+                        Text(vaultText, fontSize = 13.sp, color = c.headerGrey)
                     }
                 }
                 if (note != null) {
-                    Text(note, fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
+                    Text(note, fontSize = 13.sp, color = c.headerGrey)
                 }
                 if (showButtons) {
                 var depositAmount by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
                 var depositError by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
                 Spacer(modifier = Modifier.height(16.dp))
-                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color(0xFF111111).copy(alpha = 0.8f), fontWeight = FontWeight.Bold)
+                Text("Deposit amount (USDT)", fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
-                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFF111111), fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF111111)), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = Color(0xFF111111).copy(alpha = 0.5f), fontSize = 16.sp); inner() })
-                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFF8F1D1D)) }
+                BasicTextField(value = depositAmount, onValueChange = { depositAmount = it; depositError = null }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFF111111)), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).background(Color.White.copy(alpha = 0.45f), RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 12.dp).semantics { contentDescription = "Deposit amount in USDT, minimum 3" }, decorationBox = { inner -> if (depositAmount.isEmpty()) Text("Minimum 3 USDT", color = c.headerGrey, fontSize = 16.sp); inner() })
+                depositError?.let { Text(it, fontSize = 13.sp, color = Color(0xFFF08A8A)) }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(
@@ -1135,8 +1129,8 @@ fun BalanceCard(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF111111),
-                                contentColor = Lime,
+                                containerColor = Color.White,
+                                contentColor = Color(0xFF101010),
                                 disabledContainerColor = Color(0xFF2E2E2E),
                                 disabledContentColor = Color.White.copy(alpha = 0.45f)
                             )
@@ -1154,8 +1148,8 @@ fun BalanceCard(
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFF111111),
-                                disabledContentColor = Color(0xFF111111).copy(alpha = 0.4f)
+                                contentColor = Color.White,
+                                disabledContentColor = Color.White.copy(alpha = 0.4f)
                             )
                         ) {
                             Icon(
@@ -1256,8 +1250,8 @@ fun MarketRow(
         if (market.p0 != null) {
             val yesC = kotlin.math.round(market.p0 * 100).toInt()
             val noC = 100 - yesC
-            Box(modifier = Modifier.background(Lime, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
-                Text((market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + "\u00a2", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
+            Box(modifier = Modifier.background(Color(0xFF22211D), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                Text((market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + "\u00a2", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(6.dp))
             Box(modifier = Modifier.background(c.surface2, RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(1)?.label ?: "No") + " " + noC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
@@ -1420,19 +1414,22 @@ fun BusyButtonContent(busy: Boolean, label: String, busyLabel: String, spinnerCo
 @Composable
 fun LoadingRow(text: String) {
     val c = appColors()
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        CircularProgressIndicator(color = c.ink, modifier = Modifier.size(20.dp))
-        Spacer(modifier = Modifier.width(10.dp))
-        Text(text, fontSize = 14.sp, color = c.grey)
+    Column(modifier = Modifier.fillMaxWidth().semantics { contentDescription = text }) {
+        repeat(3) { index ->
+            if (index > 0) Spacer(modifier = Modifier.height(8.dp))
+            Box(modifier = Modifier.fillMaxWidth(if (index == 1) 0.72f else 1f).height(52.dp).background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                Box(modifier = Modifier.fillMaxWidth(0.55f).height(12.dp).background(c.surface2, RoundedCornerShape(6.dp)))
+            }
+        }
     }
 }
 
-/** An auth message in a bordered tinted box, so it reads as an alert
- *  and the layout shift stays in one block. */
+/** D3 loading skeleton rows for lists. No Loading word as a value. */
+@Composable
+fun SkeletonRows(count: Int = 3) {
+    LoadingRow("Loading")
+}
+
 @Composable
 fun AuthMessageBox(text: String, isError: Boolean) {
     val c = appColors()

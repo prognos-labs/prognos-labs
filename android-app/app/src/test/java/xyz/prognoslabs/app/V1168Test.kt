@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 class V1168Test {
  private fun source(p:String):String{val r=listOf(File("src/main/java/xyz/prognoslabs/app"),File("app/src/main/java/xyz/prognoslabs/app"),File("android-app/app/src/main/java/xyz/prognoslabs/app"));return r.map{File(it,p)}.first{it.exists()}.readText()}
- @Test fun version(){assertEquals("1.1.70",BuildConfig.VERSION_NAME);assertEquals(80, BuildConfig.VERSION_CODE)}
+ @Test fun version(){assertEquals("1.1.71",BuildConfig.VERSION_NAME);assertEquals(81, BuildConfig.VERSION_CODE)}
  @Test fun newVideoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt")
   // Mic centred, raised above the nav line
   assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains(".size(64.dp)"))

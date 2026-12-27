@@ -47,21 +47,21 @@ import xyz.prognoslabs.app.R
  * greeting, an avatar circle and bordered icon buttons.
  */
 object BackgroundDesign {
-    const val GlowAlphaLight = 0.65f
-    const val GlowAlphaDark = 0.65f
-    const val MotifAlphaLight = 0.15f
-    const val MotifAlphaDark = 0.18f
-    const val DotAlpha = 0.22f
-    const val WalletMotifAlpha = 0.10f
+    const val GlowAlphaLight = 0.0f
+    const val GlowAlphaDark = 0.0f
+    const val MotifAlphaLight = 0.0f
+    const val MotifAlphaDark = 0.0f
+    const val DotAlpha = 0.0f
+    const val WalletMotifAlpha = 0.0f
 }
 
 /** The real logo image, light or dark variant by theme. Never drawn in code. */
 @Composable
-fun LogoImage(sizeDp: Int) {
+fun LogoImage(sizeDp: Int, onDark: Boolean = false) {
     val c = appColors()
     Image(
         painter = painterResource(
-            id = if (c.isDark) R.drawable.prognos_logo_dark else R.drawable.prognos_logo
+            id = if (onDark || c.isDark) R.drawable.prognos_logo_dark else R.drawable.prognos_logo
         ),
         contentDescription = "Prognos logo",
         modifier = Modifier
@@ -88,83 +88,17 @@ fun MotifImage(sizeDp: Int, alpha: Float) {
     )
 }
 
-/** Full-screen designed background for the splash and auth screens. */
+/** D3 login and splash: plain warm grey. Exact logo only, no glow,
+ *  no cropped mark, no green wash. */
 @Composable
 fun AuthBackground() {
     val c = appColors()
-    Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            // Lime glow, top right, exactly as the preview: a 340dp circle
-            // whose centre sits at (0.85w, 0.045h), peak 0.65.
-            val glowRadius = w * 0.44f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Lime.copy(alpha = if (c.isDark) BackgroundDesign.GlowAlphaDark else BackgroundDesign.GlowAlphaLight),
-                        Lime.copy(alpha = 0.0f)
-                    ),
-                    center = Offset(w * 0.85f, h * 0.045f),
-                    radius = glowRadius
-                ),
-                radius = glowRadius,
-                center = Offset(w * 0.85f, h * 0.045f)
-            )
-            // Dot field, bottom left corner only, so the form stays
-            // readable: 170x120dp, 1.6dp dots on a 15dp grid.
-            val dotColor = c.ink.copy(alpha = BackgroundDesign.DotAlpha)
-            val step = 15.dp.toPx()
-            var row = 0
-            var y = h - 120.dp.toPx() + step / 2f
-            while (y < h && row < 8) {
-                var x = step / 2f + if (row % 2 == 0) 0f else step / 2f
-                var col = 0
-                while (x < 170.dp.toPx() && col < 12) {
-                    drawCircle(dotColor, radius = 1.6.dp.toPx(), center = Offset(x, y))
-                    x += step
-                    col++
-                }
-                y += step
-                row++
-            }
-        }
-        // Giant ribbon-P motif, cropped off the top right edge, exactly as
-        // the preview positions it: 380dp, top -120dp, right -165dp.
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 165.dp, y = (-120).dp)
-        ) {
-            MotifImage(
-                sizeDp = 380,
-                alpha = if (c.isDark) BackgroundDesign.MotifAlphaDark else BackgroundDesign.MotifAlphaLight
-            )
-        }
-    }
+    Box(modifier = Modifier.fillMaxSize().background(c.background))
 }
 
-/**
- * Wallet background: the solid ribbon-P motif at the bottom right,
- * exactly as the approved preview draws it: a 230dp image at right:-70,
- * bottom:60, opacity 0.05 in the preview. v8 uses 0.10 so it is clearly
- * visible on a real phone (the preview's 0.05 already reads, but the
- * unit test floor is 0.10). Static image, drawn once. v7 placed a
- * 380dp stroked outline at bottom:-120 right:-165, which showed almost
- * nothing: the visible window of that placement contains only a sliver
- * of the P, which is why the v6 video's wallet was plain white.
- */
+/** D3 wallet: plain warm grey body under the black top section. */
 @Composable
 fun WalletBackground(content: @Composable () -> Unit) {
     val c = appColors()
-    Box(modifier = Modifier.fillMaxSize().background(c.background)) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 70.dp, y = (-60).dp)
-        ) {
-            MotifImage(sizeDp = 230, alpha = BackgroundDesign.WalletMotifAlpha)
-        }
-        content()
-    }
+    Box(modifier = Modifier.fillMaxSize().background(c.background)) { content() }
 }

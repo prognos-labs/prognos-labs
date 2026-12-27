@@ -15,9 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import xyz.prognoslabs.app.R
 
 val Lime = Color(0xFFC8F542)
-val BidGreen = Color(0xFF1E7D32)
-val AskRed = Color(0xFFC62828)
-val StarGold = Color(0xFFB08A00)
+val BidGreen = Color(0xFF1C1B17) // D3: Up is neutral ink, never green
+val AskRed = Color(0xFFD92D20)
+val StarGold = Color(0xFF716D60)
 
 /**
  * The app's own typefaces, bundled in res/font (Archivo + IBM Plex Mono,
@@ -88,39 +88,41 @@ data class AppColors(
     val askTint: Color,
     /** Auth field placeholder colour. */
     val placeholder: Color,
-    /** Design v2 accent: lime, for action and active states only. */
-    val accent: Color = Lime,
-    val onAccent: Color = Color(0xFF111111),
-    /** Accent as text/icon: lime on dark, deep green on light. */
-    val accentText: Color = Color(0xFF4A6B00),
-    /** B3 Editorial Pro dark header band, same in both themes. */
-    val headerBg: Color = Color(0xFF0A0F07),
+    /** D3 selected state: charcoal. Lime is Place, Buy Up and tiny dots only. */
+    val accent: Color = Color(0xFF22211D),
+    val onAccent: Color = Color(0xFFFFFFFF),
+    val accentText: Color = Color(0xFF1C1B17),
+    /** D3 Dark Header Pro black top section, same in both themes. */
+    val headerBg: Color = Color(0xFF101010),
     val onHeader: Color = Color(0xFFFFFFFF),
-    val headerGrey: Color = Color(0xFFA9B8A0),
+    val headerGrey: Color = Color(0xFFA9A69B),
     val isDark: Boolean = false
 )
 
 // v1.1.49: grey and grey2 retuned to pass WCAG AA on light surfaces
 // (grey 5.98:1 on white, grey2 4.83:1). The old grey2 (#9CA3AF,
 // 2.54:1) made inactive tabs and field hints unreadable.
-// v1.1.70 B3 Editorial Pro (Daniel pick from his Pinterest pins):
-// dark green-black header band, lime balance strip, white sheet
-// body, white nav, tighter radius, denser rows, more markets.
+// v1.1.71 D3 Dark Header Pro (Daniel pick 2026-12-27): black top
+// section with balance and money actions in white on home and
+// wallet, black title band on detail and slip, warm grey body,
+// white cards, radius 12, 52dp rows. No green interior. Lime only
+// on Place, Buy Up, mic ring, status dot, active nav dot and the
+// 3dp selected bar.
 private val LightAppColors = AppColors(
-    background = Color(0xFFF3F5F0),
+    background = Color(0xFFEAE6DB),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFEDF1E8),
-    ink = Color(0xFF101216),
-    grey = Color(0xFF4E555F),
-    grey2 = Color(0xFF646C77),
-    border = Color(0xFFDFE6D8),
-    primary = Color(0xFF111111),
+    surface2 = Color(0xFFE0DACB),
+    ink = Color(0xFF1C1B17),
+    grey = Color(0xFF5C584C),
+    grey2 = Color(0xFF716D60),
+    border = Color(0xFFDCD6C6),
+    primary = Color(0xFF1C1B17),
     onPrimary = Color(0xFFFFFFFF),
-    bid = Color(0xFF1E7D32),
-    ask = Color(0xFFC62828),
-    bidTint = Color(0xFFE6F4EA),
+    bid = Color(0xFF1C1B17),
+    ask = Color(0xFFD92D20),
+    bidTint = Color(0xFFE0DACB),
     askTint = Color(0xFFFDECEA),
-    placeholder = Color(0xFF737373)
+    placeholder = Color(0xFF716D60)
 )
 
 // v1.1.49: dark grey2 lifted to 5.90:1 on surface, and bid/ask get
@@ -129,21 +131,23 @@ private val LightAppColors = AppColors(
 // v1.1.68 (Daniel 2026-12-24): dark was the worst. Olive ground
 // dropped for neutral charcoal, lime only for action and active.
 private val DarkAppColors = AppColors(
-    background = Color(0xFF070A06),
-    surface = Color(0xFF12160F),
-    surface2 = Color(0xFF1A2016),
-    ink = Color(0xFFF4F5F7),
-    grey = Color(0xFFAEB5C0),
-    grey2 = Color(0xFF939BA7),
-    border = Color(0xFF26301F),
-    primary = Lime,
-    onPrimary = Color(0xFF111111),
-    bid = Color(0xFF7BC98A),
+    background = Color(0xFF141310),
+    surface = Color(0xFF1E1D19),
+    surface2 = Color(0xFF26251F),
+    ink = Color(0xFFF5F3EC),
+    grey = Color(0xFFB9B5A6),
+    grey2 = Color(0xFFA9A69B),
+    border = Color(0xFF3A392F),
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF141310),
+    bid = Color(0xFFF5F3EC),
     ask = Color(0xFFF08A8A),
-    bidTint = Color(0xFF17301F),
+    bidTint = Color(0xFF26251F),
     askTint = Color(0xFF3A2222),
-    placeholder = Color(0xFF939BA7),
-    accentText = Lime,
+    placeholder = Color(0xFFA9A69B),
+    accent = Color(0xFFF5F3EC),
+    onAccent = Color(0xFF141310),
+    accentText = Color(0xFFF5F3EC),
     isDark = true
 )
 
@@ -153,28 +157,28 @@ val LocalAppColors = compositionLocalOf { LightAppColors }
 fun appColors(): AppColors = LocalAppColors.current
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF111111),
+    primary = Color(0xFF1C1B17),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Lime,
-    background = Color(0xFFF3F5F0),
-    onBackground = Color(0xFF101216),
+    secondary = Color(0xFF22211D),
+    background = Color(0xFFEAE6DB),
+    onBackground = Color(0xFF1C1B17),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF101216),
-    surfaceVariant = Color(0xFFEDF1E8),
-    onSurfaceVariant = Color(0xFF4E555F),
+    onSurface = Color(0xFF1C1B17),
+    surfaceVariant = Color(0xFFE0DACB),
+    onSurfaceVariant = Color(0xFF5C584C),
     error = AskRed
 )
 
 private val DarkScheme = darkColorScheme(
-    primary = Lime,
-    onPrimary = Color(0xFF111111),
-    secondary = Lime,
-    background = Color(0xFF070A06),
-    onBackground = Color(0xFFF4F5F7),
-    surface = Color(0xFF12160F),
-    onSurface = Color(0xFFF4F5F7),
-    surfaceVariant = Color(0xFF1A2016),
-    onSurfaceVariant = Color(0xFFAEB5C0),
+    primary = Color(0xFFFFFFFF),
+    onPrimary = Color(0xFF141310),
+    secondary = Color(0xFFF5F3EC),
+    background = Color(0xFF141310),
+    onBackground = Color(0xFFF5F3EC),
+    surface = Color(0xFF1E1D19),
+    onSurface = Color(0xFFF5F3EC),
+    surfaceVariant = Color(0xFF26251F),
+    onSurfaceVariant = Color(0xFFB9B5A6),
     error = Color(0xFFF08A8A)
 )
 
@@ -195,9 +199,9 @@ fun sectorColor(code: String?): Color {
         "BTC" -> Color(0xFFB08A00)
         "ETH" -> Color(0xFF5E548E)
         "XRP" -> Color(0xFF2F6690)
-        "SOL" -> Color(0xFF3D7A5E)
+        "SOL" -> Color(0xFF5C584C)
         "DOGE" -> Color(0xFFA9713F)
-        "BNB" -> Color(0xFF7A7D2B)
+        "BNB" -> Color(0xFF716D60)
         "HYPE" -> Color(0xFF9C5B7A)
         "ZEC" -> Color(0xFF5F7A8A)
         else -> Color(0xFF6B7280)

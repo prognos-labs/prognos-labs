@@ -63,7 +63,7 @@ fun PriceChart(
         // preview draws it; red below it; grey when there is no line yet.
         val fillColor = when {
             line == null -> greyFill.copy(alpha = 0.12f)
-            (values.lastOrNull() ?: 0.0) >= line -> Lime.copy(alpha = 0.18f)
+            (values.lastOrNull() ?: 0.0) >= line -> greyFill.copy(alpha = 0.16f)
             else -> Color(0xFFC62828).copy(alpha = 0.12f)
         }
         val fillPath = Path().apply {
@@ -98,6 +98,6 @@ fun PriceChart(
         drawPath(path, ink, style = Stroke(width = 3f))
         // End dot: lime with a dark ring, as the preview draws it.
         drawCircle(ink, radius = 8f, center = Offset(x(values.size - 1), y(values.last())))
-        drawCircle(Lime, radius = 5f, center = Offset(x(values.size - 1), y(values.last())))
+        drawCircle(ink, radius = 5f, center = Offset(x(values.size - 1), y(values.last())))
     }
 }

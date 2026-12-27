@@ -28,8 +28,8 @@ class V1161Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
-        assertEquals(80, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
+        assertEquals(81, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authIsSimpleSignupFirst() {
@@ -46,7 +46,7 @@ class V1161Test {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
         assertTrue(home.contains("LogoImage(40)"))
-        assertTrue(home.contains("WalletHeaderChip(vm, onLime = true)"))
+        assertTrue(home.contains("WalletHeaderChip(vm, onDark = true)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
         // One Deposit and one Withdraw action card. The label also
         // appears in the tap handler, so count the cards, not words.
@@ -64,14 +64,16 @@ class V1161Test {
     @Test fun navMicCenterNoPortfolioTab() {
         val main = mainSource()
         assertTrue(main.contains("Tab(\"dashboard\", \"Home\""))
-        assertTrue(main.contains("Tab(\"markets\", \"Markets\""))
-        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertTrue(main.contains("Tab(\"sports\", \"Sports\""))
+        assertTrue(main.contains("Tab(\"crypto\", \"Crypto\""))
+        assertFalse(main.contains("Tab(\"markets\", \"Markets\""))
+        assertFalse(main.contains("Tab(\"tokens\", \"Tokens\""))
         assertTrue(main.contains("Tab(\"wallet\", \"Wallet\""))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore("\n    )")
         assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(64.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
+        assertTrue(main.contains(".size(56.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
         assertTrue(main.contains("WalletScreen(vm"))
         assertFalse(main.contains("Portfolio"))
         assertTrue(main.contains("onOpenWallet"))

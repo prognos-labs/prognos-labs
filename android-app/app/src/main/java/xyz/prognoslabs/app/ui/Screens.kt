@@ -226,14 +226,14 @@ fun AuthScreen(vm: AppViewModel) {
                 fontSize = 34.sp,
                 fontWeight = FontWeight.ExtraBold,
                 lineHeight = 35.sp,
-                color = Lime,
+                color = c.ink,
                 letterSpacing = (-0.8).sp
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Football","Crypto","RWA").forEach { chip -> Box(modifier = Modifier.background(Color(0xFF111318), RoundedCornerShape(999.dp)).padding(horizontal = 16.dp, vertical = 9.dp)) { Text(chip, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Sports","Crypto").forEach { chip -> Box(modifier = Modifier.background(Color(0xFF111318), RoundedCornerShape(999.dp)).padding(horizontal = 16.dp, vertical = 9.dp)) { Text(chip, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1) } } }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                "Say it. See it. Tap confirm.",
+                "Sports and crypto markets. Speak, check the slip, tap Place.",
                 fontSize = 15.sp,
                 color = c.grey
             )
@@ -285,11 +285,11 @@ fun AuthScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).graphicsLayer(scaleX = pressScale, scaleY = pressScale),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (dark) Lime else c.primary,
-                        contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                        containerColor = c.primary,
+                        contentColor = c.onPrimary
                     )
                 ) {
-                    BusyButtonContent(busy, "Save new password", "Saving...", if (dark) Color(0xFF111111) else c.onPrimary)
+                    BusyButtonContent(busy, "Save new password", "Saving...", c.onPrimary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 TextAction("Back to log in", onClick = {
@@ -343,11 +343,11 @@ fun AuthScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).graphicsLayer(scaleX = pressScale, scaleY = pressScale),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (dark) Lime else c.primary,
-                        contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                        containerColor = c.primary,
+                        contentColor = c.onPrimary
                     )
                 ) {
-                    BusyButtonContent(busy, "Verify", "Verifying...", if (dark) Color(0xFF111111) else c.onPrimary)
+                    BusyButtonContent(busy, "Verify", "Verifying...", c.onPrimary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 // Resend stays disabled for 60 seconds after a code was
@@ -410,11 +410,11 @@ fun AuthScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).graphicsLayer(scaleX = pressScale, scaleY = pressScale),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (dark) Lime else c.primary,
-                        contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                        containerColor = c.primary,
+                        contentColor = c.onPrimary
                     )
                 ) {
-                    BusyButtonContent(busy, "Send reset code", "Sending...", if (dark) Color(0xFF111111) else c.onPrimary)
+                    BusyButtonContent(busy, "Send reset code", "Sending...", c.onPrimary)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 TextAction("Back to log in", onClick = {
@@ -478,15 +478,15 @@ fun AuthScreen(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).graphicsLayer(scaleX = pressScale, scaleY = pressScale),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (dark) Lime else c.primary,
-                        contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                        containerColor = c.primary,
+                        contentColor = c.onPrimary
                     )
                 ) {
                     BusyButtonContent(
                         busy,
                         if (isSignup) "Create account" else "Log in",
                         if (isSignup) "Creating account..." else "Signing in...",
-                        if (dark) Color(0xFF111111) else c.onPrimary
+                        c.onPrimary
                     )
                 }
                 if (!isSignup) {
@@ -495,6 +495,11 @@ fun AuthScreen(vm: AppViewModel) {
                 }
             }
             Spacer(modifier = Modifier.height(32.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("contact@prognoslabs.xyz", fontSize = 12.sp, color = c.grey)
+                Text("GitHub", fontSize = 12.sp, color = c.grey)
+            }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -574,6 +579,7 @@ fun DashboardScreen(
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenWallet: () -> Unit = {},
+    onOpenTokens: () -> Unit = {},
     onOpenWatchlist: () -> Unit = {}
 ) {
     val c = appColors()
@@ -623,7 +629,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LogoImage(40)
+            LogoImage(38, onDark = true)
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text("Prognos Labs", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
@@ -659,7 +665,7 @@ fun DashboardScreen(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(Lime, RoundedCornerShape(20.dp)),
+                        .background(Color.White, RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -675,22 +681,22 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(14.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = Lime),
-                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = c.headerBg),
+                shape = RoundedCornerShape(12.dp),
                 border = null
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("TOTAL BALANCE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111).copy(alpha = 0.65f), modifier = Modifier.weight(1f))
+                        Text("TOTAL BALANCE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = c.headerGrey, modifier = Modifier.weight(1f))
                         // Wallet chip lives in the lime strip, not the
                         // header row: header space goes to the full
                         // title at every width, chip keeps Connect,
                         // Link wallet, address, balance and menu.
-                        WalletHeaderChip(vm, onLime = true)
+                        WalletHeaderChip(vm, onDark = true)
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        if (!tradingDataLoaded) "Loading" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
+                        if (!tradingDataLoaded) "— USDT" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
                         // Fit 320dp: long balances step down, never ellipsis money.
                         fontSize = when {
                             balanceText == null -> 30.sp
@@ -699,20 +705,20 @@ fun DashboardScreen(
                             else -> 25.sp
                         },
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF111111),
+                        color = Color.White,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                     if (balanceText == null && tradingDataLoaded && tradingState is TradingState.NotLinked) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text("Link wallet to start", fontSize = 14.sp, color = Color(0xFF111111).copy(alpha = 0.65f))
+                        Text("Link wallet to start", fontSize = 14.sp, color = c.headerGrey)
                     }
                     val pointsTotal = (pointsState as? PointsUiState.Content)?.data?.pointsTotal
                     if (vaultBalance != null || pointsTotal != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(modifier = Modifier.fillMaxWidth()) {
-                            Text(vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) } ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111).copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            if (pointsTotal != null) Text("Points $pointsTotal", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF111111).copy(alpha = 0.75f), maxLines = 1)
+                            Text(vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) } ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (pointsTotal != null) Text("Points $pointsTotal", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                         }
                     }
                 }
@@ -720,14 +726,32 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(12.dp))
             // B3 exact: three white icon cards under lime strip.
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true)).forEach { (icon, label, open) ->
-                    Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); else -> onOpenWallet() } }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
+                listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true), Triple(Icons.Filled.ChevronRight, "Referral", true)).forEach { (icon, label, open) ->
+                    Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); "Referral" -> vm.requestWalletConnect("referral"); else -> onOpenWallet() } }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(modifier = Modifier.size(40.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color(0xFF111111), modifier = Modifier.size(20.dp)) }
+                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF22211D), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
                         }
                     }
+                }
+            }
+            // D3 nav: Tokens is findable from Home, not a tab.
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                    .semantics { contentDescription = "Tokens" }
+                    .clickable(role = Role.Button, onClickLabel = "Tokens") { onOpenTokens() },
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(containerColor = c.surface),
+                border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Tokens", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
+                        Text("NEW / USDC · Not open yet", fontSize = 12.sp, color = c.grey, maxLines = 1)
+                    }
+                    Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey, modifier = Modifier.size(20.dp))
                 }
             }
             // v1.1.70 B3: watchlist strip, real ticker prices only.
@@ -757,25 +781,6 @@ fun DashboardScreen(
                     }
                 }
             }
-            // v1.1.70 B3: slip preview on Home when picks exist.
-            if (basket.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Open slip") { onBrowseMarkets() },
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111318))
-                ) {
-                    Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Slip · ${basket.size} ${if (basket.size == 1) "pick" else "picks"}", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Text("Stake and Win in slip", fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
-                        }
-                        Box(modifier = Modifier.background(Lime, RoundedCornerShape(999.dp)).padding(horizontal = 18.dp, vertical = 10.dp)) {
-                            Text("Place", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111))
-                        }
-                    }
-                }
-            }
             if (positions.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(
@@ -795,9 +800,7 @@ fun DashboardScreen(
             if (category == MarketCategory.SPORTS) {
                 SportsSection(vm)
             } else if (home.loading && home.markets.isEmpty()) {
-                Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = c.ink)
-                }
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad)) { SkeletonRows(4) }
             } else if (home.error && home.markets.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth().height(240.dp).padding(24.dp),
@@ -835,10 +838,10 @@ fun DashboardScreen(
 
 /** The gain colour on this theme: lime on dark, the readable
  * green on light. Losses keep the theme ask colour. */
-private fun pnlPositiveColor(c: AppColors): Color = if (c.isDark) Lime else c.bid
+private fun pnlPositiveColor(c: AppColors): Color = c.ink
 
 /** The points accent on this theme: lime on dark, green on light. */
-private fun pointsAccent(c: AppColors): Color = if (c.isDark) Lime else c.bid
+private fun pointsAccent(c: AppColors): Color = c.ink
 
 /** The home Points row (v1.1.51, variant A): the label left,
  * the lime total right, a chevron into the profile. */
@@ -1131,7 +1134,7 @@ private fun BoardRowView(row: BoardRow, winners: Boolean) {
             .then(
                 if (row.you) {
                     Modifier.background(
-                        if (c.isDark) Color(0xFF232B12) else Color(0xFFF1F6DE),
+                        c.surface2,
                         RoundedCornerShape(10.dp)
                     )
                 } else Modifier
@@ -1145,7 +1148,7 @@ private fun BoardRowView(row: BoardRow, winners: Boolean) {
                 modifier = Modifier
                     .width(3.dp)
                     .height(36.dp)
-                    .background(if (c.isDark) Lime else Color(0xFF7CB518), RoundedCornerShape(2.dp))
+                    .background(Lime, RoundedCornerShape(2.dp))
             )
             Spacer(modifier = Modifier.width(5.dp))
         }
@@ -1253,11 +1256,19 @@ fun MarketsScreen(
     vm: AppViewModel,
     onOpenMarket: (String) -> Unit,
     initialTab: Int? = null,
-    onInitialTabConsumed: () -> Unit = {}
+    onInitialTabConsumed: () -> Unit = {},
+    forcedCategory: MarketCategory? = null,
+    onCategoryTab: (MarketCategory) -> Unit = {}
 ) {
     val c = appColors()
     val home by vm.home.collectAsState()
-    val category by vm.marketCategory.collectAsState()
+    val storedCategory by vm.marketCategory.collectAsState()
+    // D3 tabs force the category: Sports tab is sports, Crypto
+    // tab is crypto, with no flash of the stored category.
+    val category = forcedCategory ?: storedCategory
+    LaunchedEffect(forcedCategory) {
+        if (forcedCategory != null) vm.setMarketCategory(forcedCategory)
+    }
     // v1.1.8: the per-second clock was collected here and passed to
     // every market row, which never used it, so the whole list
     // recomposed every second for nothing. Rows now read the
@@ -1332,28 +1343,28 @@ fun MarketsScreen(
         // the loading and error gates, like the dashboard header,
         // so the mic is there even while the list loads.
         Row(
-            modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            LogoImage(38)
+            Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Markets", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1)
-                Text("Sports and crypto", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
+                Text(if (category == MarketCategory.SPORTS) "Sports" else "Crypto", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
+                Text(if (category == MarketCategory.SPORTS) "Live matches" else "5 minute markets", fontSize = 11.sp, color = c.grey, maxLines = 1)
             }
             // v1.1.52: shown only with Header placement.
             TabScreenHeaderMic(vm); WalletHeaderChip(vm)
         }
         MarketCategoryToggle(
             selected = category,
-            onSelect = { vm.setMarketCategory(it) }
+            onSelect = { if (forcedCategory != null) onCategoryTab(it) else vm.setMarketCategory(it) }
         )
         if (category == MarketCategory.SPORTS) {
             SportsSection(vm)
             return@Column
         }
         if (home.loading && home.markets.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = c.ink)
-            }
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp)) { SkeletonRows(4) }
             return@Column
         }
         if (home.error && home.markets.isEmpty()) {
@@ -1980,7 +1991,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .background(
-                            if (dark) Lime else Color(0xFF111111),
+                            Color(0xFF22211D),
                             RoundedCornerShape(28.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -1989,7 +2000,7 @@ fun SettingsScreen(
                         initial,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (dark) Color(0xFF111111) else Lime
+                        color = Color.White
                     )
                 }
                 Spacer(modifier = Modifier.width(16.dp))
@@ -2013,26 +2024,6 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(12.dp))
 ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onConnect = { vm.requestWalletConnect("referral") })
         Spacer(modifier = Modifier.height(12.dp))
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = c.surface),
-            shape = RoundedCornerShape(CardRadius),
-            border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                TextAction("Sign out", onClick = { showSignOutConfirm = true }, color = c.ask, center = false)
-            }
-        }
-        if (showSignOutConfirm) {
-            SignOutConfirmDialog(
-                onDismiss = { showSignOutConfirm = false },
-                onConfirm = {
-                    showSignOutConfirm = false
-                    vm.logOut()
-                }
-            )
-        }
         Spacer(modifier = Modifier.height(SectionGap))
 
         // v1.1.14: wallet, change password, currency and default trade
@@ -2065,8 +2056,8 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Lime,
-                        contentColor = Color(0xFF111111)
+                        containerColor = c.primary,
+                        contentColor = c.onPrimary
                     )
                 ) {
                     Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2084,7 +2075,7 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     link.message!!,
-                    color = if (link.isError) c.ask else c.bid,
+                    color = if (link.isError) c.ask else c.ink,
                     fontSize = 13.sp
                 )
             }
@@ -2142,15 +2133,15 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) {
                 BusyButtonContent(
                     link.checking,
                     if (link.linkedAddress != null) "Change wallet" else "Link wallet",
                     "Linking...",
-                    if (dark) Color(0xFF111111) else c.onPrimary
+                    c.onPrimary
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -2185,8 +2176,8 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) { Text("Change password", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
@@ -2237,8 +2228,8 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) { Text("Save default size", fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
@@ -2276,7 +2267,7 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
             color = c.grey
         )
     }
-    Text("Change", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (dark) Lime else c.ink)
+    Text("Change", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink)
 }
 
 if (showLanguagePicker) {
@@ -2309,7 +2300,7 @@ if (showLanguagePicker) {
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (picked) Lime.copy(alpha = 0.30f) else Color.Transparent)
+                            .background(if (picked) c.surface2 else Color.Transparent)
                             .semantics { this.selected = picked }
                             .clickable(role = Role.Button, onClickLabel = lang.displayName) {
                                 vm.setVoiceLanguage(lang)
@@ -2337,7 +2328,7 @@ if (showLanguagePicker) {
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(Lime),
+                                    .background(Color(0xFF22211D)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -2403,7 +2394,7 @@ if (showLanguagePicker) {
                         modifier = Modifier.semantics { contentDescription = "Help improve voice switch" },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color(0xFF111111),
-                            checkedTrackColor = Lime,
+                            checkedTrackColor = Color(0xFF22211D),
                             uncheckedThumbColor = Color.White,
                             uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                             uncheckedBorderColor = c.grey2
@@ -2434,8 +2425,8 @@ if (showLanguagePicker) {
                                 crashCopied = true
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (dark) Lime else c.primary,
-                                contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                                containerColor = c.primary,
+                                contentColor = c.onPrimary
                             )
                         ) { Text(if (crashCopied) "Copied" else "Copy report", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -2469,8 +2460,8 @@ if (showLanguagePicker) {
                     onCheckedChange = { vm.setDarkMode(it) },
                     modifier = Modifier.semantics { contentDescription = "Dark mode switch" },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF111111),
-                        checkedTrackColor = Lime,
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF22211D),
                         uncheckedThumbColor = Color.White,
                         uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                         uncheckedBorderColor = c.grey2
@@ -2504,8 +2495,8 @@ if (showLanguagePicker) {
                     onCheckedChange = { vm.setAlertsEnabled(it) },
                     modifier = Modifier.semantics { contentDescription = "Price alerts switch" },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color(0xFF111111),
-                        checkedTrackColor = Lime,
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = Color(0xFF22211D),
                         uncheckedThumbColor = Color.White,
                         uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                         uncheckedBorderColor = c.grey2
@@ -2529,6 +2520,28 @@ if (showLanguagePicker) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Version " + BuildConfig.VERSION_NAME, fontSize = 13.sp, color = c.grey)
             }
+        }
+        Spacer(modifier = Modifier.height(SectionGap))
+        // D3: Sign out last, after every account and preference row.
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = c.surface),
+            shape = RoundedCornerShape(CardRadius),
+            border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                TextAction("Sign out", onClick = { showSignOutConfirm = true }, color = c.ask, center = false)
+            }
+        }
+        if (showSignOutConfirm) {
+            SignOutConfirmDialog(
+                onDismiss = { showSignOutConfirm = false },
+                onConfirm = {
+                    showSignOutConfirm = false
+                    vm.logOut()
+                }
+            )
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -2578,8 +2591,8 @@ fun ChangePasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) { Text("Done", fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         } else if (resetEmail != null) {
@@ -2616,11 +2629,11 @@ fun ChangePasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) {
-                BusyButtonContent(busy, "Save new password", "Saving...", if (dark) Color(0xFF111111) else c.onPrimary)
+                BusyButtonContent(busy, "Save new password", "Saving...", c.onPrimary)
             }
         } else if (pending?.purpose == "reset") {
             // Step 2: the code from the email.
@@ -2656,11 +2669,11 @@ fun ChangePasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) {
-                BusyButtonContent(busy, "Verify code", "Verifying...", if (dark) Color(0xFF111111) else c.onPrimary)
+                BusyButtonContent(busy, "Verify code", "Verifying...", c.onPrimary)
             }
             Spacer(modifier = Modifier.height(8.dp))
             TextAction("Send a new code", onClick = { code = ""; vm.requestChangePasswordCode() }, fillWidth = true)
@@ -2684,11 +2697,11 @@ fun ChangePasswordScreen(vm: AppViewModel, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Lime else c.primary,
-                    contentColor = if (dark) Color(0xFF111111) else c.onPrimary
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
                 )
             ) {
-                BusyButtonContent(busy, "Send code", "Sending...", if (dark) Color(0xFF111111) else c.onPrimary)
+                BusyButtonContent(busy, "Send code", "Sending...", c.onPrimary)
             }
         }
         Spacer(modifier = Modifier.height(32.dp))
@@ -2738,7 +2751,7 @@ fun MarketCategoryToggle(
                     option.label,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (picked) Lime else c.grey,
+                    color = if (picked) Color.White else c.grey,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -2772,9 +2785,7 @@ fun SportsSection(vm: AppViewModel) {
     }
     when {
         sports.loading && sports.events.isEmpty() -> {
-            Box(modifier = Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = c.ink)
-            }
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPad, vertical = 12.dp)) { SkeletonRows(4) }
         }
         sports.error && sports.events.isEmpty() -> {
             Column(
@@ -2906,7 +2917,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClickLabel = event.teamsLine) { onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
     ) {
@@ -2919,9 +2930,7 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Box(modifier = Modifier.background(Lime, RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 3.dp)) {
-                        Text("● LIVE", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111), maxLines = 1, softWrap = false)
-                    }
+                    Text("Live", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.ask, maxLines = 1, softWrap = false)
                 } else {
                     Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }
@@ -2950,10 +2959,10 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     }
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        team, fontSize = 16.sp, lineHeight = 21.sp,
+                        team, fontSize = 15.sp, lineHeight = 20.sp,
                         fontWeight = FontWeight.Bold, color = c.ink,
                         modifier = Modifier.weight(1f),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey2, modifier = Modifier.size(20.dp))
                 }
@@ -3058,9 +3067,33 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         val asset = home.ticker.find { it.asset == market.asset }
 
         Spacer(modifier = Modifier.height(16.dp))
-        Column(modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(24.dp)).padding(16.dp)) {
-        Text(market.question, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 27.sp, color = c.onHeader)
-        if (market.p0 != null) { Spacer(modifier = Modifier.height(8.dp)); Row(verticalAlignment = Alignment.CenterVertically) { Text((kotlin.math.round(market.p0 * 100).toInt()).toString() + "\u00a2", fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Lime); Spacer(modifier = Modifier.width(10.dp)); Text(market.outcomes.getOrNull(0)?.label ?: "Yes", fontSize = 14.sp, color = c.headerGrey) } }
+        // D3 black title band, then paired prices that sum to 100c.
+        Column(modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(12.dp)).padding(16.dp)) {
+            Text("MARKET", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp, color = c.headerGrey)
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(market.question, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 27.sp, color = c.onHeader)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            val upC = market.p0?.let { kotlin.math.round(it * 100).toInt() }
+            val downC = upC?.let { 100 - it }
+            listOf(
+                Triple(market.outcomes.getOrNull(0)?.label ?: "Up", upC, false),
+                Triple(market.outcomes.getOrNull(1)?.label ?: "Down", downC, true)
+            ).forEach { (label, cents, isDown) ->
+                Column(
+                    modifier = Modifier.weight(1f).background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(label.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = c.grey, maxLines = 1)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        cents?.let { it.toString() + "\u00a2" } ?: "—",
+                        fontSize = 34.sp, fontWeight = FontWeight.ExtraBold,
+                        color = if (isDown) c.ask else c.ink, maxLines = 1, softWrap = false
+                    )
+                }
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         // v1.1.4: real asset logo + "Bitcoin · BTC" + green dot + "3:24 left".
@@ -3077,7 +3110,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             val marketClosed = market.closed || (market.end > 0 && nowMinute * 60 >= market.end)
             Box(
                 modifier = Modifier.size(8.dp)
-                    .background(if (marketClosed) c.grey2 else c.bid, RoundedCornerShape(4.dp))
+                    .background(if (marketClosed) c.grey2 else Lime, RoundedCornerShape(4.dp))
             )
             Spacer(modifier = Modifier.width(6.dp))
             TimeLeftText(vm, market.end)
@@ -3128,14 +3161,14 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                             fontSize = 12.sp,
                             fontFamily = PrognosMonoFamily,
                             fontWeight = FontWeight.Bold,
-                            color = if (above) c.bid else c.ask,
+                            color = if (above) c.ink else c.ask,
                             maxLines = 1
                         )
                     }
                 }
             }
         } else if (detail.loading && chart == null) {
-            LoadingRow("Loading chart")
+            SkeletonRows(2)
         } else {
             DesignedEmptyState(
                 Icons.Filled.ShowChart,
@@ -3160,14 +3193,15 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         ) {
             for (side in TradeSide.values()) {
                 val selected = side == selectedSide
-                val label = if (side == TradeSide.UP) "Buy Up" else "Buy Down"
+                val sideCents = market.p0?.let { val u = kotlin.math.round(it * 100).toInt(); if (side == TradeSide.UP) u else 100 - u }
+                val label = (if (side == TradeSide.UP) "Buy Up" else "Buy Down") + (sideCents?.let { " " + it + "\u00a2" } ?: "")
                 Box(
                     modifier = Modifier.weight(1f)
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             if (selected) {
-                                if (side == TradeSide.UP) BidGreen else AskRed
+                                if (side == TradeSide.UP) Color(0xFF22211D) else c.askTint
                             } else Color.Transparent,
                             RoundedCornerShape(8.dp)
                         )
@@ -3180,9 +3214,9 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                         label,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
-                        color = if (selected) Color.White else c.ink,
+                        color = if (selected && side == TradeSide.UP) Color.White else if (side == TradeSide.DOWN) c.ask else c.ink,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
             }
@@ -3196,7 +3230,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         ) {
             Text(
                 if (!tradingDataLoaded) {
-                    "Trading balance loading"
+                    "Trading balance —"
                 } else if (balance != null) {
                     "Trading balance " + fmtMoney(balance, currency, rates)
                 } else {
@@ -3222,7 +3256,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier = Modifier.fillMaxWidth()
-                    .background(if (c.isDark) Color(0xFF232B12) else Color(0xFFEFF5D8), RoundedCornerShape(12.dp))
+                    .background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Column {
@@ -3319,11 +3353,11 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (tradingReady) {
-                    if (selectedSide == TradeSide.UP) Lime else c.surface2
+                    if (selectedSide == TradeSide.UP) Lime else c.surface
                 } else {
                     c.primary
                 },
-                contentColor = if (tradingReady) Color(0xFF111111) else c.onPrimary,
+                contentColor = if (tradingReady && selectedSide == TradeSide.DOWN) c.ask else if (tradingReady) Color(0xFF141605) else c.onPrimary,
                 disabledContainerColor = if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE5E7EB),
                 disabledContentColor = if (c.isDark) Color(0xFFA8B0BC) else Color(0xFF5B6472)
             )
@@ -3338,7 +3372,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 Text(
                     when {
                         !tradingOpen -> AppConfig.TRADING_OPENS_SOON
-                        tradingReady -> if (selectedSide == TradeSide.UP) "Buy Up" else "Buy Down"
+                        tradingReady -> (if (selectedSide == TradeSide.UP) "Buy Up" else "Buy Down") + (price?.let { " " + kotlin.math.round(it * 100).toInt() + "\u00a2" } ?: "")
                         tradingState is TradingState.NotLinked -> "Connect wallet"
                         tradingState is TradingState.Linked -> "Link wallet"
                         else -> "Trading unavailable. Try again"
@@ -3354,7 +3388,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 tradeMessage!!,
-                color = if (tradeIsError) c.ask else c.bid,
+                color = if (tradeIsError) c.ask else c.ink,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
@@ -3399,15 +3433,16 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                LogoImage(38, onDark = true)
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Wallet", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1)
                     Text("Your money", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
                 }
-                // v1.1.52: shown only with Header placement.
-                TabScreenHeaderMic(vm); WalletHeaderChip(vm)
+                TabScreenHeaderMic(vm); WalletHeaderChip(vm, onDark = true)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(
@@ -3429,7 +3464,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                 listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true)).forEach { (icon, label, open) ->
                     Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); else -> vm.openMoneyScreen("transfer") } }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(modifier = Modifier.size(40.dp).background(Lime, CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color(0xFF111111), modifier = Modifier.size(20.dp)) }
+                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF22211D), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
                         }
@@ -3446,6 +3481,9 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
             }
             Spacer(modifier = Modifier.height(SectionGap))
             WalletPositionsSection(vm, onBrowseMarkets)
+            Spacer(modifier = Modifier.height(SectionGap))
+            val referralState by vm.referral.collectAsState()
+            ReferralCard(state = referralState, onRetry = { vm.refreshAll() }, onConnect = { vm.requestWalletConnect("referral") })
             Spacer(modifier = Modifier.height(SectionGap))
             SectionHeader("Wallet link")
             Spacer(modifier = Modifier.height(8.dp))
@@ -3482,8 +3520,8 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Lime,
-                                    contentColor = Color(0xFF111111)
+                                    containerColor = c.primary,
+                                    contentColor = c.onPrimary
                                 )
                             ) {
                                 Text("Finish wallet setup", fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -3529,7 +3567,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 link.message!!,
-                                color = if (link.isError) c.ask else c.bid,
+                                color = if (link.isError) c.ask else c.ink,
                                 fontSize = 14.sp
                             )
                         }
@@ -3584,15 +3622,15 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (c.isDark) Lime else c.primary,
-                                contentColor = if (c.isDark) Color(0xFF111111) else c.onPrimary
+                                containerColor = c.primary,
+                                contentColor = c.onPrimary
                             )
                         ) {
                             BusyButtonContent(
                                 link.checking,
                                 "Link wallet",
                                 "Linking...",
-                                if (c.isDark) Color(0xFF111111) else c.onPrimary
+                                c.onPrimary
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))

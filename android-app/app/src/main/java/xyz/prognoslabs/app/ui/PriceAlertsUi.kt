@@ -258,8 +258,8 @@ private fun ChoiceButton(
         modifier = modifier.semantics { contentDescription = label },
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) Lime else c.surface,
-            contentColor = if (selected) Color(0xFF111111) else c.ink
+            containerColor = if (selected) c.accent else c.surface,
+            contentColor = if (selected) c.onAccent else c.ink
         ),
         border = BorderStroke(1.dp, c.border),
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)

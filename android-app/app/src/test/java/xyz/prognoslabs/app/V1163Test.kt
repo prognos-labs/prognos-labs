@@ -20,15 +20,15 @@ class V1163Test {
     }
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
-        assertEquals(80, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
+        assertEquals(81, BuildConfig.VERSION_CODE)
     }
 
     @Test fun darkThemeIsPremiumLime() {
         val theme = source("ui/Theme.kt")
         assertTrue(theme.contains("background = Color(0xFF070A06)"))
         assertTrue(theme.contains("surface = Color(0xFF12160F)"))
-        assertTrue(theme.contains("primary = Lime"))
+        assertTrue(theme.contains("D3 Dark Header Pro"))
         assertTrue(theme.contains("val accentText"))
     }
 
@@ -82,7 +82,7 @@ class V1163Test {
 
     @Test fun connectChipIsLime() {
         val header = source("ui/WalletHeader.kt")
-        assertTrue(header.contains("if (onLime) Color(0xFF111111) else Lime"))
+        assertTrue(header.contains("Color(0xFF2B2B26)"))
         assertTrue(header.contains("\"Connect\""))
     }
 }

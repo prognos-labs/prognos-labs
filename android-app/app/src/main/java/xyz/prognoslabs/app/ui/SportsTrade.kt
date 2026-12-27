@@ -297,25 +297,26 @@ fun SportsBasketPanel(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) // B3 white sheet, was Color.Black
-            .padding(horizontal = ScreenPad).padding(vertical = 12.dp)
+        modifier = Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp))
+            .border(1.dp, c.border, RoundedCornerShape(12.dp))
+            .padding(bottom = 12.dp)
     ) {
+        // D3 black title band on slip.
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
+                .padding(horizontal = ScreenPad, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                basketSlipTitle(basket.size),
-                fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                color = slipInk, modifier = Modifier.weight(1f)
-            )
-            if (basket.isNotEmpty()) {
-                TextAction(text = "Clear", color = slipGrey, onClick = { vm.clearBasket() })
+            Column(modifier = Modifier.weight(1f)) {
+                Text("CHECK, THEN TAP PLACE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp, color = c.headerGrey)
+                Text(basketSlipTitle(basket.size), fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
             }
-            TextAction(text = if (expanded) "Hide" else "Show", color = slipGrey, onClick = {
-                expanded = !expanded
-            })
+            if (basket.isNotEmpty()) {
+                TextAction(text = "Clear", color = Color.White, onClick = { vm.clearBasket() })
+            }
+            TextAction(text = if (expanded) "Hide" else "Show", color = Color.White, onClick = { expanded = !expanded })
         }
+        Column(modifier = Modifier.padding(horizontal = ScreenPad)) {
         if (expanded && basket.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             basket.forEachIndexed { index, pick ->
@@ -325,8 +326,8 @@ fun SportsBasketPanel(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            pick.outcomeLabel, fontSize = 15.sp, color = slipInk,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis
+                            pick.outcomeLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = slipInk,
+                            maxLines = 2
                         )
                         val pickMinimum = minimumTradeAmount(pick.price)
                         if (splits.getOrNull(index)?.let { it < pickMinimum } == true) {
@@ -354,12 +355,12 @@ fun SportsBasketPanel(
                         Text(
                             when {
                                 !tradeable[index] -> "Unavailable"
-                                win != null -> "Win " +
+                                win != null -> "Win per pick " +
                                     String.format(Locale.US, "%.2f", win) + " USDT"
                                 quote != null && !quote.fillable &&
                                     basketSlipQuoteFresh(quote.fetchedAtMs, nowMs) ->
                                     "Unavailable"
-                                else -> "Win -"
+                                else -> "Win per pick —"
                             },
                             fontSize = 12.sp, color = slipGrey
                         )
@@ -414,12 +415,65 @@ fun SportsBasketPanel(
                         "Total winning " +
                             String.format(Locale.US, "%.2f", totalWinning) + " USDT"
                     } else {
-                        "Total winning -"
+                        "Total winning —"
                     },
                     fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk,
                     modifier = Modifier.weight(1f)
                 )
             }
+            Spacer(modifier = Modifier.height(10.dp))
+            val ready = tradingState is TradingState.Ready
+            val freshCosts = quotes.map { quote ->
+                quote?.takeIf {
+                    it.fillable && basketSlipQuoteFresh(it.fetchedAtMs, nowMs)
+                }?.cost
+            }
+            val needed = basketSlipTotalCost(freshCosts) ?: total
+            val needsDeposit = ready && basketSlipNeedsDeposit(balance, needed)
+            val anyUnavailable = basketSlipAnyUnavailable(
+                tradeable,
+                quotes.map { quote ->
+                    quote != null && !quote.fillable &&
+                        basketSlipQuoteFresh(quote.fetchedAtMs, nowMs)
+                }
+            )
+            Button(
+                onClick = {
+                    when {
+                        ready && !needsDeposit -> vm.requestBasketOrders(amount)
+                        ready && needsDeposit -> vm.requestWalletConnect("deposit")
+                        tradingState is TradingState.NotLinked || tradingState is TradingState.Linked ->
+                            vm.requestWalletConnect("basket", amount)
+                        else -> vm.openTradingSite()
+                    }
+                },
+                enabled = !tradeBusy && when {
+                    !ready -> tradingState !is TradingState.Unreachable
+                    needsDeposit -> TradingLock.depositsOpen
+                    else -> basketSlipPlaceReady(wins, amountError)
+                },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Lime,
+                    contentColor = Color(0xFF141605),
+                    disabledContainerColor = c.surface2,
+                    disabledContentColor = slipGrey
+                )
+            ) {
+                Text(
+                    when {
+                        tradeBusy -> "Placing trades."
+                        tradingState is TradingState.NotLinked -> "Connect wallet"
+                        tradingState is TradingState.Linked -> "Link wallet"
+                        needsDeposit -> "Deposit"
+                        else -> basketPlaceLabel(basket.size, total)
+                    },
+                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text("Separate trades. Minimum 3 USDT per pick. Win shows only after a fresh full quote. Unavailable picks stop placement. No partial spend.", fontSize = 12.sp, color = slipGrey)
             if (activePick != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val bookReady = (sportsBook as? SportsBookState.Ready)
@@ -498,57 +552,6 @@ fun SportsBasketPanel(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            val ready = tradingState is TradingState.Ready
-            val freshCosts = quotes.map { quote ->
-                quote?.takeIf {
-                    it.fillable && basketSlipQuoteFresh(it.fetchedAtMs, nowMs)
-                }?.cost
-            }
-            val needed = basketSlipTotalCost(freshCosts) ?: total
-            val needsDeposit = ready && basketSlipNeedsDeposit(balance, needed)
-            val anyUnavailable = basketSlipAnyUnavailable(
-                tradeable,
-                quotes.map { quote ->
-                    quote != null && !quote.fillable &&
-                        basketSlipQuoteFresh(quote.fetchedAtMs, nowMs)
-                }
-            )
-            Button(
-                onClick = {
-                    when {
-                        ready && !needsDeposit -> vm.requestBasketOrders(amount)
-                        ready && needsDeposit -> vm.requestWalletConnect("deposit")
-                        tradingState is TradingState.NotLinked || tradingState is TradingState.Linked ->
-                            vm.requestWalletConnect("basket", amount)
-                        else -> vm.openTradingSite()
-                    }
-                },
-                enabled = !tradeBusy && when {
-                    !ready -> tradingState !is TradingState.Unreachable
-                    needsDeposit -> TradingLock.depositsOpen
-                    else -> basketSlipPlaceReady(wins, amountError)
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.primary,
-                    contentColor = c.onPrimary,
-                    disabledContainerColor = Color(0xFF2A2A2A),
-                    disabledContentColor = slipGrey
-                )
-            ) {
-                Text(
-                    when {
-                        tradeBusy -> "Placing trades."
-                        tradingState is TradingState.NotLinked -> "Connect wallet"
-                        tradingState is TradingState.Linked -> "Link wallet"
-                        needsDeposit -> "Deposit"
-                        else -> basketPlaceLabel(basket.size, total)
-                    },
-                    fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            }
         }
         if (notice != null) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -560,6 +563,7 @@ fun SportsBasketPanel(
                 tradeMessage!!, fontSize = 14.sp,
                 color = if (tradeIsError) slipError else slipOk
             )
+        }
         }
     }
 }
@@ -584,7 +588,7 @@ fun SportsMarketCard(
     val c = appColors()
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = c.surface),
         border = BorderStroke(1.dp, c.border)
     ) {
@@ -607,7 +611,8 @@ fun SportsMarketCard(
                         .then(
                             if (isPicked) {
                                 Modifier.clip(RoundedCornerShape(12.dp))
-                                    .border(2.dp, c.ink, RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF26251F), RoundedCornerShape(12.dp))
+                                    .border(1.dp, Color(0xFF26251F), RoundedCornerShape(12.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             } else {
                                 Modifier
@@ -632,16 +637,17 @@ fun SportsMarketCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        row.label, fontSize = 15.sp, lineHeight = 19.sp, color = c.ink,
-                        fontWeight = if (isPicked) FontWeight.Bold else FontWeight.Normal,
+                        row.label, fontSize = 15.sp, lineHeight = 19.sp,
+                        fontWeight = if (isPicked) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (isPicked) Color.White else c.ink,
                         modifier = Modifier.weight(1f),
-                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                        maxLines = 2
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Box(
                         modifier = Modifier.width(92.dp).heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isPicked) c.primary else c.surface2),
+                            .background(if (isPicked) Color(0xFF3A392F) else c.surface2),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -649,7 +655,7 @@ fun SportsMarketCard(
                             fontSize = if (multiplier != null) 16.sp else 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = when {
-                                isPicked -> c.onPrimary
+                                isPicked -> Color.White
                                 tradeable -> c.ink
                                 else -> c.grey
                             },

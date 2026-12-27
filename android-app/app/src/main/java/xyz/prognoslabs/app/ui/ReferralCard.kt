@@ -48,7 +48,7 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit, onConnect: () -> U
             Text("Referral", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = c.ink)
             Spacer(modifier = Modifier.height(14.dp))
             when (state) {
-                is ReferralUiState.Loading -> Text("Loading", fontSize = 15.sp, color = c.grey)
+                is ReferralUiState.Loading -> LoadingRow("Loading referral")
                 is ReferralUiState.NotLinked -> Button(
                     onClick = onConnect,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

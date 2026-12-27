@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -63,7 +64,7 @@ fun headerWalletState(state: TradingState): HeaderWalletState = when (state) {
 fun WalletHeaderChip(
     vm: AppViewModel,
     modifier: Modifier = Modifier,
-    onLime: Boolean = false
+    onDark: Boolean = false
 ) {
     val tradingStateState by vm.tradingState.collectAsState()
     val tradingState = tradingStateState
@@ -89,13 +90,8 @@ fun WalletHeaderChip(
         Row(
             modifier = Modifier
                 .heightIn(min = HeaderSizes.CHIP_HEIGHT.dp)
-                .background(
-                    if (walletState == HeaderWalletState.Disconnected) {
-                        if (onLime) Color(0xFF111111) else Lime
-                    } else Panel,
-                    RoundedCornerShape(999.dp)
-                )
-                .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
+                .background(Color(0xFF2B2B26), RoundedCornerShape(999.dp))
+                .border(1.dp, Color(0xFF45453D), RoundedCornerShape(999.dp))
                 .clickable {
                     when (walletState) {
                         HeaderWalletState.Linked -> menuOpen = !menuOpen
@@ -110,17 +106,18 @@ fun WalletHeaderChip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             when (walletState) {
-                HeaderWalletState.Disconnected -> Text(
-                    "Connect", color = if (onLime) Lime else Color(0xFF111111), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
+                HeaderWalletState.Disconnected -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.height(7.dp).widthIn(min = 7.dp).background(Lime, RoundedCornerShape(999.dp)))
+                    Spacer(modifier = Modifier.widthIn(min = 6.dp))
+                    Text("Connect", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
+                }
                 HeaderWalletState.ConnectedUnlinked -> Column {
                     Text(shortWalletAddress(address ?: ""), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Link wallet", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text("Link wallet", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 HeaderWalletState.Linked -> Column {
                     Text(shortWalletAddress(address ?: ""), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(tradingBalance?.let { "$" + it } ?: "-", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tradingBalance?.let { "$" + it } ?: "—", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -141,9 +138,10 @@ fun WalletHeaderChip(
 }
 
 /**
- * The wallet menu, in order: short address, trading balance, Vault
- * balance, referral link with Copy and Share, Deposit, Withdraw,
- * Move USDT, Disconnect. Every control is at least 44dp tall.
+ * D3 wallet menu: a bottom sheet, so it never covers the balance
+ * or money actions at the top. Order: address, trading balance,
+ * Vault balance, referral link with Copy and Share, Deposit,
+ * Withdraw, Move USDT, Disconnect. Every control at least 48dp.
  */
 @Composable
 fun WalletMenu(
@@ -159,67 +157,73 @@ fun WalletMenu(
     onReferral: () -> Unit,
     onDisconnect: () -> Unit
 ) {
+    if (!expanded) return
+    val c = appColors()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
-    DropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(min = 240.dp, max = 300.dp).background(Panel)
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text(shortWalletAddress(address ?: ""), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            MenuBalanceRow("Trading balance", tradingBalance)
-            MenuBalanceRow("Vault balance", vaultBalance)
-            Spacer(Modifier.height(6.dp))
-            Text("Referral", color = Muted, fontSize = 12.sp)
-            if (referral != null) {
-                Text(referral.link, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MenuTextButton("Copy") {
-                        clipboard.setText(AnnotatedString(referral.link))
-                        copied = true
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+            Column(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
+                    .background(c.surface, RoundedCornerShape(12.dp))
+                    .border(1.dp, c.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Text(shortWalletAddress(address ?: ""), color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                MenuBalanceRow("Trading balance", tradingBalance)
+                MenuBalanceRow("Vault balance", vaultBalance)
+                Spacer(Modifier.height(10.dp))
+                Text("Referral", color = c.grey, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (referral != null) {
+                    Text(referral.link, color = c.ink, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MenuTextButton("Copy") { clipboard.setText(AnnotatedString(referral.link)); copied = true }
+                        MenuTextButton("Share") { shareReferralLink(context, referral.link) }
                     }
-                    MenuTextButton("Share") { shareReferralLink(context, referral.link) }
+                    if (copied) Text("Referral link copied", color = c.ink, fontSize = 12.sp)
+                } else {
+                    MenuTextButton("Referral", onReferral)
                 }
-                if (copied) Text("Referral link copied", color = Lime, fontSize = 12.sp)
-            } else {
-                MenuTextButton("Referral", onReferral)
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider(color = c.border)
+                MenuActionRow("Deposit", onDeposit)
+                MenuActionRow("Withdraw", onWithdraw)
+                MenuActionRow("Move USDT", onMoveUsdt)
+                MenuActionRow("Disconnect", onDisconnect)
             }
         }
-        HorizontalDivider(color = PanelBorder)
-        MenuActionRow("Deposit", onDeposit)
-        MenuActionRow("Withdraw", onWithdraw)
-        MenuActionRow("Move USDT", onMoveUsdt)
-        MenuActionRow("Disconnect", onDisconnect)
     }
 }
 
 @Composable
 private fun MenuBalanceRow(label: String, value: String?) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
-        Text(value?.let { "$" + it } ?: "-", color = Color.White, fontSize = 12.sp, maxLines = 1)
+    val c = appColors()
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = c.grey, fontSize = 13.sp, maxLines = 1)
+        Text(value?.let { "$" + it } ?: "—", color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
     }
 }
 
 @Composable
 private fun MenuTextButton(label: String, onClick: () -> Unit) {
+    val c = appColors()
     Box(
-        modifier = Modifier.heightIn(min = HeaderSizes.MENU_ITEM_HEIGHT.dp).clickable(onClick = onClick).padding(horizontal = 8.dp),
+        modifier = Modifier.heightIn(min = 48.dp).background(c.surface2, RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Lime, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
 private fun MenuActionRow(label: String, onClick: () -> Unit) {
+    val c = appColors()
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = HeaderSizes.MENU_ITEM_HEIGHT.dp).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = c.ink, fontSize = 15.sp, maxLines = 1)
     }
 }

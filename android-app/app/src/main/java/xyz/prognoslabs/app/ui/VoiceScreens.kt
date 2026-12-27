@@ -277,7 +277,7 @@ private fun VoiceCallMicBlock(audioLevel: Float = 0f, onMicTap: (() -> Unit)? = 
             modifier = Modifier
                 .size(120.dp)
                 .graphicsLayer(scaleX = pulse, scaleY = pulse)
-                .background(Lime, CircleShape)
+                .background(Color(0xFF1C1B17), CircleShape).border(3.dp, Lime, CircleShape)
                 .then(
                     if (onMicTap != null) {
                         Modifier.clickable(role = Role.Button, onClickLabel = "Send now") { onMicTap() }
@@ -290,7 +290,7 @@ private fun VoiceCallMicBlock(audioLevel: Float = 0f, onMicTap: (() -> Unit)? = 
             Icon(
                 Icons.Filled.Mic,
                 contentDescription = null,
-                tint = Color(0xFF111111),
+                tint = Color.White,
                 modifier = Modifier.size(48.dp)
             )
         }
@@ -325,7 +325,7 @@ private fun VoiceWaveform(audioLevel: Float) {
                     .height(h.dp)
                     .background(
                         if (audioLevel > 0.02f) {
-                            if (i % 2 == 0) c.ink else Lime
+                            if (i % 2 == 0) c.ink else c.grey2
                         } else {
                             c.grey2
                         },
@@ -360,7 +360,7 @@ private fun UserBubble(text: String) {
                     words.forEachIndexed { i, w ->
                         if (i > 0) append(" ")
                         if (i == words.lastIndex) {
-                            withStyle(SpanStyle(background = Lime, color = Color(0xFF111111))) {
+                            withStyle(SpanStyle(background = c.surface2, color = c.ink)) {
                                 append(w)
                             }
                         } else {
@@ -393,7 +393,7 @@ private fun AppBubble(text: String) {
                 modifier = Modifier
                     .widthIn(max = maxWidth * 0.85f)
                     .background(
-                        if (dark) Lime else Color(0xFF111111),
+                        c.primary,
                         RoundedCornerShape(16.dp)
                     )
                     .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -402,7 +402,7 @@ private fun AppBubble(text: String) {
                     text,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (dark) Color(0xFF111111) else Color(0xFFF5F2EB)
+                    color = c.onPrimary
                 )
             }
         }
@@ -441,13 +441,13 @@ private fun VoiceProcessingContent(
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .background(Lime, CircleShape),
+                .background(Color(0xFF1C1B17), CircleShape).border(3.dp, Lime, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 Icons.Filled.Mic,
                 contentDescription = null,
-                tint = Color(0xFF111111),
+                tint = Color.White,
                 modifier = Modifier.size(48.dp)
             )
         }
@@ -676,13 +676,13 @@ private fun VoiceExecutedContent(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .background(if (success) Lime else c.askTint, CircleShape),
+                .background(if (success) Color(0xFF22211D) else c.askTint, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 if (success) Icons.Filled.Check else Icons.Filled.Close,
                 contentDescription = null,
-                tint = if (success) Color(0xFF111111) else c.ask,
+                tint = if (success) Color.White else c.ask,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -711,7 +711,7 @@ private fun VoiceMessageContent(text: String, isError: Boolean) {
         Icon(
             if (isError) Icons.Filled.Close else Icons.Filled.Mic,
             contentDescription = null,
-            tint = if (isError) c.ask else if (c.isDark) Lime else c.ink,
+            tint = if (isError) c.ask else c.ink,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(10.dp))

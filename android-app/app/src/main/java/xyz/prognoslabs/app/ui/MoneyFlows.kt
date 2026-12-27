@@ -56,27 +56,29 @@ val WITHDRAW_CHAINS: List<Pair<String, Int>> = listOf("BSC" to 56, "Ethereum" to
 
 @Composable
 private fun MoneyHeader(title: String, onBack: () -> Unit) {
+    val c = appColors()
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 44.dp)) {
-            Text("Back", color = Lime, fontSize = 14.sp)
+        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("Back", color = c.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
-        Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, color = c.ink, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
 
 @Composable
 private fun MoneyPrimaryButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = appColors()
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Lime, contentColor = Color.Black,
-            disabledContainerColor = PanelBorder, disabledContentColor = Muted
+            containerColor = c.primary, contentColor = c.onPrimary,
+            disabledContainerColor = c.surface2, disabledContentColor = c.grey
         )
     ) {
         Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -90,6 +92,7 @@ private fun MoneyPrimaryButton(text: String, enabled: Boolean, onClick: () -> Un
  */
 @Composable
 fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) -> Unit) {
+    val c = appColors()
     val money by vm.money.collectAsState()
     var amount by remember { mutableStateOf("") }
     var chainId by remember { mutableStateOf(WITHDRAW_CHAINS.first().second) }
@@ -100,36 +103,38 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
     val guard = withdrawGuard(amount, balances?.vault, balances?.trading)
     val serverMove = money.serverMoveAmount
     Column(
-        modifier = Modifier.fillMaxSize().background(Bg).padding(16.dp).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().background(c.background).padding(horizontal = ScreenPad, vertical = 12.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         MoneyHeader("Withdraw", onBack)
-        Text(withdrawBalanceLine(balances?.vault, balances?.trading), color = Color.White, fontSize = 14.sp)
-        Text("Withdrawals come from your Vault.", color = Muted, fontSize = 13.sp)
+        Text(withdrawBalanceLine(balances?.vault, balances?.trading), color = c.ink, fontSize = 14.sp)
+        Text("Withdrawals come from your Vault.", color = c.grey, fontSize = 13.sp)
         OutlinedTextField(
             value = amount,
             onValueChange = { amount = it; reviewed = false; vm.clearWithdrawReview() },
             label = { Text("Amount (USDT)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedContainerColor = c.surface, focusedContainerColor = c.surface, unfocusedBorderColor = c.border, focusedBorderColor = c.ink, focusedTextColor = c.ink, unfocusedTextColor = c.ink),
             modifier = Modifier.fillMaxWidth()
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WITHDRAW_CHAINS.forEach { (label, id) ->
                 Box(
                     modifier = Modifier.heightIn(min = 44.dp)
-                        .background(if (chainId == id) Lime else Panel, RoundedCornerShape(999.dp))
-                        .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
+                        .background(if (chainId == id) Color(0xFF22211D) else c.surface, RoundedCornerShape(999.dp))
+                        .border(1.dp, c.border, RoundedCornerShape(999.dp))
                         .clickable { chainId = id; reviewed = false; vm.clearWithdrawReview() }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text(label, color = if (chainId == id) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(label, color = if (chainId == id) Color.White else c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
         when {
             serverMove != null -> {
-                money.withdrawMessage?.let { Text(it, color = Color.White, fontSize = 13.sp) }
+                money.withdrawMessage?.let { Text(it, color = c.ink, fontSize = 13.sp) }
                 MoneyPrimaryButton(withdrawMoveButtonText(serverMove), enabled = !money.moveBusy) {
                     vm.startMove(TransferDirection.ToVault, serverMove, fromWithdraw = true)
                 }
@@ -139,13 +144,13 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
                     vm.startMove(TransferDirection.ToVault, guard.moveAmount, fromWithdraw = true)
                 }
             }
-            guard is WithdrawGuard.OverTotal -> Text(withdrawOverTotalText(guard.maxWithdraw), color = Color.White, fontSize = 13.sp)
+            guard is WithdrawGuard.OverTotal -> Text(withdrawOverTotalText(guard.maxWithdraw), color = c.ink, fontSize = 13.sp)
             else -> Unit
         }
         if (money.moveProcessing) {
             MoneyPrimaryButton("Check move", enabled = !money.moveBusy) { vm.checkMove() }
         }
-        money.moveMessage?.let { Text(it, color = Muted, fontSize = 13.sp) }
+        money.moveMessage?.let { Text(it, color = c.grey, fontSize = 13.sp) }
         if (!reviewed) {
             MoneyPrimaryButton(
                 "Review withdrawal",
@@ -156,7 +161,7 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
             }
         } else {
             Column(
-                modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).border(1.dp, PanelBorder, RoundedCornerShape(12.dp)).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ReviewRow("Amount", amount + " USDT")
@@ -164,14 +169,14 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
                 ReviewRow("From", "Vault")
                 ReviewRow("To", "Your wallet")
             }
-            money.signError?.let { Text(it, color = Color.White, fontSize = 13.sp) }
-            money.withdrawMessage?.let { Text(it, color = Muted, fontSize = 13.sp) }
+            money.signError?.let { Text(it, color = c.ink, fontSize = 13.sp) }
+            money.withdrawMessage?.let { Text(it, color = c.grey, fontSize = 13.sp) }
             MoneyPrimaryButton("Sign withdrawal", enabled = money.signReply != null && !money.withdrawBusy) {
                 vm.openBrowser(AppConfig.WITHDRAW_PAGE_URL)
             }
         }
         OutlinedButton(onClick = { onMoveUsdt(amount) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Text("Move USDT", color = Color.White, fontSize = 14.sp)
+            Text("Move USDT", color = c.ink, fontSize = 14.sp)
         }
     }
 }
@@ -179,8 +184,8 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
 @Composable
 private fun ReviewRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Muted, fontSize = 13.sp, maxLines = 1)
-        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = c.grey, fontSize = 13.sp, maxLines = 1)
+        Text(value, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -191,6 +196,7 @@ private fun ReviewRow(label: String, value: String) {
  */
 @Composable
 fun TransferScreen(vm: AppViewModel, initialDirection: TransferDirection, initialAmount: String, onBack: () -> Unit) {
+    val c = appColors()
     val money by vm.money.collectAsState()
     var direction by remember { mutableStateOf(initialDirection) }
     var amount by remember { mutableStateOf(initialAmount) }
@@ -199,21 +205,21 @@ fun TransferScreen(vm: AppViewModel, initialDirection: TransferDirection, initia
     LaunchedEffect(Unit) { vm.refreshTransferBalances() }
     val balances = money.transferBalances
     Column(
-        modifier = Modifier.fillMaxSize().background(Bg).padding(16.dp).verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize().background(c.background).padding(horizontal = ScreenPad, vertical = 12.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         MoneyHeader("Move USDT", onBack)
-        Text(withdrawBalanceLine(balances?.vault, balances?.trading), color = Color.White, fontSize = 14.sp)
+        Text(withdrawBalanceLine(balances?.vault, balances?.trading), color = c.ink, fontSize = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(TransferDirection.ToTrading, TransferDirection.ToVault).forEach { option ->
                 Box(
                     modifier = Modifier.heightIn(min = 44.dp)
-                        .background(if (direction == option) Lime else Panel, RoundedCornerShape(999.dp))
-                        .border(1.dp, PanelBorder, RoundedCornerShape(999.dp))
+                        .background(if (direction == option) Color(0xFF22211D) else c.surface, RoundedCornerShape(999.dp))
+                        .border(1.dp, c.border, RoundedCornerShape(999.dp))
                         .clickable { direction = option; reviewed = false }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Text(moveDirectionLabel(option), color = if (direction == option) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(moveDirectionLabel(option), color = if (direction == option) Color.White else c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
         }
@@ -223,17 +229,19 @@ fun TransferScreen(vm: AppViewModel, initialDirection: TransferDirection, initia
             label = { Text("Amount (USDT)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(unfocusedContainerColor = c.surface, focusedContainerColor = c.surface, unfocusedBorderColor = c.border, focusedBorderColor = c.ink, focusedTextColor = c.ink, unfocusedTextColor = c.ink),
             modifier = Modifier.fillMaxWidth()
         )
         if (direction == TransferDirection.ToVault && balances?.transferableToVault != null) {
-            Text("You can move up to $" + balances.transferableToVault + " to your Vault.", color = Muted, fontSize = 13.sp)
+            Text("You can move up to $" + balances.transferableToVault + " to your Vault.", color = c.grey, fontSize = 13.sp)
         }
         if (!reviewed) {
             MoneyPrimaryButton("Review move", enabled = amount.isNotBlank()) { reviewed = true }
         } else {
             val (from, to) = moveReviewRows(direction)
             Column(
-                modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(12.dp)).border(1.dp, PanelBorder, RoundedCornerShape(12.dp)).padding(14.dp),
+                modifier = Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(12.dp)).border(1.dp, c.border, RoundedCornerShape(12.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ReviewRow("From", from)
@@ -248,6 +256,6 @@ fun TransferScreen(vm: AppViewModel, initialDirection: TransferDirection, initia
                 }
             }
         }
-        money.moveMessage?.let { Text(it, color = Muted, fontSize = 13.sp) }
+        money.moveMessage?.let { Text(it, color = c.grey, fontSize = 13.sp) }
     }
 }

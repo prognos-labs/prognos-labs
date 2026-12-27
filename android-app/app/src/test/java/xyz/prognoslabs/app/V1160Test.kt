@@ -20,8 +20,8 @@ class V1160Test {
     }
 
     @Test fun versionIs1161() {
-        assertEquals("1.1.70", BuildConfig.VERSION_NAME)
-        assertEquals(80, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
+        assertEquals(81, BuildConfig.VERSION_CODE)
     }
 
     @Test fun authBusyAlwaysClears() {
@@ -43,7 +43,8 @@ class V1160Test {
                 File("android-app/app/src/main/java/xyz/prognoslabs/app/MainActivity.kt")
             ).first { it.exists() }.path
         ).readText()
-        assertTrue(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertFalse(main.contains("Tab(\"tokens\", \"Tokens\""))
+        assertTrue(main.contains("composable(\"tokens\")"))
         val tokens = source("ui/TokensScreen.kt")
         assertTrue(tokens.contains("NEW / USDC"))
         assertTrue(tokens.contains("Not open yet"))

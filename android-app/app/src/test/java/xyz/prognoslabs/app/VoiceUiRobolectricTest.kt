@@ -127,7 +127,7 @@ class VoiceUiRobolectricTest {
         composeRule.waitUntil(timeoutMillis = 5000) {
             vm().marketCategory.value == MarketCategory.CRYPTO
         }
-        composeRule.onNodeWithContentDescription("Markets").performClick()
+        composeRule.onNodeWithContentDescription("Crypto").performClick()
         composeRule.waitForIdle()
     }
 
@@ -234,7 +234,7 @@ class VoiceUiRobolectricTest {
     fun micButtonShowsOnMarketsDark() {
         signIn()
         switchToDark()
-        composeRule.onNodeWithContentDescription("Markets").performClick()
+        composeRule.onNodeWithContentDescription("Crypto").performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithContentDescription("Voice trading").onFirst().assertIsDisplayed()
     }
@@ -251,7 +251,7 @@ class VoiceUiRobolectricTest {
     @Test
     fun centreMicShowsOnTabScreens() {
         // v1.1.50: the tab bar carries the mic as a raised centre
-        // button between Markets and Tokens.
+        // button between Sports and Crypto.
         // v1.1.52: exactly one mic shows at a time (Daniel,
         // 2026-12-08). The default placement is Tab bar, so a tab
         // screen shows the centre mic only, no header mic, and
@@ -260,7 +260,7 @@ class VoiceUiRobolectricTest {
         val mics = composeRule.onAllNodesWithContentDescription("Voice trading")
             .fetchSemanticsNodes()
         assertEquals("Tab screens show exactly one mic", 1, mics.size)
-        for (tab in listOf("Home", "Markets", "Tokens", "Wallet")) {
+        for (tab in listOf("Home", "Sports", "Crypto", "Wallet")) {
             composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
         }
     }

@@ -153,10 +153,10 @@ class MicPlacementUiRobolectricTest {
         }
 
         // Home, Tab bar placement: the centred mic is the one
-        // mic, and the tabs read Home, Markets, Tokens,
+        // mic, and the tabs read Home, Sports, Crypto,
         // Wallet around the Voice slot.
         assertTrue("Tab bar placement puts the mic in the bar", !onlyMicIsInHeader())
-        for (tab in listOf("Home", "Markets", "Tokens", "Wallet")) {
+        for (tab in listOf("Home", "Sports", "Crypto", "Wallet")) {
             composeRule.onNodeWithContentDescription(tab).assertIsDisplayed()
         }
         assertTrue(
@@ -168,7 +168,7 @@ class MicPlacementUiRobolectricTest {
 
         // Markets, Tab bar placement: one mic, in the bar; the
         // markets freshness line is fresh too.
-        composeRule.onNodeWithContentDescription("Markets").performClick()
+        composeRule.onNodeWithContentDescription("Crypto").performClick()
         composeRule.waitForIdle()
         assertTrue("Tab bar placement puts the mic in the bar", !onlyMicIsInHeader())
         composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
@@ -215,7 +215,7 @@ class MicPlacementUiRobolectricTest {
         composeRule.waitForIdle()
         assertTrue("One mic only, bottom centre", !onlyMicIsInHeader())
         capture("mic-header-home.png")
-        composeRule.onNodeWithContentDescription("Markets").performClick()
+        composeRule.onNodeWithContentDescription("Crypto").performClick()
         composeRule.waitForIdle()
         assertTrue("One mic only, bottom centre", !onlyMicIsInHeader())
         capture("mic-header-market.png")
