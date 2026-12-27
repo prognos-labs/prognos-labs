@@ -298,7 +298,9 @@ class V116Test {
     fun linkedReturnUrlRejectsSuffixedPaths() {
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked?session=abc&address=0x1"))
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked"))
-        assertFalse("custom scheme is not the return page", isLinkedReturnUrl("prognoslabs://linked?session=abc"))
+        assertTrue("custom scheme exact host is the wallet browser return", isLinkedReturnUrl("prognoslabs://linked?session=abc"))
+        assertFalse("custom scheme suffixed host is not the return page", isLinkedReturnUrl("prognoslabs://linkedXYZ?session=abc"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://other?session=abc"))
         assertFalse("linkedXYZ is not the return page", isLinkedReturnUrl("https://prognoslabs.xyz/linkedXYZ"))
         assertFalse("linked.html is not the return page", isLinkedReturnUrl("https://prognoslabs.xyz/linked.html"))
         assertFalse(isLinkedReturnUrl(null))

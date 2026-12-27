@@ -22,8 +22,19 @@ class V1145Test {
         assertEquals(session, r.session)
     }
 
-    @Test fun customSchemeNoLongerAccepted() {
-        assertFalse(isLinkedReturnUrl("prognoslabs://linked#session=$session"))
+    @Test fun customSchemeAcceptedForWalletBrowserReturn() {
+        // v1.1.73: wallet browsers do not honour https App Links, so the
+        // linked page returns through the custom scheme. Exact host only.
+        assertTrue(isLinkedReturnUrl("prognoslabs://linked#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linkedXYZ#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linked.evil.com#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linked@evil.com#session=$session"))
+        assertTrue(isLinkedReturnUrl("prognoslabs://LINKED#session=$session"))
+        assertTrue(isLinkedReturnUrl("prognoslabs://linked/?session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linked:8443#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linked.#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://linked%2eevil.com#session=$session"))
+        assertFalse(isLinkedReturnUrl("prognoslabs://other#session=$session"))
         assertTrue(isLinkedReturnUrl("https://prognoslabs.xyz/linked#session=$session"))
     }
 }
