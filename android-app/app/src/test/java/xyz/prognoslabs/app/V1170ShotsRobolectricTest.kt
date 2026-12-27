@@ -285,9 +285,39 @@ class V1170ShotsRobolectricTest {
         vm().setMarketCategory(MarketCategory.SPORTS)
         composeRule.waitUntil(timeoutMillis = 15_000) { vm().marketCategory.value == MarketCategory.SPORTS }
         composeRule.waitForIdle()
+        // Reseed after navigation: the background trading refresh
+        // can overwrite the fixture state, which would turn the
+        // Place button into Connect wallet. Selected event and
+        // basket are reseeded too, so the slip under test is the
+        // seeded one. seed() is not used here: it clears selected.
+        setFlow(vm(), "_tradingState", TradingState.Ready(address))
+        setFlow(vm(), "_balance", 1240.50)
+        setFlow(
+            vm(), "_sportsBasket",
+            listOf(
+                BasketPick(
+                    eventId = "evt-1", eventLabel = "Arsenal vs Chelsea",
+                    marketId = "mkt-1", marketHeading = "Match winner",
+                    outcomeLabel = "Arsenal", tokenId = "tok-ars",
+                    price = 0.62, marketEndSec = nowSec + 7200
+                )
+            )
+        )
+        setFlow(
+            vm(), "_sports",
+            SportsState(
+                loading = false, events = listOf(event()),
+                selected = event(), markets = listOf(sportsMarket),
+                lastUpdatedMs = System.currentTimeMillis()
+            )
+        )
         assertText("Arsenal vs Chelsea")
-        assertText("Total winning")
-        assertText("Place", exact = true)
+        // No fresh full quote in the fixture, so Win is a dash.
+        assertText("Total winning -", exact = true)
+        // The slip Place button carries count and total stake:
+        // basketPlaceLabel(1, 10.0). Exact Place only exists on
+        // the slip bar, which hides while an event is selected.
+        assertText("Place 1 trade 10 USDT", exact = true)
         capture("d3-light-slip.png")
         setFlow(vm(), "_sportsBasket", emptyList<BasketPick>())
         vm().closeSportsEvent()

@@ -111,8 +111,29 @@ class V1159Header320Test {
 
     @Test fun header320Linked() {
         seedSignedIn()
-        setFlow("_balance", 4.0)
-        seedTrading(TradingState.Ready(address), "0x1234")
-        assertChipInsideRoot("0x1234")
+        // The background trading refresh can overwrite the seeded
+        // Ready state with the real (unlinked) state between the
+        // seed and the assert, turning the chip into Connect.
+        // Reseed and assert in one loop. Every bound and target
+        // assert in assertChipInsideRoot still runs; a real
+        // clipping or small-target fault fails every pass and
+        // the last failure is rethrown.
+        var lastFailure: AssertionError? = null
+        repeat(40) {
+            setFlow("_balance", 4.0)
+            setFlow("_tradingState", TradingState.Ready(address))
+            if (composeRule.onAllNodesWithText("0x1234", substring = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            ) {
+                try {
+                    assertChipInsideRoot("0x1234")
+                    return
+                } catch (e: AssertionError) {
+                    lastFailure = e
+                }
+            }
+            Thread.sleep(150)
+        }
+        throw lastFailure ?: AssertionError("linked chip never appeared at 320dp")
     }
 }
