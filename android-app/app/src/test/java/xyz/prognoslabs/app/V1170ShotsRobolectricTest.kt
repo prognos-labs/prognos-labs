@@ -13,8 +13,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.io.FileOutputStream
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,7 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import xyz.prognoslabs.app.data.AuthState
+import xyz.prognoslabs.app.data.DisplayCurrency
 import xyz.prognoslabs.app.data.MarketCategory
+import xyz.prognoslabs.app.data.MicPosition
 import xyz.prognoslabs.app.data.TradingState
 import xyz.prognoslabs.app.data.TransferBalances
 import xyz.prognoslabs.app.model.BasketPick
@@ -37,6 +41,7 @@ import xyz.prognoslabs.app.model.SportsPriceRow
 import xyz.prognoslabs.app.model.TagDto
 import xyz.prognoslabs.app.model.TickerAsset
 import xyz.prognoslabs.app.ui.AppViewModel
+import xyz.prognoslabs.app.ui.DetailState
 import xyz.prognoslabs.app.ui.HomeState
 import xyz.prognoslabs.app.ui.MoneyFlowState
 import xyz.prognoslabs.app.ui.SportsState
@@ -69,30 +74,77 @@ class V1170ShotsRobolectricTest {
         composeRule.waitForIdle()
     }
 
-    private fun forceLight() {
-        // Let a saved dark setting arrive, then turn it off.
-        repeat(20) {
-            composeRule.waitForIdle()
-            if (vm().darkMode.value) {
-                vm().setDarkMode(false)
-                composeRule.waitUntil(timeoutMillis = 15_000) { !vm().darkMode.value }
-                return
-            }
-            Thread.sleep(100)
+    /**
+     * Deterministic fixture (CI335 to CI337 timeouts): the
+     * ViewModel init starts auth restore, a cached-data load,
+     * refreshAll, a 30s refresh loop, a 10s ticker loop and a
+     * 1s clock. Any of them can overwrite seeded state mid
+     * test; auth flipping to logged out disposes the whole
+     * nav host, so header nodes vanish and taps time out.
+     * Cancel the ViewModel scope job itself, not just its
+     * children: every later viewModelScope.launch (dashboard
+     * entry, detail polling, sports refresh, money refresh)
+     * is then cancelled before its body runs, so no
+     * background writer can touch seeded state again.
+     * Composition effects and navigation stay alive.
+     * Derived stateIn flows freeze with the scope, so the
+     * test seeds them directly below.
+     */
+    private fun freezeBackground() {
+        vm().viewModelScope.coroutineContext[Job]?.cancel()
+        composeRule.waitForIdle()
+        // Pin derived flows to known values: a saved setting
+        // from another test must not change these shots.
+        setDerived("darkMode", false)
+        setDerived("displayCurrency", DisplayCurrency.USD)
+        setDerived("micPosition", MicPosition.TAB_BAR)
+        setDerived("alertsEnabled", true)
+        setDerived("defaultTradeAmount", "10.00")
+        setDerived("marketCategory", MarketCategory.SPORTS)
+    }
+
+    /**
+     * Seed a stateIn-derived flow on the ViewModel directly.
+     * stateIn returns a read-only wrapper around the mutable
+     * flow, so reflect to the inner MutableStateFlow. The
+     * upstream collector is frozen, so the seeded value
+     * cannot be overwritten. Fails loudly if the wrapper
+     * shape ever changes, never silently.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> setDerived(fieldName: String, value: T) {
+        val field = AppViewModel::class.java.getDeclaredField(fieldName)
+        field.isAccessible = true
+        val raw = field.get(vm())
+        val target = if (raw is MutableStateFlow<*>) {
+            raw
+        } else {
+            raw.javaClass.declaredFields.firstNotNullOfOrNull { inner ->
+                inner.isAccessible = true
+                inner.get(raw) as? MutableStateFlow<*>
+            } ?: error("No inner MutableStateFlow in $fieldName: " + raw.javaClass.name)
         }
+        (target as MutableStateFlow<T>).value = value
+        composeRule.waitForIdle()
+    }
+
+    private fun forceLight() {
+        // Scope is frozen: set the derived flow, not the store.
+        setDerived("darkMode", false)
         assertFalse("D3 screenshots must be light", vm().darkMode.value)
     }
 
     private fun setAuth(loggedIn: Boolean) {
+        val state = AuthState(
+            loading = false, loggedIn = loggedIn, name = "Daniel O",
+            email = "daniel@example.com", createdAtEpochSec = 1796083200L
+        )
         val field = AppViewModel::class.java.getDeclaredField("authStore")
         field.isAccessible = true
-        setFlow(
-            field.get(vm()), "_state",
-            AuthState(
-                loading = false, loggedIn = loggedIn, name = "Daniel O",
-                email = "daniel@example.com", createdAtEpochSec = 1796083200L
-            )
-        )
+        setFlow(field.get(vm()), "_state", state)
+        // vm.auth is stateIn on the frozen scope: seed it too,
+        // or App() never leaves the splash or auth screen.
+        setDerived("auth", state)
     }
 
     private fun market() = Market(
@@ -180,30 +232,6 @@ class V1170ShotsRobolectricTest {
         composeRule.waitForIdle()
     }
 
-    /**
-     * Click a header or tab node after reseeding the fixture.
-     * Background auth and trading refresh can overwrite the
-     * seeded logged-in state after the wallet shot, which
-     * removes the Home header icons before the tap. Reseed
-     * auth and data until the node exists, then click it.
-     * A node that never appears still fails in clickDesc.
-     */
-    private fun clickDescReseeded(description: String) {
-        repeat(40) {
-            setAuth(loggedIn = true)
-            seed()
-            composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithContentDescription(description)
-                    .fetchSemanticsNodes().isNotEmpty()
-            ) {
-                clickDesc(description)
-                return
-            }
-            Thread.sleep(150)
-        }
-        clickDesc(description)
-    }
-
     private fun clickText(text: String) {
         assertText(text)
         composeRule.onAllNodesWithText(text, substring = true)[0]
@@ -243,6 +271,7 @@ class V1170ShotsRobolectricTest {
     }
 
     @Test fun lightD3AllScreens() {
+        freezeBackground()
         forceLight()
         setAuth(loggedIn = false)
         assertText("Trade by voice")
@@ -265,10 +294,12 @@ class V1170ShotsRobolectricTest {
         assertText("Bitcoin up in 5 min")
         capture("d3-light-crypto.png")
 
-        // Market detail.
+        // Market detail. loadDetail runs on the frozen scope,
+        // so seed the detail state directly after the tap.
         seed()
         clickText("Bitcoin up in 5 min")
         seed()
+        setFlow(vm(), "_detail", DetailState(loading = false, market = market()))
         assertText("Bitcoin up in 5 min")
         capture("d3-light-detail.png")
         clickDesc("Back")
@@ -306,13 +337,12 @@ class V1170ShotsRobolectricTest {
         // D3: Crypto tab forces crypto. Sports detail only
         // shows on the Sports tab, so tap it like a user.
         clickDesc("Sports")
-        vm().setMarketCategory(MarketCategory.SPORTS)
+        // setMarketCategory launches on the frozen scope and
+        // would never land: seed the derived flow directly.
+        setDerived("marketCategory", MarketCategory.SPORTS)
         composeRule.waitUntil(timeoutMillis = 15_000) { vm().marketCategory.value == MarketCategory.SPORTS }
         composeRule.waitForIdle()
-        // Reseed after navigation: the background trading refresh
-        // can overwrite the fixture state, which would turn the
-        // Place button into Connect wallet. Selected event and
-        // basket are reseeded too, so the slip under test is the
+        // Reseed after navigation so the slip under test is the
         // seeded one. seed() is not used here: it clears selected.
         setFlow(vm(), "_tradingState", TradingState.Ready(address))
         setFlow(vm(), "_balance", 1240.50)
@@ -360,18 +390,19 @@ class V1170ShotsRobolectricTest {
         assertText("Your money")
         capture("d3-light-wallet.png")
 
-        // Notifications and Settings from Home header. Reseed
-        // before each tap: background refresh can overwrite
-        // the fixture after the wallet shot (CI336 timeout
-        // in clickDesc, no notifications shot written).
-        clickDescReseeded("Home")
+        // Notifications and Settings from Home header. The
+        // frozen scope cannot overwrite the fixture, so plain
+        // taps are deterministic (CI336 and CI337 timed out
+        // here while background refresh was still live).
+        seed()
+        clickDesc("Home")
         assertText("Prognos Labs")
-        clickDescReseeded("Notifications")
+        clickDesc("Notifications")
         assertText("Notifications")
         capture("d3-light-notifications.png")
         clickDesc("Back")
 
-        clickDescReseeded("Settings")
+        clickDesc("Settings")
         assertText("Settings")
         capture("d3-light-settings.png")
         clickDesc("Back")
@@ -383,11 +414,15 @@ class V1170ShotsRobolectricTest {
         setFlow(vm(), "_moneyScreen", "withdraw")
         composeRule.waitForIdle()
         assertText("Withdraw")
+        // Reseed: the screen entry effect can set a loading
+        // flag synchronously; the frozen scope never clears it.
+        setFlow(vm(), "_money", MoneyFlowState(transferBalances = TransferBalances(1240.50, 300.0, 1540.50)))
         capture("d3-light-withdraw.png")
 
         setFlow(vm(), "_moneyScreen", "transfer")
         composeRule.waitForIdle()
         assertText("Move USDT")
+        setFlow(vm(), "_money", MoneyFlowState(transferBalances = TransferBalances(1240.50, 300.0, 1540.50)))
         capture("d3-light-transfer.png")
         setFlow<String?>(vm(), "_moneyScreen", null)
     }
