@@ -227,21 +227,21 @@ fun SectionHeader(title: String, actionText: String? = null, onAction: (() -> Un
  * one colour everywhere.
  */
 val TraderAvatarPastels = listOf(
-    Color(0xFFE3DED0),
-    Color(0xFFD8D3C4),
-    Color(0xFFCFC9B8),
-    Color(0xFFE7E3D6),
-    Color(0xFFDDD8CA),
-    Color(0xFFD3CEBE),
-    Color(0xFFC9C3B2),
-    Color(0xFFEAE6DB)
+    Color(0xFFEDEDED),
+    Color(0xFFE4E4E4),
+    Color(0xFFDBDBDB),
+    Color(0xFFF0F0F0),
+    Color(0xFFE8E8E8),
+    Color(0xFFDFDFDF),
+    Color(0xFFD6D6D6),
+    Color(0xFFFFFFFF)
 )
 
 /** A trader avatar: the name initial on its pastel circle. The
  * reader's own row wears the lime circle instead. */
 @Composable
 fun TraderAvatar(name: String, isYou: Boolean = false, sizeDp: Int = 36) {
-    val bg = if (isYou) Color(0xFF22211D) else TraderAvatarPastels[
+    val bg = if (isYou) Color(0xFF111111) else TraderAvatarPastels[
         xyz.prognoslabs.app.data.avatarPastelIndex(name, TraderAvatarPastels.size)
     ]
     Box(
@@ -254,7 +254,7 @@ fun TraderAvatar(name: String, isYou: Boolean = false, sizeDp: Int = 36) {
             xyz.prognoslabs.app.data.avatarInitialForName(name),
             fontSize = (sizeDp * 0.42f).sp,
             fontWeight = FontWeight.Bold,
-            color = if (isYou) Color.White else Color(0xFF1C1B17)
+            color = if (isYou) Color.White else Color(0xFF111111)
         )
     }
 }
@@ -266,12 +266,12 @@ fun BoardPill(text: String, filled: Boolean) {
     Box(
         modifier = Modifier
             .background(
-                if (filled) Color(0xFF22211D) else Color.Transparent,
+                if (filled) Color(0xFF111111) else Color.Transparent,
                 RoundedCornerShape(20.dp)
             )
             .border(
                 1.dp,
-                if (filled) Color(0xFF22211D) else c.border,
+                if (filled) Color(0xFF111111) else c.border,
                 RoundedCornerShape(20.dp)
             )
             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -617,7 +617,7 @@ fun assetLetterColor(code: String?): Color {
         "XRP" -> Color(0xFF23292F)
         "DOGE" -> Color(0xFFC2A633)
         "BNB" -> Color(0xFFF0B90B)
-        "HYPE" -> Color(0xFF5C584C)
+        "HYPE" -> Color(0xFF555555)
         "ZEC" -> Color(0xFFF4B400)
         else -> Color(0xFF6B7280)
     }
@@ -1044,7 +1044,7 @@ fun BalanceCard(
                     // D3 skeleton: dash balance, never the word Loading as money.
                     Text("— USDT", fontSize = 33.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, softWrap = false)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Box(modifier = Modifier.fillMaxWidth(0.45f).height(12.dp).background(Color(0xFF2B2B26), RoundedCornerShape(6.dp)))
+                    Box(modifier = Modifier.fillMaxWidth(0.45f).height(12.dp).background(Color(0xFF222222), RoundedCornerShape(6.dp)))
                 } else if (balanceText != null) {
                     // Shrink to fit: long amounts step the size down
                     // instead of wrapping. Money is never abbreviated.
@@ -1250,7 +1250,7 @@ fun MarketRow(
         if (market.p0 != null) {
             val yesC = kotlin.math.round(market.p0 * 100).toInt()
             val noC = 100 - yesC
-            Box(modifier = Modifier.background(Color(0xFF22211D), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
+            Box(modifier = Modifier.background(Color(0xFF111111), RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = (market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + " cents") { onClick() }.padding(horizontal = 10.dp, vertical = 10.dp)) {
                 Text((market.outcomes.getOrNull(0)?.label ?: "Yes") + " " + yesC + "\u00a2", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, softWrap = false)
             }
             Spacer(modifier = Modifier.width(6.dp))

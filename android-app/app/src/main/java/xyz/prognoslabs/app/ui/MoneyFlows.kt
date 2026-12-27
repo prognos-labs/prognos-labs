@@ -123,7 +123,7 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
             WITHDRAW_CHAINS.forEach { (label, id) ->
                 Box(
                     modifier = Modifier.heightIn(min = 44.dp)
-                        .background(if (chainId == id) Color(0xFF22211D) else c.surface, RoundedCornerShape(999.dp))
+                        .background(if (chainId == id) Color(0xFF111111) else c.surface, RoundedCornerShape(999.dp))
                         .border(1.dp, c.border, RoundedCornerShape(999.dp))
                         .clickable { chainId = id; reviewed = false; vm.clearWithdrawReview() }
                         .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -215,7 +215,7 @@ fun TransferScreen(vm: AppViewModel, initialDirection: TransferDirection, initia
             listOf(TransferDirection.ToTrading, TransferDirection.ToVault).forEach { option ->
                 Box(
                     modifier = Modifier.heightIn(min = 44.dp)
-                        .background(if (direction == option) Color(0xFF22211D) else c.surface, RoundedCornerShape(999.dp))
+                        .background(if (direction == option) Color(0xFF111111) else c.surface, RoundedCornerShape(999.dp))
                         .border(1.dp, c.border, RoundedCornerShape(999.dp))
                         .clickable { direction = option; reviewed = false }
                         .padding(horizontal = 12.dp, vertical = 10.dp)

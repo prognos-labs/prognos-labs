@@ -89,7 +89,7 @@ fun WalletHeaderChip(
         Row(
             modifier = Modifier
                 .heightIn(min = HeaderSizes.CHIP_HEIGHT.dp)
-                .background(Color(0xFF2B2B26), RoundedCornerShape(999.dp))
+                .background(Color(0xFF222222), RoundedCornerShape(999.dp))
                 .border(1.dp, Color(0xFF45453D), RoundedCornerShape(999.dp))
                 .clickable {
                     when (walletState) {

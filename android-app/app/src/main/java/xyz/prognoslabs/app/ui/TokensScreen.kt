@@ -232,7 +232,7 @@ private fun TokenTerminal(onBack: () -> Unit) {
                         modifier = Modifier
                             .weight(1f)
                             .background(
-                                if (picked) Color(0xFF22211D) else c.surface,
+                                if (picked) Color(0xFF111111) else c.surface,
                                 RoundedCornerShape(999.dp)
                             )
                             .clickable(role = Role.Tab, onClickLabel = name) { tab = name }

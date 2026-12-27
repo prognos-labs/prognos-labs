@@ -2416,7 +2416,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
 
     private fun startVoiceListening() {
         _voiceListeningText.value = ""
-        _voiceSheet.value = VoiceSheet.Listening
+        // v1.1.72: greeting shows at once on open, local, no
+        // server round trip. Listening starts under it.
+        _voiceSheet.value = VoiceSheet.Conversation(vocabFor(_voiceLanguage.value).greetingAnswer)
         // v1.1.52: prefetch while the user speaks. One forced
         // trading refresh and one ticker refresh run in the
         // background, and the cloud connection warms up, so the

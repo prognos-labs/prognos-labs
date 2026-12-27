@@ -611,8 +611,8 @@ fun SportsMarketCard(
                         .then(
                             if (isPicked) {
                                 Modifier.clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFF26251F), RoundedCornerShape(12.dp))
-                                    .border(1.dp, Color(0xFF26251F), RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1A1A1A), RoundedCornerShape(12.dp))
+                                    .border(1.dp, Color(0xFF1A1A1A), RoundedCornerShape(12.dp))
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             } else {
                                 Modifier
@@ -647,7 +647,7 @@ fun SportsMarketCard(
                     Box(
                         modifier = Modifier.width(92.dp).heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (isPicked) Color(0xFF3A392F) else c.surface2),
+                            .background(if (isPicked) Color(0xFF2A2A2A) else c.surface2),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

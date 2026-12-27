@@ -277,7 +277,7 @@ private fun VoiceCallMicBlock(audioLevel: Float = 0f, onMicTap: (() -> Unit)? = 
             modifier = Modifier
                 .size(120.dp)
                 .graphicsLayer(scaleX = pulse, scaleY = pulse)
-                .background(Color(0xFF1C1B17), CircleShape).border(3.dp, Lime, CircleShape)
+                .background(Color(0xFF111111), CircleShape).border(3.dp, Lime, CircleShape)
                 .then(
                     if (onMicTap != null) {
                         Modifier.clickable(role = Role.Button, onClickLabel = "Send now") { onMicTap() }
@@ -441,7 +441,7 @@ private fun VoiceProcessingContent(
         Box(
             modifier = Modifier
                 .size(120.dp)
-                .background(Color(0xFF1C1B17), CircleShape).border(3.dp, Lime, CircleShape),
+                .background(Color(0xFF111111), CircleShape).border(3.dp, Lime, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -676,7 +676,7 @@ private fun VoiceExecutedContent(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .background(if (success) Color(0xFF22211D) else c.askTint, CircleShape),
+                .background(if (success) Color(0xFF111111) else c.askTint, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(

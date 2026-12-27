@@ -20,17 +20,17 @@ class V1163Test {
     }
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.71", BuildConfig.VERSION_NAME)
-        assertEquals(81, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.72", BuildConfig.VERSION_NAME)
+        assertEquals(82, BuildConfig.VERSION_CODE)
     }
 
     @Test fun darkThemeIsPremiumLime() {
         // D3 Dark Header Pro (Daniel pick 2026-12-27) replaced the
         // green interior: warm grey body, white cards, charcoal dark.
         val theme = source("ui/Theme.kt")
-        assertTrue(theme.contains("background = Color(0xFFEAE6DB)"))
+        assertTrue(theme.contains("background = Color(0xFFFFFFFF)"))
         assertTrue(theme.contains("surface = Color(0xFFFFFFFF)"))
-        assertTrue(theme.contains("background = Color(0xFF141310)"))
+        assertTrue(theme.contains("background = Color(0xFF000000)"))
         assertTrue(theme.contains("surface = Color(0xFF1E1D19)"))
         assertFalse(theme.contains("0xFF070A06"))
         assertFalse(theme.contains("0xFF12160F"))
@@ -84,7 +84,7 @@ class V1163Test {
         // D3: 56dp mic, black fill, lime ring only.
         assertTrue(main.contains(".size(56.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
         assertTrue(main.contains(".border(3.dp, Lime, CircleShape)"))
-        assertTrue(main.contains(".background(Color(0xFF1C1B17), CircleShape)"))
+        assertTrue(main.contains(".background(Color(0xFF111111), CircleShape)"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
         assertFalse(tabs.contains("Portfolio"))
     }

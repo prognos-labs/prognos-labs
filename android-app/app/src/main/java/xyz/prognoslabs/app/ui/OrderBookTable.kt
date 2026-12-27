@@ -48,10 +48,10 @@ import xyz.prognoslabs.app.model.orderBookState
 
 
 // D3 order book: white card, warm grey body, Ask red, Bid ink.
-val Muted = Color(0xFF716D60)
-val Bg = Color(0xFFEAE6DB)
+val Muted = Color(0xFF6B6B6B)
+val Bg = Color(0xFFFFFFFF)
 val Panel = Color(0xFFFFFFFF)
-val PanelBorder = Color(0xFFDCD6C6)
+val PanelBorder = Color(0xFFE5E5E5)
 
 @Composable
 fun OrderBookTable(
@@ -121,7 +121,7 @@ private fun BookToggleChip(
         modifier = modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Color(0xFF22211D) else c.surface2)
+            .background(if (selected) Color(0xFF111111) else c.surface2)
             .clickable { onClick() }
             .semantics {
                 contentDescription = description

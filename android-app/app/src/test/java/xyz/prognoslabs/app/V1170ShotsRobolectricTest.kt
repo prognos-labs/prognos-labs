@@ -287,7 +287,7 @@ class V1170ShotsRobolectricTest {
         freezeBackground()
         forceLight()
         setAuth(loggedIn = false)
-        assertText("Trade by voice")
+        assertText("Prognos Labs")
         capture("d3-light-login.png")
 
         setAuth(loggedIn = true)
@@ -403,7 +403,7 @@ class V1170ShotsRobolectricTest {
         // Wallet.
         clickDesc("Wallet")
         seed()
-        assertText("Your money")
+        assertText("Wallet")
         capture("d3-light-wallet.png")
     }
 

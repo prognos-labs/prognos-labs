@@ -15,9 +15,9 @@ import androidx.compose.ui.text.font.FontWeight
 import xyz.prognoslabs.app.R
 
 val Lime = Color(0xFFC8F542)
-val BidGreen = Color(0xFF1C1B17) // D3: Up is neutral ink, never green
+val BidGreen = Color(0xFF111111) // D3: Up is neutral ink, never green
 val AskRed = Color(0xFFD92D20)
-val StarGold = Color(0xFF716D60)
+val StarGold = Color(0xFF6B6B6B)
 
 /**
  * The app's own typefaces, bundled in res/font (Archivo + IBM Plex Mono,
@@ -89,13 +89,13 @@ data class AppColors(
     /** Auth field placeholder colour. */
     val placeholder: Color,
     /** D3 selected state: charcoal. Lime is Place, Buy Up and tiny dots only. */
-    val accent: Color = Color(0xFF22211D),
+    val accent: Color = Color(0xFF111111),
     val onAccent: Color = Color(0xFFFFFFFF),
-    val accentText: Color = Color(0xFF1C1B17),
+    val accentText: Color = Color(0xFF111111),
     /** D3 Dark Header Pro black top section, same in both themes. */
     val headerBg: Color = Color(0xFF101010),
     val onHeader: Color = Color(0xFFFFFFFF),
-    val headerGrey: Color = Color(0xFFA9A69B),
+    val headerGrey: Color = Color(0xFFAAAAAA),
     val isDark: Boolean = false
 )
 
@@ -109,20 +109,20 @@ data class AppColors(
 // on Place, Buy Up, mic ring, status dot, active nav dot and the
 // 3dp selected bar.
 private val LightAppColors = AppColors(
-    background = Color(0xFFEAE6DB),
+    background = Color(0xFFFFFFFF),
     surface = Color(0xFFFFFFFF),
-    surface2 = Color(0xFFE0DACB),
-    ink = Color(0xFF1C1B17),
-    grey = Color(0xFF5C584C),
-    grey2 = Color(0xFF716D60),
-    border = Color(0xFFDCD6C6),
-    primary = Color(0xFF1C1B17),
+    surface2 = Color(0xFFF2F2F2),
+    ink = Color(0xFF111111),
+    grey = Color(0xFF555555),
+    grey2 = Color(0xFF6B6B6B),
+    border = Color(0xFFD6D6D6),
+    primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
-    bid = Color(0xFF1C1B17),
+    bid = Color(0xFF111111),
     ask = Color(0xFFD92D20),
-    bidTint = Color(0xFFE0DACB),
+    bidTint = Color(0xFFF2F2F2),
     askTint = Color(0xFFFDECEA),
-    placeholder = Color(0xFF716D60)
+    placeholder = Color(0xFF6B6B6B)
 )
 
 // v1.1.49: dark grey2 lifted to 5.90:1 on surface, and bid/ask get
@@ -131,23 +131,23 @@ private val LightAppColors = AppColors(
 // v1.1.68 (Daniel 2026-12-24): dark was the worst. Olive ground
 // dropped for neutral charcoal, lime only for action and active.
 private val DarkAppColors = AppColors(
-    background = Color(0xFF141310),
-    surface = Color(0xFF1E1D19),
-    surface2 = Color(0xFF26251F),
-    ink = Color(0xFFF5F3EC),
-    grey = Color(0xFFB9B5A6),
-    grey2 = Color(0xFFA9A69B),
-    border = Color(0xFF3A392F),
+    background = Color(0xFF000000),
+    surface = Color(0xFF111111),
+    surface2 = Color(0xFF1A1A1A),
+    ink = Color(0xFFFFFFFF),
+    grey = Color(0xFFBBBBBB),
+    grey2 = Color(0xFFAAAAAA),
+    border = Color(0xFF2A2A2A),
     primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF141310),
-    bid = Color(0xFFF5F3EC),
+    onPrimary = Color(0xFF000000),
+    bid = Color(0xFFFFFFFF),
     ask = Color(0xFFF08A8A),
-    bidTint = Color(0xFF26251F),
-    askTint = Color(0xFF3A2222),
-    placeholder = Color(0xFFA9A69B),
-    accent = Color(0xFFF5F3EC),
-    onAccent = Color(0xFF141310),
-    accentText = Color(0xFFF5F3EC),
+    bidTint = Color(0xFF1A1A1A),
+    askTint = Color(0xFF2A1414),
+    placeholder = Color(0xFFAAAAAA),
+    accent = Color(0xFFFFFFFF),
+    onAccent = Color(0xFF000000),
+    accentText = Color(0xFFFFFFFF),
     isDark = true
 )
 
@@ -157,28 +157,28 @@ val LocalAppColors = compositionLocalOf { LightAppColors }
 fun appColors(): AppColors = LocalAppColors.current
 
 private val LightScheme = lightColorScheme(
-    primary = Color(0xFF1C1B17),
+    primary = Color(0xFF111111),
     onPrimary = Color(0xFFFFFFFF),
-    secondary = Color(0xFF22211D),
-    background = Color(0xFFEAE6DB),
-    onBackground = Color(0xFF1C1B17),
+    secondary = Color(0xFF111111),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF111111),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1C1B17),
-    surfaceVariant = Color(0xFFE0DACB),
-    onSurfaceVariant = Color(0xFF5C584C),
+    onSurface = Color(0xFF111111),
+    surfaceVariant = Color(0xFFF2F2F2),
+    onSurfaceVariant = Color(0xFF555555),
     error = AskRed
 )
 
 private val DarkScheme = darkColorScheme(
     primary = Color(0xFFFFFFFF),
-    onPrimary = Color(0xFF141310),
-    secondary = Color(0xFFF5F3EC),
-    background = Color(0xFF141310),
-    onBackground = Color(0xFFF5F3EC),
-    surface = Color(0xFF1E1D19),
-    onSurface = Color(0xFFF5F3EC),
-    surfaceVariant = Color(0xFF26251F),
-    onSurfaceVariant = Color(0xFFB9B5A6),
+    onPrimary = Color(0xFF000000),
+    secondary = Color(0xFFFFFFFF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF111111),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF1A1A1A),
+    onSurfaceVariant = Color(0xFFBBBBBB),
     error = Color(0xFFF08A8A)
 )
 
@@ -199,9 +199,9 @@ fun sectorColor(code: String?): Color {
         "BTC" -> Color(0xFFB08A00)
         "ETH" -> Color(0xFF5E548E)
         "XRP" -> Color(0xFF2F6690)
-        "SOL" -> Color(0xFF5C584C)
+        "SOL" -> Color(0xFF555555)
         "DOGE" -> Color(0xFFA9713F)
-        "BNB" -> Color(0xFF716D60)
+        "BNB" -> Color(0xFF6B6B6B)
         "HYPE" -> Color(0xFF9C5B7A)
         "ZEC" -> Color(0xFF5F7A8A)
         else -> Color(0xFF6B7280)

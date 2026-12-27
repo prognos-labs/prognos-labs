@@ -626,15 +626,12 @@ fun DashboardScreen(
     Column(modifier = Modifier.fillMaxSize().background(c.background).verticalScroll(rememberSaveable(saver = androidx.compose.foundation.ScrollState.Saver) { androidx.compose.foundation.ScrollState(0) })) {
         // v1.1.70 B3: dark header band over the white sheet.
         Row(
-            modifier = Modifier.fillMaxWidth().background(c.headerBg).padding(horizontal = ScreenPad, vertical = 12.dp),
+            modifier = Modifier.fillMaxWidth().background(c.background).padding(horizontal = ScreenPad, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LogoImage(38, onDark = true)
+            LogoImage(38, onDark = c.isDark)
             Spacer(modifier = Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Prognos Labs", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1, softWrap = false)
-                Text("Trade by voice", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
-            }
+            Text("Prognos Labs", fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
             // Search only where the full Prognos Labs title still
             // fits beside logo, bell and avatar. Below 390dp the
             // title clipped to Prog in code renders.
@@ -643,7 +640,7 @@ fun DashboardScreen(
                     icon = Icons.Filled.Search,
                     description = "Search markets",
                     onClick = onBrowseMarkets,
-                    onDark = true
+                    onDark = c.isDark
                 )
             }
             HeaderIconButton(
@@ -651,7 +648,7 @@ fun DashboardScreen(
                 description = "Notifications",
                 onClick = onOpenNotifications,
                 showBadge = hasAlerts,
-                onDark = true
+                onDark = c.isDark
             )
             TabScreenHeaderMic(vm, leadingGap = true)
             Spacer(modifier = Modifier.width(8.dp))
@@ -665,14 +662,14 @@ fun DashboardScreen(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(Color.White, RoundedCornerShape(20.dp)),
+                        .background(c.ink, RoundedCornerShape(20.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         firstName.take(1).ifBlank { "P" },
                         fontSize = 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF111111)
+                        color = c.background
                     )
                 }
             }
@@ -729,7 +726,7 @@ fun DashboardScreen(
                 listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true), Triple(Icons.Filled.ChevronRight, "Referral", true)).forEach { (icon, label, open) ->
                     Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); "Referral" -> vm.requestWalletConnect("referral"); else -> onOpenWallet() } }, shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF22211D), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF111111), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
                         }
@@ -1991,7 +1988,7 @@ fun SettingsScreen(
                     modifier = Modifier
                         .size(56.dp)
                         .background(
-                            Color(0xFF22211D),
+                            Color(0xFF111111),
                             RoundedCornerShape(28.dp)
                         ),
                     contentAlignment = Alignment.Center
@@ -2328,7 +2325,7 @@ if (showLanguagePicker) {
                                 modifier = Modifier
                                     .size(24.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF22211D)),
+                                    .background(Color(0xFF111111)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -2394,7 +2391,7 @@ if (showLanguagePicker) {
                         modifier = Modifier.semantics { contentDescription = "Help improve voice switch" },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color(0xFF111111),
-                            checkedTrackColor = Color(0xFF22211D),
+                            checkedTrackColor = Color(0xFF111111),
                             uncheckedThumbColor = Color.White,
                             uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                             uncheckedBorderColor = c.grey2
@@ -2461,7 +2458,7 @@ if (showLanguagePicker) {
                     modifier = Modifier.semantics { contentDescription = "Dark mode switch" },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF22211D),
+                        checkedTrackColor = Color(0xFF111111),
                         uncheckedThumbColor = Color.White,
                         uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                         uncheckedBorderColor = c.grey2
@@ -2496,7 +2493,7 @@ if (showLanguagePicker) {
                     modifier = Modifier.semantics { contentDescription = "Price alerts switch" },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF22211D),
+                        checkedTrackColor = Color(0xFF111111),
                         uncheckedThumbColor = Color.White,
                         uncheckedTrackColor = if (c.isDark) Color(0xFF3A3A3A) else Color(0xFFD1D5DB),
                         uncheckedBorderColor = c.grey2
@@ -3168,6 +3165,8 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                 }
             }
         } else if (detail.loading && chart == null) {
+            Text("Loading chart...", fontSize = 13.sp, color = c.grey)
+            Spacer(modifier = Modifier.height(8.dp))
             SkeletonRows(2)
         } else {
             DesignedEmptyState(
@@ -3201,7 +3200,7 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                         .clip(RoundedCornerShape(8.dp))
                         .background(
                             if (selected) {
-                                if (side == TradeSide.UP) Color(0xFF22211D) else c.askTint
+                                if (side == TradeSide.UP) Color(0xFF111111) else c.askTint
                             } else Color.Transparent,
                             RoundedCornerShape(8.dp)
                         )
@@ -3433,16 +3432,15 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
         ) {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().background(c.headerBg, RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().background(c.background).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LogoImage(38, onDark = true)
+                LogoImage(38, onDark = c.isDark)
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Wallet", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.onHeader, maxLines = 1)
-                    Text("Your money", fontSize = 11.sp, color = c.headerGrey, maxLines = 1)
+                    Text("Wallet", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1)
                 }
-                TabScreenHeaderMic(vm); WalletHeaderChip(vm, onDark = true)
+                TabScreenHeaderMic(vm); WalletHeaderChip(vm, onDark = c.isDark)
             }
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(
@@ -3464,7 +3462,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                 listOf(Triple(Icons.Filled.ArrowDownward, "Deposit", TradingLock.depositsOpen), Triple(Icons.Filled.ArrowUpward, "Withdraw", TradingLock.withdrawalsOpen), Triple(Icons.Filled.SwapHoriz, "Move", true)).forEach { (icon, label, open) ->
                     Card(modifier = Modifier.weight(1f).heightIn(min = 78.dp).clickable(role = Role.Button, onClickLabel = label, enabled = open) { when (label) { "Deposit" -> vm.requestWalletConnect("deposit"); "Withdraw" -> vm.openMoneyScreen("withdraw"); else -> vm.openMoneyScreen("transfer") } }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = c.surface), border = androidx.compose.foundation.BorderStroke(1.dp, c.border)) {
                         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF22211D), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
+                            Box(modifier = Modifier.size(40.dp).background(Color(0xFF111111), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp)) }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, softWrap = false)
                         }

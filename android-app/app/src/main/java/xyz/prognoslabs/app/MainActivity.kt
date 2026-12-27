@@ -229,8 +229,14 @@ private fun PrognosBottomBar(
             .fillMaxWidth()
             .navigationBarsPadding()
             .background(c.surface)
-            .border(1.dp, c.border)
     ) {
+    // v1.1.72: top line stops either side of the mic. The mic
+    // floats above the line, no line passes through it.
+    Row(modifier = Modifier.fillMaxWidth().height(1.dp)) {
+        Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+        Spacer(modifier = Modifier.width(76.dp))
+        Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -248,10 +254,12 @@ private fun PrognosBottomBar(
                 ) {
                     Box(
                         modifier = Modifier
-                            .offset(y = (-20).dp)
-                            .size(56.dp)
+                            .offset(y = (-26).dp)
+                            .size(60.dp)
+                            .background(c.surface, CircleShape)
+                            .padding(4.dp)
                             .shadow(10.dp, CircleShape)
-                            .background(Color(0xFF1C1B17), CircleShape)
+                            .background(Color(0xFF111111), CircleShape)
                             .border(3.dp, Lime, CircleShape)
                             .clickable(
                                 role = Role.Button,
@@ -415,7 +423,7 @@ fun MainScaffold(vm: AppViewModel) {
             },
             dismissButton = {
                 Row {
-                    OutlinedButton(onClick = {}, enabled = false) { Text("Create wallet") }
+                    OutlinedButton(onClick = {}, enabled = false) { Text("Create wallet soon") }
                     Spacer(modifier = Modifier.width(8.dp))
                     OutlinedButton(onClick = { vm.dismissWalletChoice() }) { Text("Cancel") }
                 }
@@ -433,13 +441,13 @@ fun MainScaffold(vm: AppViewModel) {
                     if (basket.isNotEmpty() && sportsState.selected == null) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                                .background(Color(0xFF1E1D19), RoundedCornerShape(12.dp))
+                                .background(Color(0xFF111111), RoundedCornerShape(12.dp))
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(basket.size.toString() + if (basket.size == 1) " pick · Stake - USDT" else " picks · Stake - USDT", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1, softWrap = false)
-                                Text("Win per pick -", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1)
+                                Text(basket.size.toString() + if (basket.size == 1) " pick · Stake - USDT" else " picks · Stake - USDT", fontSize = 12.sp, color = Color(0xFFBBBBBB), maxLines = 1, softWrap = false)
+                                Text("Win per pick -", fontSize = 12.sp, color = Color(0xFFBBBBBB), maxLines = 1)
                                 Text("Total winning -", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                             }
                             Box(
