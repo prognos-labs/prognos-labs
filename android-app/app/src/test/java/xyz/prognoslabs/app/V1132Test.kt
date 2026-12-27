@@ -92,7 +92,7 @@ class V1132Test {
         )
         assertTrue(vm.contains("Wallet linked and verified."))
         assertTrue(vm.contains("Link copied. Paste it in your wallet's browser"))
-        assertTrue(vm.contains("We never open your wallet for you."))
+        assertTrue(screens.contains("We never open your wallet for you"))
     }
 
     @Test

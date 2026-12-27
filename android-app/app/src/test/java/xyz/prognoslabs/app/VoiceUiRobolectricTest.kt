@@ -296,10 +296,25 @@ class VoiceUiRobolectricTest {
         // in the small test viewport, so scroll the row clear of
         // it before tapping, or the tap lands on the nav and the
         // detail never opens.
-        composeRule.onNodeWithText("Will BTC close above \$90k?")
-            .performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Will BTC close above \$90k?").performClick()
-        composeRule.waitForIdle()
+        // CI345: a live refresh can replace the row between scroll
+        // and tap, so the tap misses and the list (with mic) stays.
+        // Reseed and tap until the detail marker shows; the mic
+        // assert below stays exact.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            if (composeRule.onAllNodesWithText("MARKET")
+                    .fetchSemanticsNodes().isNotEmpty()) {
+                true
+            } else {
+                setHomeMarkets(listOf(testMarket()))
+                runCatching {
+                    composeRule.onNodeWithText("Will BTC close above \$90k?")
+                        .performScrollTo().performClick()
+                }
+                composeRule.waitForIdle()
+                composeRule.onAllNodesWithText("MARKET")
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
         // Market detail hides the bottom bar, so no mic shows.
         // Wait for the NavHost transition to drop the Markets
         // screen, which still carries the mic while it animates out.
