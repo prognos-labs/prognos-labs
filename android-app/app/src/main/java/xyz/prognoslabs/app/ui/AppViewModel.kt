@@ -4175,6 +4175,17 @@ private fun restartListening() {
         _money.value = _money.value.copy(moveIntent = null, moveProcessing = false)
     }
 
+    /**
+     * Linked on the server but this app holds no session (the
+     * session handoff never arrived). Check link alone can never
+     * fix that: run the link flow again so a fresh session is
+     * handed back through the deep link.
+     */
+    fun relinkWallet() {
+        if (_tradingState.value is TradingState.Linked) startWalletConnect(null)
+        else requestWalletConnect(null)
+    }
+
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
         // v1.1.65: no wallet yet, show the choice first.
         // Create wallet is embedded and not live yet.
@@ -4450,6 +4461,7 @@ private fun restartListening() {
             // Remember which wallet this device asked to link, so the
             // return from the browser can only ever complete this link.
             tokens.pendingLinkAddress = address
+            tokens.pendingLinkNonce = nonce
             val referralRef = try {
                 referralRefStore.ref.first()
             } catch (e: Exception) {
@@ -4534,7 +4546,11 @@ private fun restartListening() {
                         linkedAddress = normalizedWalletAddress(address),
                         pendingAddress = null,
                         linkUrl = null,
-                        message = "Wallet linked and verified. That wallet signed the link message, so we know it is yours. Trading in the app opens when the link page sends the session back.",
+                        message = if (tradingRepo.sessionToken().isNullOrBlank()) {
+                            "Wallet linked, but this app has no session yet. Tap Link again and sign once more to finish."
+                        } else {
+                            "Wallet linked and verified. Trading is open."
+                        },
                         isError = false
                     )
                     refreshTrading(force = true)

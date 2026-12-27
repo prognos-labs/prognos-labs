@@ -52,6 +52,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="prognoslabs.xyz" android:path="/linked" />
             </intent-filter>
+            <!-- Wallet browsers (MetaMask) do not honour App Links: the
+                 linked page hands the session back with this custom
+                 scheme instead. Without this filter the Open app
+                 button on that page opens nothing and the app stays
+                 linked with no session. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="prognoslabs" android:host="linked" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

@@ -26,8 +26,8 @@ class V1162Test {
     )
 
     @Test fun versionIs1163() {
-        assertEquals("1.1.72", BuildConfig.VERSION_NAME)
-        assertEquals(82, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.73", BuildConfig.VERSION_NAME)
+        assertEquals(83, BuildConfig.VERSION_CODE)
     }
 
     @Test fun rawStatusNeverShows() {

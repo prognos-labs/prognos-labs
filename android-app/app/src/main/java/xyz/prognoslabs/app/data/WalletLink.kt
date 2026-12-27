@@ -134,6 +134,12 @@ fun setupPageUrl(nonce: String?, timestamp: String?, message: String?): String {
 fun isLinkedReturnUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
     val lower = url.lowercase()
+    // Custom scheme return from the linked page inside a wallet
+    // browser, which does not honour https App Links.
+    if (lower.startsWith("prognoslabs://linked")) {
+        val rest = lower.removePrefix("prognoslabs://linked")
+        return rest.isEmpty() || rest.startsWith("?") || rest.startsWith("#") || rest == "/" || rest.startsWith("/?") || rest.startsWith("/#")
+    }
     if (lower.startsWith("https://prognoslabs.xyz/linked")) {
         val rest = lower.removePrefix("https://prognoslabs.xyz/linked")
         // "/#" is the same return with a trailing slash before the

@@ -3500,7 +3500,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                         Text(
                             when (tradingState) {
                                 is TradingState.Ready -> "Trading is open."
-                                is TradingState.Linked -> "Finish linking to trade. Tap Check link."
+                                is TradingState.Linked -> "Wallet linked. Tap Link again and sign once more to finish."
                                 is TradingState.Unreachable -> "Trading unavailable. Check your connection and try again."
                                 is TradingState.NotLinked -> "Link your wallet to trade."
                             },
@@ -3528,13 +3528,13 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                         if (tradingState is TradingState.Linked) {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedButton(
-                                onClick = { vm.checkWalletLink() },
+                                onClick = { vm.relinkWallet() },
                                 enabled = !link.checking,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)
                             ) {
-                                BusyButtonContent(link.checking, "Check link", "Checking...", c.ink)
+                                BusyButtonContent(link.checking, "Link again", "Checking...", c.ink)
                             }
                         }
                         if (tradingState is TradingState.Unreachable) {
