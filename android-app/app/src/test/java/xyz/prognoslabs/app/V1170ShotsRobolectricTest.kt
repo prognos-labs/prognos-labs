@@ -5,10 +5,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
@@ -132,12 +133,48 @@ class V1170ShotsRobolectricTest {
         setFlow(vm(), "_tradingDataLoaded", true)
     }
 
-    private fun assertText(text: String) {
-        composeRule.waitUntil(timeoutMillis = 5000) {
-            composeRule.onAllNodesWithText(text, substring = true)
+    private fun scrollIntoView(node: SemanticsNodeInteraction) {
+        // Scroll only nodes that support it. A missing scroll
+        // action on a below-fold label must fail, not hide.
+        if (SemanticsActions.ScrollTo in node.fetchSemanticsNode().config) {
+            node.performScrollTo()
+        }
+    }
+
+    private fun assertText(text: String, exact: Boolean = false) {
+        // Wait for the label, scroll it into view, then prove it
+        // is displayed. A label below the fold is not a timeout.
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithText(text, substring = !exact)
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(text, substring = true)[0].assertIsDisplayed()
+        scrollIntoView(
+            composeRule.onAllNodesWithText(text, substring = !exact)[0]
+        )
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(text, substring = !exact)[0]
+            .assertIsDisplayed()
+    }
+
+    private fun clickDesc(description: String) {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithContentDescription(description)
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        scrollIntoView(
+            composeRule.onAllNodesWithContentDescription(description)[0]
+        )
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithContentDescription(description)[0]
+            .performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun clickText(text: String) {
+        assertText(text)
+        composeRule.onAllNodesWithText(text, substring = true)[0]
+            .performClick()
+        composeRule.waitForIdle()
     }
 
     private fun capture(name: String) {
@@ -184,27 +221,23 @@ class V1170ShotsRobolectricTest {
         capture("d3-light-home.png")
 
         // D3 tabs: Sports, then Crypto.
-        composeRule.onNodeWithContentDescription("Sports").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Sports")
         seed()
         assertText("Arsenal")
         capture("d3-light-sports.png")
 
-        composeRule.onNodeWithContentDescription("Crypto").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Crypto")
         seed()
         assertText("Bitcoin up in 5 min")
         capture("d3-light-crypto.png")
 
         // Market detail.
         seed()
-        composeRule.onNodeWithText("Bitcoin up in 5 min").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        clickText("Bitcoin up in 5 min")
         seed()
         assertText("Bitcoin up in 5 min")
         capture("d3-light-detail.png")
-        composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
-        composeRule.waitForIdle()
+        clickDesc("Back")
 
         // Slip: sports detail with one pick in the basket.
         val sportsMarket = SportsMarket(
@@ -236,55 +269,46 @@ class V1170ShotsRobolectricTest {
                 lastUpdatedMs = System.currentTimeMillis()
             )
         )
+        // D3: Crypto tab forces crypto. Sports detail only
+        // shows on the Sports tab, so tap it like a user.
+        clickDesc("Sports")
         vm().setMarketCategory(MarketCategory.SPORTS)
-        composeRule.waitUntil(timeoutMillis = 5000) { vm().marketCategory.value == MarketCategory.SPORTS }
+        composeRule.waitUntil(timeoutMillis = 15_000) { vm().marketCategory.value == MarketCategory.SPORTS }
         composeRule.waitForIdle()
         assertText("Arsenal vs Chelsea")
-        composeRule.onAllNodesWithText("Total winning", substring = true)
-            .fetchSemanticsNodes().firstOrNull()?.let {
-                composeRule.onNodeWithText("Total winning", substring = true)
-                    .performScrollTo()
-            }
-        composeRule.waitForIdle()
+        assertText("Total winning")
+        assertText("Place", exact = true)
         capture("d3-light-slip.png")
         setFlow(vm(), "_sportsBasket", emptyList<BasketPick>())
         vm().closeSportsEvent()
         composeRule.waitForIdle()
 
         // Tokens terminal, from the Home entry (D3: no Tokens tab).
-        composeRule.onNodeWithContentDescription("Home").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Home")
         seed()
-        composeRule.onNodeWithContentDescription("Tokens").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        clickDesc("Tokens")
         assertText("NEW / USDC")
         capture("d3-light-tokens.png")
 
         // Wallet.
-        composeRule.onNodeWithContentDescription("Wallet").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Wallet")
         seed()
         assertText("Your money")
         capture("d3-light-wallet.png")
 
         // Notifications and Settings from Home header.
-        composeRule.onNodeWithContentDescription("Home").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Home")
         seed()
-        composeRule.onNodeWithContentDescription("Notifications").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Notifications")
         assertText("Notifications")
         capture("d3-light-notifications.png")
-        composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
-        composeRule.waitForIdle()
+        clickDesc("Back")
 
         seed()
-        composeRule.onNodeWithContentDescription("Settings").performClick()
-        composeRule.waitForIdle()
+        clickDesc("Settings")
         assertText("Settings")
         capture("d3-light-settings.png")
-        composeRule.onAllNodesWithContentDescription("Back")[0].performClick()
-        composeRule.waitForIdle()
+        clickDesc("Back")
 
         // Withdraw and Move USDT.
         seed()

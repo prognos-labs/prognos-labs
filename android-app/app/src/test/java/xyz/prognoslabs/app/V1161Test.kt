@@ -45,7 +45,7 @@ class V1161Test {
     @Test fun homeIsSimple() {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
-        assertTrue(home.contains("LogoImage(40)"))
+        assertTrue(home.contains("LogoImage(38, onDark = true)"))
         assertTrue(home.contains("WalletHeaderChip(vm, onDark = true)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
         // One Deposit and one Withdraw action card. The label also

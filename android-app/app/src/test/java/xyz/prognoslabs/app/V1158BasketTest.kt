@@ -370,7 +370,7 @@ class V1158BasketTest {
         assertTrue(sports.contains("basketSlipTitle"))
         assertTrue(sports.contains("Min "))
         assertTrue(sports.contains("Min total"))
-        assertTrue(sports.contains("Win -"))
+        assertTrue(sports.contains("Win per pick -"))
         assertTrue(sports.contains("basketSlipQuoteFresh"))
         assertTrue(sports.contains("basketEffectiveMultiplier"))
         assertTrue(sports.contains("basketPickTradeable"))

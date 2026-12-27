@@ -155,8 +155,11 @@ class V1159Test {
             assertTrue(word, next > at)
             at = next
         }
-        assertTrue(header.contains("MENU_ITEM_HEIGHT"))
-        assertTrue(header.contains("DropdownMenu"))
+        // D3: bottom sheet, never a dropdown covering money.
+        // Every menu control keeps a 48dp minimum target.
+        assertTrue(header.contains("bottom sheet"))
+        assertTrue(header.contains("heightIn(min = 48.dp)"))
+        assertFalse(header.contains("DropdownMenu"))
     }
 
     @Test fun withdrawGuardMoveAmounts() {

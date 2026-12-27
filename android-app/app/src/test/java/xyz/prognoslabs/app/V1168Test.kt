@@ -7,12 +7,13 @@ class V1168Test {
  @Test fun version(){assertEquals("1.1.71",BuildConfig.VERSION_NAME);assertEquals(81, BuildConfig.VERSION_CODE)}
  @Test fun newVideoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt")
   // Mic centred, raised above the nav line
-  assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains(".size(64.dp)"))
+  assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains(".size(56.dp)"))
   // Tab tap exits sports detail back to tab root
   assertTrue(m.contains("vm.closeSportsEvent()"))
-  // Glass colours, no olive cream
+  // D3 colours: warm grey body, charcoal header, no green.
   assertFalse(th.contains("0xFFF7F8F1"));assertFalse(th.contains("0xFF0A0B07"))
-  assertTrue(th.contains("0xFFF3F5F0"));assertTrue(th.contains("0xFF070A06"))
+  assertFalse(th.contains("0xFFF3F5F0"));assertFalse(th.contains("0xFF070A06"))
+  assertTrue(th.contains("0xFFEAE6DB"));assertTrue(th.contains("0xFF141310"))
   // Sports and Crypto full width segmented, not left pills
   val toggle=s.substringAfter("fun MarketCategoryToggle").substringBefore("fun SportsSection")
   assertTrue(toggle.contains(".weight(1f)"));assertTrue(toggle.contains("c.surface2"))

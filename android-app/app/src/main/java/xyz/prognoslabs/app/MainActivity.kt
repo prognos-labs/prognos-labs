@@ -438,9 +438,9 @@ fun MainScaffold(vm: AppViewModel) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(basket.size.toString() + if (basket.size == 1) " pick · Stake — USDT" else " picks · Stake — USDT", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1, softWrap = false)
-                                Text("Win per pick —", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1)
-                                Text("Total winning —", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                Text(basket.size.toString() + if (basket.size == 1) " pick · Stake - USDT" else " picks · Stake - USDT", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1, softWrap = false)
+                                Text("Win per pick -", fontSize = 12.sp, color = Color(0xFFB9B5A6), maxLines = 1)
+                                Text("Total winning -", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                             }
                             Box(
                                 modifier = Modifier.background(Lime, RoundedCornerShape(12.dp))

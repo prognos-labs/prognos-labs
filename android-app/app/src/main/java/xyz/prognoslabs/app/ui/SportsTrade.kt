@@ -360,7 +360,7 @@ fun SportsBasketPanel(
                                 quote != null && !quote.fillable &&
                                     basketSlipQuoteFresh(quote.fetchedAtMs, nowMs) ->
                                     "Unavailable"
-                                else -> "Win per pick —"
+                                else -> "Win per pick -"
                             },
                             fontSize = 12.sp, color = slipGrey
                         )
@@ -415,7 +415,7 @@ fun SportsBasketPanel(
                         "Total winning " +
                             String.format(Locale.US, "%.2f", totalWinning) + " USDT"
                     } else {
-                        "Total winning —"
+                        "Total winning -"
                     },
                     fontSize = 14.sp, fontWeight = FontWeight.Bold, color = slipInk,
                     modifier = Modifier.weight(1f)

@@ -289,7 +289,8 @@ class V1111Test {
         val main = readSource("app/src/main/java/xyz/prognoslabs/app/MainActivity.kt")
         assertTrue(main.contains("vm.voiceNavRequest.collect"))
         assertTrue(main.contains("nav.navigate(route)"))
-        assertTrue(main.contains("goTab(route)"))
+        // D3 nav has no Markets tab: spoken markets opens Sports.
+        assertTrue(main.contains("goTab(if (route == \"markets\") \"sports\" else route)"))
         assertTrue(main.contains("vm.clearVoiceNavRequest()"))
         val vm = readSource("app/src/main/java/xyz/prognoslabs/app/ui/AppViewModel.kt")
         // Voice intent fix: voice routes translate in the

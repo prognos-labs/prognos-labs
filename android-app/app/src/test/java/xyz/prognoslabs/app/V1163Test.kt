@@ -25,17 +25,24 @@ class V1163Test {
     }
 
     @Test fun darkThemeIsPremiumLime() {
+        // D3 Dark Header Pro (Daniel pick 2026-12-27) replaced the
+        // green interior: warm grey body, white cards, charcoal dark.
         val theme = source("ui/Theme.kt")
-        assertTrue(theme.contains("background = Color(0xFF070A06)"))
-        assertTrue(theme.contains("surface = Color(0xFF12160F)"))
+        assertTrue(theme.contains("background = Color(0xFFEAE6DB)"))
+        assertTrue(theme.contains("surface = Color(0xFFFFFFFF)"))
+        assertTrue(theme.contains("background = Color(0xFF141310)"))
+        assertTrue(theme.contains("surface = Color(0xFF1E1D19)"))
+        assertFalse(theme.contains("0xFF070A06"))
+        assertFalse(theme.contains("0xFF12160F"))
         assertTrue(theme.contains("D3 Dark Header Pro"))
         assertTrue(theme.contains("val accentText"))
     }
 
     @Test fun softCardsAndAir() {
         val design = source("ui/Design.kt")
-        assertTrue(design.contains("val ScreenPad = 18.dp"))
-        assertTrue(design.contains("val CardRadius = 20.dp"))
+        // D3: 16dp screen pad, 12dp card radius.
+        assertTrue(design.contains("val ScreenPad = 16.dp"))
+        assertTrue(design.contains("val CardRadius = 12.dp"))
         // Market rows are soft cards, selected pills are lime.
         assertTrue(design.contains("background(c.surface, RoundedCornerShape(20.dp))"))
         assertTrue(design.contains("if (sel) c.accent else c.surface2"))
@@ -74,8 +81,10 @@ class V1163Test {
     @Test fun micLowCentreActiveLime() {
         val main = source("MainActivity.kt")
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(64.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
-        assertTrue(main.contains("c.accentText"))
+        // D3: 56dp mic, black fill, lime ring only.
+        assertTrue(main.contains(".size(56.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
+        assertTrue(main.contains(".border(3.dp, Lime, CircleShape)"))
+        assertTrue(main.contains(".background(Color(0xFF1C1B17), CircleShape)"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
         assertFalse(tabs.contains("Portfolio"))
     }

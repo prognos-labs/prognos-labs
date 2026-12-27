@@ -84,7 +84,7 @@ class V1171Test {
         assertTrue(sports.contains("Win per pick"))
         assertTrue(sports.contains("Total winning"))
         assertTrue(sports.contains("Minimum 3 USDT per pick"))
-        assertTrue(main.contains("Total winning —"))
+        assertTrue(main.contains("Total winning -"))
         // Wallet menu bottom sheet, not covering money.
         assertTrue(walletHeader.contains("bottom sheet"))
         assertFalse(walletHeader.contains("DropdownMenu("))
@@ -113,8 +113,13 @@ class V1171Test {
         assertTrue(tabs.indexOf("\"Home\"") < tabs.indexOf("\"Sports\""))
         assertTrue(tabs.indexOf("\"Sports\"") < tabs.indexOf("\"Crypto\""))
         assertTrue(tabs.indexOf("\"Crypto\"") < tabs.indexOf("\"Wallet\""))
-        assertFalse(tabs.contains("Markets"))
-        assertFalse(tabs.contains("Tokens"))
+        // Tab lines only: comments above the list name Tokens.
+        assertTrue(tabs.contains("Tab(\"dashboard\", \"Home\""))
+        assertTrue(tabs.contains("Tab(\"sports\", \"Sports\""))
+        assertTrue(tabs.contains("Tab(\"crypto\", \"Crypto\""))
+        assertTrue(tabs.contains("Tab(\"wallet\", \"Wallet\""))
+        assertFalse(tabs.contains("Tab(\"markets\""))
+        assertFalse(tabs.contains("Tab(\"tokens\""))
         assertFalse(tabs.lowercase().contains("portfolio"))
         // One mic, centred: inserted before tab index 2.
         assertTrue(main.contains("if (index == 2 && showMic)"))
