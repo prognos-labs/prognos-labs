@@ -270,7 +270,20 @@ class V1170ShotsRobolectricTest {
         )
     }
 
-    @Test fun lightD3AllScreens() {
+    private fun startLoggedIn() {
+        freezeBackground()
+        forceLight()
+        setAuth(loggedIn = true)
+        seed()
+        assertText("Prognos Labs")
+    }
+
+    // CI338: one long flow timed out after Wallet (line 209
+    // assertText wait). Split into independent tests: each gets
+    // a fresh activity and ViewModel, seeds its own screens
+    // directly, and keeps every capture and assert. No screen
+    // depends on navigation state left by an earlier screen.
+    @Test fun lightD3LoginHomeSportsCryptoDetail() {
         freezeBackground()
         forceLight()
         setAuth(loggedIn = false)
@@ -303,7 +316,10 @@ class V1170ShotsRobolectricTest {
         assertText("Bitcoin up in 5 min")
         capture("d3-light-detail.png")
         clickDesc("Back")
+    }
 
+    @Test fun lightD3SlipTokensWallet() {
+        startLoggedIn()
         // Slip: sports detail with one pick in the basket.
         val sportsMarket = SportsMarket(
             id = "mkt-1", eventId = "evt-1", heading = "Match winner",
@@ -389,14 +405,12 @@ class V1170ShotsRobolectricTest {
         seed()
         assertText("Your money")
         capture("d3-light-wallet.png")
+    }
 
-        // Notifications and Settings from Home header. The
-        // frozen scope cannot overwrite the fixture, so plain
-        // taps are deterministic (CI336 and CI337 timed out
-        // here while background refresh was still live).
-        seed()
-        clickDesc("Home")
-        assertText("Prognos Labs")
+    @Test fun lightD3NotificationsSettings() {
+        // Fresh activity on Home: header taps cannot inherit
+        // selected-event, basket or money state from Wallet.
+        startLoggedIn()
         clickDesc("Notifications")
         assertText("Notifications")
         capture("d3-light-notifications.png")
@@ -406,10 +420,10 @@ class V1170ShotsRobolectricTest {
         assertText("Settings")
         capture("d3-light-settings.png")
         clickDesc("Back")
+    }
 
-        // Withdraw and Move USDT.
-        setAuth(loggedIn = true)
-        seed()
+    @Test fun lightD3WithdrawTransfer() {
+        startLoggedIn()
         setFlow(vm(), "_money", MoneyFlowState(transferBalances = TransferBalances(1240.50, 300.0, 1540.50)))
         setFlow(vm(), "_moneyScreen", "withdraw")
         composeRule.waitForIdle()

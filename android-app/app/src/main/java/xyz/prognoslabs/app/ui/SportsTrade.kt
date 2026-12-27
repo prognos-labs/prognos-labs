@@ -473,7 +473,7 @@ fun SportsBasketPanel(
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            Text("Separate trades. Minimum 3 USDT per pick. Win shows only after a fresh full quote. Unavailable picks stop placement. No partial spend.", fontSize = 12.sp, color = slipGrey)
+            Text("Each pick is its own trade. Minimum 3 USDT per pick. Win shows when every pick can be placed. If one pick is unavailable, nothing is placed.", fontSize = 12.sp, color = slipGrey)
             if (activePick != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val bookReady = (sportsBook as? SportsBookState.Ready)
@@ -506,7 +506,7 @@ fun SportsBasketPanel(
                     }
                 } else if (quoteError != null) {
                     Text(
-                        "Fee quote unavailable. Tap refresh price.",
+                        "Price unavailable. Tap refresh price.",
                         fontSize = 13.sp, color = slipError
                     )
                 }
