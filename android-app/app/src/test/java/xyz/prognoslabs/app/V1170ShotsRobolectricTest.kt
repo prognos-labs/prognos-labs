@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.ViewModelProvider
@@ -134,9 +135,18 @@ class V1170ShotsRobolectricTest {
     }
 
     private fun scrollIntoView(node: SemanticsNodeInteraction) {
-        // Scroll only nodes that support it. A missing scroll
-        // action on a below-fold label must fail, not hide.
-        if (SemanticsActions.ScrollTo in node.fetchSemanticsNode().config) {
+        // performScrollTo scrolls the closest ancestor carrying
+        // SemanticsActions.ScrollBy and throws when none exists.
+        // Scroll only when such an ancestor exists. A below-fold
+        // label with no scroll parent still fails assertIsDisplayed
+        // in the caller, so nothing is hidden.
+        var target: SemanticsNode? = node.fetchSemanticsNode()
+        while (target != null &&
+            !target.config.contains(SemanticsActions.ScrollBy)
+        ) {
+            target = target.parent
+        }
+        if (target != null) {
             node.performScrollTo()
         }
     }
