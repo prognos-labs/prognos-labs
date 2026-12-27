@@ -183,6 +183,7 @@ fun WithdrawScreen(vm: AppViewModel, onBack: () -> Unit, onMoveUsdt: (String) ->
 
 @Composable
 private fun ReviewRow(label: String, value: String) {
+    val c = appColors()
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = c.grey, fontSize = 13.sp, maxLines = 1)
         Text(value, color = c.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
