@@ -180,6 +180,30 @@ class V1170ShotsRobolectricTest {
         composeRule.waitForIdle()
     }
 
+    /**
+     * Click a header or tab node after reseeding the fixture.
+     * Background auth and trading refresh can overwrite the
+     * seeded logged-in state after the wallet shot, which
+     * removes the Home header icons before the tap. Reseed
+     * auth and data until the node exists, then click it.
+     * A node that never appears still fails in clickDesc.
+     */
+    private fun clickDescReseeded(description: String) {
+        repeat(40) {
+            setAuth(loggedIn = true)
+            seed()
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithContentDescription(description)
+                    .fetchSemanticsNodes().isNotEmpty()
+            ) {
+                clickDesc(description)
+                return
+            }
+            Thread.sleep(150)
+        }
+        clickDesc(description)
+    }
+
     private fun clickText(text: String) {
         assertText(text)
         composeRule.onAllNodesWithText(text, substring = true)[0]
@@ -336,21 +360,24 @@ class V1170ShotsRobolectricTest {
         assertText("Your money")
         capture("d3-light-wallet.png")
 
-        // Notifications and Settings from Home header.
-        clickDesc("Home")
-        seed()
-        clickDesc("Notifications")
+        // Notifications and Settings from Home header. Reseed
+        // before each tap: background refresh can overwrite
+        // the fixture after the wallet shot (CI336 timeout
+        // in clickDesc, no notifications shot written).
+        clickDescReseeded("Home")
+        assertText("Prognos Labs")
+        clickDescReseeded("Notifications")
         assertText("Notifications")
         capture("d3-light-notifications.png")
         clickDesc("Back")
 
-        seed()
-        clickDesc("Settings")
+        clickDescReseeded("Settings")
         assertText("Settings")
         capture("d3-light-settings.png")
         clickDesc("Back")
 
         // Withdraw and Move USDT.
+        setAuth(loggedIn = true)
         seed()
         setFlow(vm(), "_money", MoneyFlowState(transferBalances = TransferBalances(1240.50, 300.0, 1540.50)))
         setFlow(vm(), "_moneyScreen", "withdraw")
