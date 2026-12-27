@@ -324,7 +324,7 @@ fun ChangePill(chg: Double?) {
 }
 
 /** Auth tabs, exactly as the preview draws them: ONE container, 52dp tall,
- *  radius 999, bg #EFEFEC light / #1B1B1B dark, padding 4dp, with a sliding
+ *  radius 999, bg #F2F2F2 light / #1B1B1B dark, padding 4dp, with a sliding
  *  active pill (black bg + white text light, white bg + black text dark),
  *  15sp/700. v7 used separate pills in a scrolling row with no container,
  *  which is not what the preview shows. */
@@ -337,7 +337,7 @@ fun AuthTabs(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .background(
-                if (c.isDark) Color(0xFF1B1B1B) else Color(0xFFEFEFEC),
+                if (c.isDark) Color(0xFF1B1B1B) else Color(0xFFF2F2F2),
                 RoundedCornerShape(999.dp)
             )
             .padding(4.dp),
@@ -576,7 +576,7 @@ fun HorizontalEmptyState(
                 Box(modifier = Modifier.weight(1f)) { texts() }
                 if (actionLabel != null && onAction != null) {
                     Spacer(modifier = Modifier.width(12.dp))
-                    val bg = if (actionPrimary) c.primary else if (c.isDark) Color(0xFF1C1C1C) else Color(0xFFEFEFEC)
+                    val bg = if (actionPrimary) c.primary else if (c.isDark) Color(0xFF1C1C1C) else Color(0xFFF2F2F2)
                     val fg = if (actionPrimary) c.onPrimary else c.ink
                     Box(
                         modifier = Modifier
@@ -777,7 +777,7 @@ fun AuthField(
             )
             .border(
                 1.5.dp,
-                if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE4E4DF),
+                if (c.isDark) Color(0xFF2A2A2A) else Color(0xFFE5E5E5),
                 RoundedCornerShape(16.dp)
             )
             .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp)

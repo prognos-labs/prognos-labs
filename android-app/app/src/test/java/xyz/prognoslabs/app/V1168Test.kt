@@ -7,10 +7,10 @@ class V1168Test {
  @Test fun version(){assertEquals("1.1.72",BuildConfig.VERSION_NAME);assertEquals(82, BuildConfig.VERSION_CODE)}
  @Test fun newVideoFixes(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt")
   // Mic centred, raised above the nav line
-  assertTrue(m.contains(".offset(y = (-20).dp)"));assertTrue(m.contains(".size(56.dp)"))
+  assertTrue(m.contains(".offset(y = (-26).dp)"));assertTrue(m.contains(".size(60.dp)"));assertTrue(m.contains("Spacer(modifier = Modifier.width(76.dp))"))
   // Tab tap exits sports detail back to tab root
   assertTrue(m.contains("vm.closeSportsEvent()"))
-  // D3 colours: warm grey body, charcoal header, no green.
+  // v1.1.72 colours: white light, black dark, no ash, no green.
   assertFalse(th.contains("0xFFF7F8F1"));assertFalse(th.contains("0xFF0A0B07"))
   assertFalse(th.contains("0xFFF3F5F0"));assertFalse(th.contains("0xFF070A06"))
   assertTrue(th.contains("0xFFFFFFFF"));assertTrue(th.contains("0xFF000000"))

@@ -8,7 +8,7 @@ class V1169Test {
  @Test fun d3DarkHeaderPro(){val s=source("ui/Screens.kt");val m=source("MainActivity.kt");val th=source("ui/Theme.kt");val d=source("ui/Design.kt");val t=source("ui/TokensScreen.kt")
   assertTrue(th.contains("D3 Dark Header Pro"));assertTrue(th.contains("0xFFFFFFFF"));assertTrue(th.contains("0xFF101010"))
   assertFalse(th.contains("0xFF0A0F07"));assertFalse(th.contains("0xFFF3F5F0"))
-  assertTrue(s.contains("background(c.headerBg)"));assertTrue(s.contains("\"TOTAL BALANCE\""))
+  assertTrue(s.contains("background(c.headerBg,"));assertTrue(s.contains(".background(c.background)"));assertFalse(s.contains("Text(\"Trade by voice\", fontSize = 11.sp"));assertTrue(s.contains("\"TOTAL BALANCE\""))
   assertTrue(s.contains("WalletHeaderChip(vm, onDark = true)"))
   assertFalse(s.contains("Say it. See it"));assertFalse(s.contains("\"RWA\""))
   assertTrue(t.contains("token list first"));assertTrue(t.contains("Chart by TradingView"))

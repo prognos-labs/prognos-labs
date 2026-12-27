@@ -45,7 +45,9 @@ class V1161Test {
     @Test fun homeIsSimple() {
         val screens = source("ui/Screens.kt")
         val home = screens.substringAfter("fun DashboardScreen").substringBefore("/** The gain colour")
-        assertTrue(home.contains("LogoImage(38, onDark = true)"))
+        assertTrue(home.contains("LogoImage(38, onDark = c.isDark)"))
+        assertTrue(home.contains(".background(c.background)"))
+        assertFalse(home.contains("Trade by voice"))
         assertTrue(home.contains("WalletHeaderChip(vm, onDark = true)"))
         assertTrue(home.contains("\"TOTAL BALANCE\""))
         // One Deposit and one Withdraw action card. The label also
@@ -73,7 +75,8 @@ class V1161Test {
         assertFalse(tabs.contains("portfolio"))
         assertTrue(main.contains("if (index == 2 && showMic)"))
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        assertTrue(main.contains(".size(56.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
+        assertTrue(main.contains(".size(60.dp)"));assertTrue(main.contains(".offset(y = (-26).dp)"))
+        assertTrue(main.contains("Spacer(modifier = Modifier.width(76.dp))"))
         assertTrue(main.contains("WalletScreen(vm"))
         assertFalse(main.contains("Portfolio"))
         assertTrue(main.contains("onOpenWallet"))

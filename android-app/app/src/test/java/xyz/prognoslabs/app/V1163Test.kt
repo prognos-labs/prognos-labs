@@ -26,12 +26,14 @@ class V1163Test {
 
     @Test fun darkThemeIsPremiumLime() {
         // D3 Dark Header Pro (Daniel pick 2026-12-27) replaced the
-        // green interior: warm grey body, white cards, charcoal dark.
+        // green interior, then v1.1.72 ash: white light, black dark.
         val theme = source("ui/Theme.kt")
         assertTrue(theme.contains("background = Color(0xFFFFFFFF)"))
         assertTrue(theme.contains("surface = Color(0xFFFFFFFF)"))
         assertTrue(theme.contains("background = Color(0xFF000000)"))
-        assertTrue(theme.contains("surface = Color(0xFF1E1D19)"))
+        assertTrue(theme.contains("surface = Color(0xFF111111)"))
+        assertFalse(theme.contains("0xFF1E1D19"))
+        assertFalse(theme.contains("0xFFEAE6DB"))
         assertFalse(theme.contains("0xFF070A06"))
         assertFalse(theme.contains("0xFF12160F"))
         assertTrue(theme.contains("D3 Dark Header Pro"))
@@ -81,8 +83,9 @@ class V1163Test {
     @Test fun micLowCentreActiveLime() {
         val main = source("MainActivity.kt")
         assertFalse(main.contains(".offset(y = (-6).dp)"))
-        // D3: 56dp mic, black fill, lime ring only.
-        assertTrue(main.contains(".size(56.dp)"));assertTrue(main.contains(".offset(y = (-20).dp)"))
+        // v1.1.72: 60dp mic floats above nav line, lime ring only.
+        assertTrue(main.contains(".size(60.dp)"));assertTrue(main.contains(".offset(y = (-26).dp)"))
+        assertTrue(main.contains("Spacer(modifier = Modifier.width(76.dp))"))
         assertTrue(main.contains(".border(3.dp, Lime, CircleShape)"))
         assertTrue(main.contains(".background(Color(0xFF111111), CircleShape)"))
         val tabs = main.substringAfter("val tabs = listOf(").substringBefore(")")
@@ -91,7 +94,9 @@ class V1163Test {
 
     @Test fun connectChipIsLime() {
         val header = source("ui/WalletHeader.kt")
-        assertTrue(header.contains("Color(0xFF2B2B26)"))
+        assertTrue(header.contains("Color(0xFF222222)"))
+        assertFalse(header.contains("0xFF2B2B26"))
+        assertFalse(header.contains("0xFF45453D"))
         assertTrue(header.contains("\"Connect\""))
     }
 }
