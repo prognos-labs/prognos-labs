@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package xyz.prognoslabs.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,6 +73,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,6 +82,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -118,6 +122,9 @@ import xyz.prognoslabs.app.data.fmtMultiplier
 import xyz.prognoslabs.app.model.OrderBookOutcome
 import xyz.prognoslabs.app.model.SportsEvent
 import xyz.prognoslabs.app.model.SportsMarket
+import xyz.prognoslabs.app.model.sportsLogoAllowed
+import xyz.prognoslabs.app.model.sportsEventMatchesQuery
+import xyz.prognoslabs.app.model.sportsEventMatchesChip
 import xyz.prognoslabs.app.data.MicPosition
 import xyz.prognoslabs.app.data.PAGE_SIZE
 import xyz.prognoslabs.app.data.TradeSide
@@ -3070,11 +3077,8 @@ fun SportsSection(vm: AppViewModel) {
             val nowSec = maxOf(System.currentTimeMillis() / 1000, nowMinute * 60)
             val shown = sports.events.filter { sportsEventVisible(it, nowSec) }
                 .filter { !liveOnly || sportsEventIsLive(it, nowSec) }
-                .filter { sportChip == "Live" || it.title.contains(sportChip, ignoreCase = true) || it.teamsLine.contains(sportChip, ignoreCase = true) }
-                .filter {
-                    query.isBlank() || it.teamsLine.contains(query, ignoreCase = true) ||
-                        it.title.contains(query, ignoreCase = true)
-                }
+                .filter { sportsEventMatchesChip(it, sportChip) }
+                .filter { sportsEventMatchesQuery(it, query) }
                 // v1.1.68: live first, then soonest. No endless plain line.
                 .sortedWith(compareByDescending<SportsEvent> { sportsEventIsLive(it, nowSec) }
                     .thenBy { if (it.startSec > 0) it.startSec else Long.MAX_VALUE })
@@ -3083,7 +3087,7 @@ fun SportsSection(vm: AppViewModel) {
                 Spacer(modifier = Modifier.height(14.dp))
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; shownCount = 12 },
                     placeholder = { Text("Search team or league", color = c.grey) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = c.grey) },
                     singleLine = true,
@@ -3109,7 +3113,7 @@ fun SportsSection(vm: AppViewModel) {
                                 .background(if (picked) c.accent else c.surface2)
                                 .border(1.dp, if (picked) Color.Transparent else c.border, RoundedCornerShape(999.dp))
                                 .semantics { this.selected = picked }
-                                .clickable(role = Role.Button, onClickLabel = label) { sportChip = label; liveOnly = value }
+                                .clickable(role = Role.Button, onClickLabel = label) { sportChip = label; liveOnly = value; shownCount = 12 }
                                 .padding(horizontal = 14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -3204,6 +3208,7 @@ fun SportsEventCard(
             }
             Spacer(modifier = Modifier.height(8.dp))
             val teams = if (event.teamNames.size >= 2) event.teamNames.take(2) else listOf(event.teamsLine)
+            val teamLogos = (event.teamsUi ?: emptyList()).map { it.logo }
             teams.forEachIndexed { index, team ->
                 if (index > 0) {
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3216,14 +3221,11 @@ fun SportsEventCard(
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     val initials = team.split(" ").filter { it.isNotBlank() }
                         .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" }
-                    Box(
-                        modifier = Modifier.size(34.dp)
-                            .background(if (index == 0) c.primary else c.surface2, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(initials, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
-                            color = if (index == 0) c.onPrimary else c.ink, maxLines = 1)
-                    }
+                    TeamLogo(
+                        url = teamLogos.getOrNull(index).orEmpty(),
+                        initials = initials,
+                        first = index == 0
+                    )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         team, fontSize = 15.sp, lineHeight = 20.sp,
@@ -3234,6 +3236,63 @@ fun SportsEventCard(
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey2, modifier = Modifier.size(20.dp))
                 }
             }
+        }
+    }
+}
+
+
+private val teamLogoCache = android.util.LruCache<String, android.graphics.Bitmap>(32)
+
+/** Club logo from feed, initials fallback. Decode off main. */
+@Composable
+fun TeamLogo(url: String, initials: String, first: Boolean, sizeDp: Int = 34) {
+    val c = appColors()
+    val bitmap by produceState<android.graphics.Bitmap?>(null, url) {
+        value = if (!sportsLogoAllowed(url)) null else
+            synchronized(teamLogoCache) { teamLogoCache.get(url) } ?: try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 3000; readTimeout = 3000
+                        instanceFollowRedirects = false
+                    }
+                    try {
+                        if (conn.responseCode != 200) null else conn.inputStream.use { input ->
+                            val bytes = input.readBytes()
+                            if (bytes.size > 2_000_000) null else {
+                                val bounds = android.graphics.BitmapFactory.Options().apply {
+                                    inJustDecodeBounds = true
+                                }
+                                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null else {
+                                    var sample = 1
+                                    while (bounds.outWidth / sample > 256 || bounds.outHeight / sample > 256) sample *= 2
+                                    val opts = android.graphics.BitmapFactory.Options().apply {
+                                        inSampleSize = sample
+                                    }
+                                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                                }
+                            }
+                        }
+                    } finally { conn.disconnect() }
+                }?.also { synchronized(teamLogoCache) { teamLogoCache.put(url, it) } }
+            } catch (e: Exception) { null }
+    }
+    Box(
+        modifier = Modifier.size(sizeDp.dp)
+            .background(if (first) c.primary else c.surface2, CircleShape)
+            .clip(CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(), contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(sizeDp.dp)
+            )
+        } else {
+            Text(initials, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold,
+                color = if (first) c.onPrimary else c.ink, maxLines = 1)
         }
     }
 }

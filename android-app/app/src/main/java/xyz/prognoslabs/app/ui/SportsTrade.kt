@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -129,10 +130,34 @@ fun SportsDetail(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column {
-                Text(
-                    event.teamsLine, fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold, color = c.ink
-                )
+                val detailTeams = (event.teamsUi ?: emptyList()).take(2)
+                if (detailTeams.size >= 2) {
+                    detailTeams.forEachIndexed { index, team ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TeamLogo(
+                                url = team.logo,
+                                initials = team.name.split(" ").filter { it.isNotBlank() }
+                                    .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" },
+                                first = index == 0, sizeDp = 40
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                team.name, fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold, color = c.ink,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (index == 0) {
+                            Text("vs", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.grey,
+                                modifier = Modifier.padding(start = 50.dp, top = 4.dp, bottom = 4.dp))
+                        }
+                    }
+                } else {
+                    Text(
+                        event.teamsLine, fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold, color = c.ink
+                    )
+                }
                 if (event.title.isNotBlank() && event.title != event.teamsLine) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(event.title, fontSize = 14.sp, color = c.grey)

@@ -64,8 +64,8 @@ class V1139Test {
     @Test
     fun versionIs1139() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 88"))
-        assertTrue(gradle.contains("versionName = \"1.1.78\""))
+        assertTrue(gradle.contains("versionCode = 89"))
+        assertTrue(gradle.contains("versionName = \"1.1.79\""))
     }
 
     /** The state the app leaves after asking "how much?" for one market. */

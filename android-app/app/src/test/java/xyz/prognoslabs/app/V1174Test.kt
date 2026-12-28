@@ -51,8 +51,8 @@ class V1174Test {
     )
 
     @Test fun version() {
-        assertEquals("1.1.78", BuildConfig.VERSION_NAME)
-        assertEquals(88, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.79", BuildConfig.VERSION_NAME)
+        assertEquals(89, BuildConfig.VERSION_CODE)
     }
 
     // ---- Link intent: never resolve back to this app ----
@@ -155,7 +155,7 @@ class V1174Test {
             listOf(bnb15, bnb5Dup, bnbNext, closedBnb, strike950, bnb5, strike900), now
         )
         // One bnb5 row. The 15 minute window and both strikes
-        // are distinct markets and stay. v1.1.78: the next
+        // are distinct markets and stay. v1.1.79: the next
         // window has not started, so it leaves the live list
         // and reads Opens soon instead of live.
         assertEquals(
@@ -169,7 +169,7 @@ class V1174Test {
         val blankDup = market("", "  xrp   up or down - 1:25pm-1:30pm et ", now - 60, now + 120, 0.55)
         val blankLater = market("", "XRP Up or Down - 1:25PM-1:30PM ET", now - 60, now + 420, 0.55)
         val blankOut = cryptoMarkets(listOf(blank, blankDup, blankLater), now)
-        // v1.1.78: the later end is the next window, not yet
+        // v1.1.79: the later end is the next window, not yet
         // open, so only the open window stays in the live list.
         assertEquals(listOf(now + 120), blankOut.map { it.end })
 

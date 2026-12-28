@@ -78,6 +78,14 @@ data class SportsMarketDto(
 
 data class SportsMarketsResponse(val items: List<SportsMarketDto>? = null)
 
+/** One team, ready to render. Logo is feed source only. */
+data class SportsTeamUi(
+    val name: String = "",
+    val alias: String = "",
+    val abbr: String = "",
+    val logo: String = ""
+)
+
 /** One sports event, ready to render. No score exists in the data. */
 data class SportsEvent(
     val id: String,
@@ -88,8 +96,13 @@ data class SportsEvent(
     val ended: Boolean,
     val matchStatus: String,
     val closed: Boolean = false,
-    val active: Boolean = true
+    val active: Boolean = true,
+    val teamsUi: List<SportsTeamUi> = emptyList(),
+    val tags: List<String> = emptyList()
 ) {
+    val teamLogos: List<String>
+        get() = (teamsUi ?: emptyList()).map { it.logo }
+
     val teamsLine: String
         get() = when {
             teamNames.size >= 2 -> teamNames[0] + " vs " + teamNames[1]
@@ -187,11 +200,53 @@ fun sportsDetailEmptyText(markets: List<SportsMarket>): String = when {
 }
 
 
+/** Logo URLs load only from the feed image host, https only. */
+fun sportsLogoAllowed(url: String?): Boolean {
+    val u = url?.trim().orEmpty()
+    return u.startsWith("https://gimg2.staticimgs.com/")
+}
+
+internal fun sportsSearchNorm(v: String): String =
+    v.lowercase().replace('-', ' ').replace('_', ' ')
+        .replace(Regex("\\s+"), " ").trim()
+
+/** Chip filter by feed tag. Live chip shows every sport. */
+fun sportsEventMatchesChip(event: SportsEvent, chip: String): Boolean {
+    val tags = (event.tags ?: emptyList()).map { it.lowercase() }
+    return when (chip) {
+        "Football" -> "soccer" in tags
+        "Tennis" -> "tennis" in tags
+        "Esports" -> "esports" in tags
+        else -> true
+    }
+}
+
+/** Search name, alias, abbreviation, title and league tags. */
+fun sportsEventMatchesQuery(event: SportsEvent, query: String): Boolean {
+    val q = sportsSearchNorm(query)
+    if (q.isBlank()) return true
+    val teams = (event.teamsUi ?: emptyList()).flatMap {
+        listOf(it.name, it.alias, it.abbr)
+    }
+    val hay = sportsSearchNorm(
+        (listOf(event.teamsLine, event.title) + event.teamNames + teams +
+            (event.tags ?: emptyList())).joinToString(" ")
+    )
+    return q in hay
+}
+
 fun SportsEventDto.toSportsEvent(): SportsEvent? {
     val id = eventId?.takeIf { it.isNotBlank() } ?: return null
-    val names = (teams ?: emptyList()).mapNotNull { t ->
-        sportsText(t.name).ifBlank { sportsText(t.alias) }.ifBlank { null }
+    val teamsUi = (teams ?: emptyList()).mapNotNull { t ->
+        val name = sportsText(t.name).ifBlank { sportsText(t.alias) }
+        if (name.isBlank()) null else SportsTeamUi(
+            name = name,
+            alias = sportsText(t.alias),
+            abbr = sportsText(t.abbreviation),
+            logo = t.logo?.trim()?.takeIf { sportsLogoAllowed(it) } ?: ""
+        )
     }
+    val names = teamsUi.map { it.name }
     val start = parseNum(gameStartTime) ?: parseNum(startTime)
     return SportsEvent(
         id = id,
@@ -202,7 +257,9 @@ fun SportsEventDto.toSportsEvent(): SportsEvent? {
         ended = ended == true,
         matchStatus = matchStatus ?: "",
         closed = closed == true,
-        active = active != false
+        active = active != false,
+        teamsUi = teamsUi,
+        tags = (tags ?: emptyList()).mapNotNull { it.slug?.trim()?.ifBlank { null } }
     )
 }
 
@@ -394,6 +451,7 @@ fun sportsEventsFromJson(json: String?): List<SportsEvent> {
         val type = object : TypeToken<List<SportsEvent>>() {}.type
         val parsed: List<SportsEvent>? = Gson().fromJson(json, type)
         parsed.orEmpty().filter { it.id.isNotBlank() && it.title.isNotBlank() }
+            .map { it.copy(teamsUi = it.teamsUi ?: emptyList(), tags = it.tags ?: emptyList()) }
     } catch (e: Exception) {
         emptyList()
     }

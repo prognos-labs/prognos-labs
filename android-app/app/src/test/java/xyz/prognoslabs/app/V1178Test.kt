@@ -20,7 +20,7 @@ import xyz.prognoslabs.app.ui.chartXFraction
 import xyz.prognoslabs.app.ui.priceAboveWinLine
 
 /**
- * v1.1.78, real time chart audit 2026-12-28. Live shapes:
+ * v1.1.79, real time chart audit 2026-12-28. Live shapes:
  * the server list carried ended windows still marked active
  * and the next windows mixed in with the open one, so the
  * app showed closed and not yet open markets as live. The
@@ -228,7 +228,7 @@ class V1178Test {
 
     @Test
     fun versionPins() {
-        assertEquals("1.1.78", BuildConfig.VERSION_NAME)
-        assertEquals(88, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.79", BuildConfig.VERSION_NAME)
+        assertEquals(89, BuildConfig.VERSION_CODE)
     }
 }
