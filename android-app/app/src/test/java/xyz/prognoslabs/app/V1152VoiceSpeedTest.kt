@@ -217,7 +217,7 @@ class V1152VoiceSpeedTest {
         assertTrue(body.contains("refreshTrading(force = true)"))
         assertTrue(body.contains("repo.loadTicker()"))
         assertTrue(body.contains("voiceEngine.prewarm()"))
-        assertTrue(vm.contains("balanceUpdatedAtMs = System.currentTimeMillis()"))
+        assertTrue(vm.contains("balanceUpdatedAtMsInternal = System.currentTimeMillis()"))
         assertTrue(vm.contains("tickerUpdatedAtMs = System.currentTimeMillis()"))
     }
 

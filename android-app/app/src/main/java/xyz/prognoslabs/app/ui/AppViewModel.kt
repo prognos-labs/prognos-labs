@@ -1484,7 +1484,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _claims.value = emptyList()
             _claimsTotal.value = "0"
             _balanceUpdatedAtMs.value = null
-            balanceUpdatedAtMs = 0L
+            balanceUpdatedAtMsInternal = 0L
             _tradingState.value = TradingState.Unreachable()
             _tradingDataLoaded.value = false
             _link.value = WalletLinkState()
@@ -1894,7 +1894,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
      * voice answers can label stale data instead of presenting
      * it as current. Set where each load completes.
      */
-    private var balanceUpdatedAtMs = 0L
+    private var balanceUpdatedAtMsInternal = 0L
     private var tickerUpdatedAtMs = 0L
 
     /** Try again means now: force the trading check past the
@@ -1932,7 +1932,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 _claims.value = emptyList()
                 _claimsTotal.value = "0"
                 _balanceUpdatedAtMs.value = null
-                balanceUpdatedAtMs = 0L
+                balanceUpdatedAtMsInternal = 0L
                 _tradingDataError.value = null
                 _tradingDataLoaded.value = true
             } else {
@@ -1971,8 +1971,8 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             }
             _tradingDataError.value = null
             _balance.value = balances.trading
-            balanceUpdatedAtMs = System.currentTimeMillis()
-            _balanceUpdatedAtMs.value = balanceUpdatedAtMs
+            balanceUpdatedAtMsInternal = System.currentTimeMillis()
+            _balanceUpdatedAtMs.value = balanceUpdatedAtMsInternal
             _vaultBalance.value = balances.vault
             _positions.value = positions
             _orders.value = orders
@@ -4011,7 +4011,7 @@ private fun restartListening() {
             if (b != null) {
                 withFreshnessNote(
                     fill(vocab.answerBalance, "balance" to formatUsd(b)),
-                    balanceUpdatedAtMs,
+                    balanceUpdatedAtMsInternal,
                     System.currentTimeMillis(),
                     vocab
                 )
@@ -4366,7 +4366,7 @@ private fun restartListening() {
         _claims.value = emptyList()
         _claimsTotal.value = "0"
         _balanceUpdatedAtMs.value = null
-        balanceUpdatedAtMs = 0L
+        balanceUpdatedAtMsInternal = 0L
         tokens.clearTradingSession()
         tokens.linkedWallet = null
         tokens.clearPendingLinkAddress()

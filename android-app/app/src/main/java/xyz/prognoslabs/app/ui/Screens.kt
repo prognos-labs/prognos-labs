@@ -3738,7 +3738,9 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
     val balanceNow = balance
     val vaultText = if (vaultNow != null && (balanceNow == null || kotlin.math.abs(vaultNow - balanceNow) > 0.005)) "Vault " + fmtMoney(vaultNow, currency, rates) else null
     val link by vm.link.collectAsState()
-    val tradingState by vm.tradingState.collectAsState()
+    val tradingStateState by vm.tradingState.collectAsState()
+    // Local val capture: delegated state cannot smart cast.
+    val tradingState = tradingStateState
     val balanceFallback = when (tradingState) {
         is TradingState.NotLinked -> "Link a wallet to see your balance"
         is TradingState.Linked -> "Finish linking to see your balance"
