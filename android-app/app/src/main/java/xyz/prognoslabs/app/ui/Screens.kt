@@ -3428,40 +3428,60 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
         // fill, green end dot.
         val chart = detail.chart
         if (chart != null && chart.available == true && !chart.points.isNullOrEmpty()) {
-            if (chart.line != null) {
-                Text("Win line", fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey)
+            // v1.1.78: plain labels. Win line with its value,
+            // Now with the live price, Above or Below the win
+            // line, and the Updated time so stale is visible.
+            // No Average wording: the average is not the win
+            // basis. The result uses the 60 second average at
+            // the start and the end, and the chart price is
+            // spot, so the two can differ. Say so plainly.
+            val nowPrice = (chart.livePrice ?: chart.current)?.takeIf { it.isFinite() }
+            if (chart.line != null && chart.line.isFinite()) {
+                Text(
+                    "Win line ${fmtTickerPrice(chart.line)}",
+                    fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey,
+                    maxLines = 1
+                )
                 Spacer(modifier = Modifier.height(6.dp))
             }
             PriceChart(points = chart.points, line = chart.line)
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    "Average ${fmtTickerPrice(chart.average)}",
-                    fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey,
-                    maxLines = 1, modifier = Modifier.weight(1f)
-                )
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(1f)
-                ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Now ${fmtTickerPrice(chart.current)}",
+                        "Now ${fmtTickerPrice(nowPrice)}",
                         fontSize = 12.sp, fontFamily = PrognosMonoFamily, color = c.grey,
                         maxLines = 1
                     )
-                    if (chart.line != null && chart.current != null) {
-                        val above = chart.current >= chart.line
+                    val updatedAt = chart.liveAt ?: chart.serverTime
+                    if (updatedAt != null && updatedAt > 0L) {
+                        val stamp = java.text.SimpleDateFormat(
+                            "HH:mm:ss", java.util.Locale.getDefault()
+                        ).format(java.util.Date(updatedAt * 1000L))
                         Text(
-                            if (above) "Above the win line" else "Below the win line",
-                            fontSize = 12.sp,
-                            fontFamily = PrognosMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            color = if (above) c.ink else c.ask,
-                            maxLines = 1
+                            "Updated $stamp",
+                            fontSize = 12.sp, fontFamily = PrognosMonoFamily,
+                            color = c.grey, maxLines = 1
                         )
                     }
                 }
+                val above = priceAboveWinLine(nowPrice, chart.line)
+                if (above != null) {
+                    Text(
+                        if (above) "Above the win line" else "Below the win line",
+                        fontSize = 12.sp,
+                        fontFamily = PrognosMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = if (above) c.live else c.ask,
+                        maxLines = 1
+                    )
+                }
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                "The result uses the 60 second average price at the start and the end. This chart shows the spot price now, so it can differ.",
+                fontSize = 11.sp, color = c.grey
+            )
         } else if (detail.loading && chart == null && !detail.chartFailed) {
             Text("Loading chart...", fontSize = 13.sp, color = c.grey)
             Spacer(modifier = Modifier.height(8.dp))

@@ -71,8 +71,8 @@ class V1111Test {
     @Test
     fun versionIs1123() {
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 87"))
-        assertTrue(gradle.contains("versionName = \"1.1.77\""))
+        assertTrue(gradle.contains("versionCode = 88"))
+        assertTrue(gradle.contains("versionName = \"1.1.78\""))
     }
 
     // ---- 1. Listening cuts off mid-sentence ----

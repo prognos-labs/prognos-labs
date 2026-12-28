@@ -9,8 +9,8 @@ class V1175Test {
         return r.map { File(it, p) }.first { it.exists() }.readText()
     }
     @Test fun version() {
-        assertEquals("1.1.77", BuildConfig.VERSION_NAME)
-        assertEquals(87, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.78", BuildConfig.VERSION_NAME)
+        assertEquals(88, BuildConfig.VERSION_CODE)
     }
     @Test fun walletAppNeverChosenOverBrowser() {
         // Daniel 23:16: MetaMask claimed the link, opened wallet

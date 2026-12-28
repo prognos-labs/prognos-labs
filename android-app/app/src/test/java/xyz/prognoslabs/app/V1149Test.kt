@@ -59,11 +59,11 @@ class V1149Test {
 
     @Test
     fun versionIs1149() {
-        assertEquals(87, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.77", BuildConfig.VERSION_NAME)
+        assertEquals(88, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.78", BuildConfig.VERSION_NAME)
         val gradle = readSource("app/build.gradle.kts")
-        assertTrue(gradle.contains("versionCode = 87"))
-        assertTrue(gradle.contains("versionName = \"1.1.77\""))
+        assertTrue(gradle.contains("versionCode = 88"))
+        assertTrue(gradle.contains("versionName = \"1.1.78\""))
     }
 
     // ---- Amount input: one dot, capped decimals and length ----

@@ -46,8 +46,21 @@ fun isLiveMarket(m: Market, nowSec: Long): Boolean {
     val status = m.status.trim().lowercase()
     if (status in setOf("closed", "resolved", "finished", "ended", "complete", "completed")) return false
     if (m.end > 0L && m.end <= nowSec) return false
+    // v1.1.78: a window that has not started is not live.
+    // The server list mixes the next windows in with the
+    // open one, so upcoming rows read as live and open a
+    // market that cannot trade yet. They stay out of the
+    // live list and read Opens soon where they are shown.
+    // Unknown window start never hides a market.
+    if (m.isUpcoming(nowSec)) return false
     return true
 }
+
+/** v1.1.78: a market whose window starts later. It is not
+ *  live, not open and never labelled Live. */
+fun isUpcomingMarket(m: Market, nowSec: Long): Boolean =
+    !m.closed && !m.isResolved &&
+        (m.end <= 0L || m.end > nowSec) && m.isUpcoming(nowSec)
 
 /**
  * Dedupe key: collapse only identical markets. The market id is
