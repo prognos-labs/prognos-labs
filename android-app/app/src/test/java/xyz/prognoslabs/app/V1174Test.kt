@@ -264,7 +264,11 @@ class V1174Test {
         assertTrue(screens.contains("Text(a.asset"))
         assertTrue(screens.contains("textAlign = TextAlign.Center"))
         // Live label is the green live colour, never red ask.
-        assertTrue(screens.contains("Text(\"Live\", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.live"))
+        // v1.1.77: a checked unpriced live event reads
+        // "No prices yet" in grey instead of Live.
+        assertTrue(screens.contains("noPricesLabel ?: \"Live\""))
+        assertTrue(screens.contains("color = if (noPricesLabel != null) c.grey else c.live"))
+        assertFalse(screens.contains("color = if (noPricesLabel != null) c.grey else c.ask"))
         assertFalse(screens.contains("Text(\"Live\", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.ask"))
         // Green channel dominates: it is green, not red.
         assertTrue(LiveGreen.green > LiveGreen.red)
