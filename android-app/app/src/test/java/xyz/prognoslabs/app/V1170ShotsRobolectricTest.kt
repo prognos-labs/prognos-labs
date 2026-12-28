@@ -147,14 +147,24 @@ class V1170ShotsRobolectricTest {
         setDerived("auth", state)
     }
 
-    private fun market() = Market(
-        id = "btc-5m", question = "Bitcoin up in 5 min", status = "open",
-        closed = false, start = nowSec - 60, end = nowSec + 3600,
-        volume = null, vol24 = null, last = null, bid = null, ask = null,
-        p0 = 0.62, p1 = 0.38,
-        outcomes = listOf(Outcome("Up", "tok-up"), Outcome("Down", "tok-down")),
-        tags = listOf(TagDto(slug = "btc")), desc = "", winOutcome = null
-    )
+    private fun market(): Market {
+        // Live shape, read at seed time: a 5 minute window that
+        // started 60s ago and ends in 240s. The old fixture ended
+        // in 3600s, so v1.1.78 correctly derived a future window
+        // start, read it as upcoming, and hid it from live Crypto
+        // (CI350 timeout waiting for the row). Server state,
+        // window_start and accepting_orders pin the open window.
+        val now = System.currentTimeMillis() / 1000
+        return Market(
+            id = "btc-5m", question = "Bitcoin up in 5 min", status = "open",
+            closed = false, start = now - 60, end = now + 240,
+            volume = null, vol24 = null, last = null, bid = null, ask = null,
+            p0 = 0.62, p1 = 0.38,
+            outcomes = listOf(Outcome("Up", "tok-up"), Outcome("Down", "tok-down")),
+            tags = listOf(TagDto(slug = "btc")), desc = "", winOutcome = null,
+            state = "open", windowStart = now - 60, acceptingOrders = true
+        )
+    }
 
     private fun event() = SportsEvent(
         id = "evt-1", title = "Premier League",
