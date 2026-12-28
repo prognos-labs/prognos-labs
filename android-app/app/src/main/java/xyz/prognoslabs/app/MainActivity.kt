@@ -528,8 +528,10 @@ fun MainScaffold(vm: AppViewModel) {
                     onOpenNotifications = { nav.navigate("notifications") },
                     onOpenSettings = { nav.navigate("settings") },
                     onOpenWallet = { goTab("wallet") },
-                    onOpenWatchlist = {
-                        marketsInitialTab = 3
+                    // v1.1.77: a watchlist card tap opens Crypto
+                    // filtered to that coin, open markets first.
+                    onOpenCryptoAsset = { asset ->
+                        vm.openCryptoAsset(asset)
                         goTab("crypto")
                     }
                 )

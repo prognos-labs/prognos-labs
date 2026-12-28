@@ -24,6 +24,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -78,6 +79,7 @@ import xyz.prognoslabs.app.model.basketSlipWinUsdt
 import xyz.prognoslabs.app.model.basketTotal
 import xyz.prognoslabs.app.model.basketTotalWinningUsdt
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
+import xyz.prognoslabs.app.model.sportsDetailEmptyText
 import xyz.prognoslabs.app.model.sportsOpenMarkets
 import xyz.prognoslabs.app.model.sportsTradeable
 import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
@@ -100,6 +102,7 @@ fun SportsDetail(
     event: SportsEvent,
     markets: List<SportsMarket>,
     loading: Boolean,
+    marketsError: Boolean = false,
     onBack: () -> Unit
 ) {
     val c = appColors()
@@ -136,21 +139,59 @@ fun SportsDetail(
                 }
             }
             when {
-                loading -> Column {
+                loading && markets.isEmpty() -> Column {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) { CircularProgressIndicator(color = c.ink) }
                 }
                 sportsOpenMarkets(markets, nowSec).isEmpty() -> Column {
+                    // v1.1.77: never a near blank page. Plain
+                    // words, the match name above, and Try
+                    // again reads the markets again in the app.
                     Text(
-                        // v1.1.74: unpriced groups are hidden, so an
-                        // empty detail is not always a closed match.
-                        if (markets.isEmpty()) "No open markets for this match."
-                        else if (markets.all { it.closed }) "This match has closed."
-                        else "No live prices for this match right now.",
+                        if (marketsError) {
+                            "Markets could not be loaded. Check your connection and try again."
+                        } else {
+                            sportsDetailEmptyText(markets)
+                        },
                         fontSize = 15.sp, color = c.grey
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Prices can appear as the match goes on.",
+                        fontSize = 13.sp, color = c.grey
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(
+                        onClick = { vm.retrySportsEvent() },
+                        enabled = !loading,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = c.primary,
+                            contentColor = c.onPrimary
+                        )
+                    ) {
+                        Text(
+                            if (loading) "Loading..." else "Try again",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onBack,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            "Back to sports",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 else -> sportsOpenMarkets(markets, nowSec).forEach { market ->
                     SportsMarketCard(
@@ -448,11 +489,17 @@ fun SportsBasketPanel(
                         ready && needsDeposit -> vm.requestWalletConnect("deposit")
                         tradingState is TradingState.NotLinked || tradingState is TradingState.Linked ->
                             vm.requestWalletConnect("basket", amount)
-                        else -> vm.openTradingSite()
+                        // v1.1.77: unreachable retries in the
+                        // app, past the throttle. Never the
+                        // website home.
+                        else -> vm.retryTrading()
                     }
                 },
                 enabled = !tradeBusy && when {
-                    !ready -> tradingState !is TradingState.Unreachable
+                    // Unreachable stays enabled so Try again
+                    // can be tapped.
+                    tradingState is TradingState.Unreachable -> true
+                    !ready -> true
                     needsDeposit -> TradingLock.depositsOpen
                     else -> basketSlipPlaceReady(wins, amountError)
                 },
@@ -470,6 +517,8 @@ fun SportsBasketPanel(
                         tradeBusy -> "Placing trades."
                         tradingState is TradingState.NotLinked -> "Connect wallet"
                         tradingState is TradingState.Linked -> "Link wallet"
+                        tradingState is TradingState.Unreachable ->
+                            "Trading unavailable. Try again"
                         needsDeposit -> "Deposit"
                         else -> basketPlaceLabel(basket.size, total)
                     },

@@ -51,8 +51,8 @@ class V1158BasketTest {
     )
 
     @Test fun versionIs1159() {
-        assertEquals(86, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.76", BuildConfig.VERSION_NAME)
+        assertEquals(87, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.77", BuildConfig.VERSION_NAME)
     }
 
     @Test fun basketHoldsManyPicks() {
@@ -378,7 +378,10 @@ class V1158BasketTest {
         assertTrue(sports.contains("basketSlipNeedsDeposit"))
         assertTrue(sports.contains("Deposit"))
         assertTrue(sports.contains("Link wallet"))
-        assertTrue(sports.contains("openTradingSite"))
+        // v1.1.77: basket unreachable retries in the app.
+        // It never opens the website home.
+        assertFalse(sports.contains("openTradingSite"))
+        assertTrue(sports.contains("vm.retryTrading()"))
         assertTrue(sports.contains("staleQuoteAt"))
         assertTrue(sports.contains("basketSlipAnyUnavailable"))
         assertTrue(sports.contains("basketSlipPlaceReady"))

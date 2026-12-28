@@ -101,12 +101,121 @@ fun marketMatchesQuery(m: Market, query: String): Boolean {
     return hay.contains(q)
 }
 
+/**
+ * v1.1.77: the watchlist is the coins a person picked, not the
+ * first three ticker rows and not 5 minute market ids. A market
+ * id dies with its window, so a saved id silently emptied the
+ * Watchlist tab every cycle. The coin symbol is the stable
+ * series key: every live window for that coin matches, window
+ * after window. Default coins are BTC, ETH and XRP.
+ */
+val DEFAULT_WATCHLIST_ASSETS = listOf("BTC", "ETH", "XRP")
+
+/** Stored symbols cleaned up: upper case, no blanks, no repeats,
+ * order kept. Nothing stored yet means the default coins. An
+ * empty stored set means the person removed every coin. */
+fun normalizeWatchlistAssets(stored: Collection<String>?): List<String> {
+    if (stored == null) return DEFAULT_WATCHLIST_ASSETS
+    return stored.map { it.trim().uppercase() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+}
+
+/**
+ * Picked coins checked against the coins the ticker offers now.
+ * A coin the server dropped leaves the strip instead of breaking
+ * it. If every picked coin was dropped, the default coins that
+ * still exist show instead. No ticker yet (still loading) keeps
+ * the picked coins as they are. Removing every coin by hand
+ * stays removed.
+ */
+fun validatedWatchlistAssets(
+    selected: List<String>,
+    available: Collection<String>
+): List<String> {
+    val picked = normalizeWatchlistAssets(selected)
+    if (picked.isEmpty() || available.isEmpty()) return picked
+    val offered = available.map { it.trim().uppercase() }.toSet()
+    val kept = picked.filter { it in offered }
+    if (kept.isNotEmpty()) return kept
+    return DEFAULT_WATCHLIST_ASSETS.filter { it in offered }
+}
+
+/** The Home strip rows: picked coins in picked order, priced
+ * from the ticker. Coins with no ticker row do not show. */
+fun watchlistTickerAssets(
+    selected: List<String>,
+    ticker: List<TickerAsset>
+): List<TickerAsset> {
+    val byAsset = ticker.associateBy { it.asset.trim().uppercase() }
+    return validatedWatchlistAssets(selected, byAsset.keys)
+        .mapNotNull { byAsset[it] }
+}
+
+/** Edit tap: add the coin at the end, or take it off. Only
+ * coins the ticker offers can be added. */
+fun toggleWatchlistAsset(
+    selected: List<String>,
+    asset: String,
+    available: Collection<String>
+): List<String> {
+    val code = asset.trim().uppercase()
+    if (code.isEmpty()) return normalizeWatchlistAssets(selected)
+    val picked = normalizeWatchlistAssets(selected)
+    if (code in picked) return picked - code
+    val offered = available.map { it.trim().uppercase() }.toSet()
+    if (offered.isNotEmpty() && code !in offered) return picked
+    return picked + code
+}
+
+/** The stable series key a market belongs to: its coin. The
+ * market id itself is never saved as a watchlist entry. */
+fun watchlistSeriesKey(m: Market): String? = m.asset?.trim()?.uppercase()
+
+/** True when a market is in the person's watchlist: its coin
+ * was picked. The next 5 minute window for that coin matches
+ * too, so the tab never empties when a window ends. */
+fun marketInWatchlist(m: Market, selectedAssets: Collection<String>): Boolean {
+    val key = watchlistSeriesKey(m) ?: return false
+    return key in normalizeWatchlistAssets(selectedAssets)
+}
+
+/**
+ * Old saved market ids, pruned on load. Only ids that are still
+ * live markets stay, and only so the star on that row can show
+ * once more. Dead window ids are dropped, never kept to empty
+ * the tab later. New stars save the coin, not the id.
+ */
+fun pruneWatchlistIds(ids: Set<String>, liveMarketIds: Set<String>): Set<String> =
+    ids.filter { it in liveMarketIds }.toSet()
+
+/**
+ * Crypto list for one coin, open markets only, soonest ending
+ * first. A watchlist card tap lands here. It never opens one
+ * guessed market: the person picks the window.
+ */
+fun cryptoMarketsForAsset(
+    markets: List<Market>,
+    asset: String,
+    nowSec: Long = System.currentTimeMillis() / 1000
+): List<Market> {
+    val code = asset.trim().uppercase()
+    return cryptoMarkets(markets, nowSec)
+        .filter { watchlistSeriesKey(it) == code }
+        .sortedWith(
+            compareBy<Market> { it.end <= 0L }
+                .thenBy { it.end }
+                .thenBy { it.question }
+                .thenBy { it.id }
+        )
+}
+
 fun filterMarkets(
     markets: List<Market>,
     query: String,
     filter: MarketFilter,
     sector: String,
-    watchIds: Set<String>,
+    watchAssets: Set<String>,
     tickerChg: Map<String, Double>,
     nowSec: Long = System.currentTimeMillis() / 1000
 ): List<Market> {
@@ -121,7 +230,7 @@ fun filterMarkets(
         MarketFilter.ALL -> Unit
         MarketFilter.GAINERS -> list = list.filter { (tickerChg[it.asset] ?: 0.0) > 0.0 }
         MarketFilter.LOSERS -> list = list.filter { (tickerChg[it.asset] ?: 0.0) < 0.0 }
-        MarketFilter.WATCHLIST -> list = list.filter { watchIds.contains(it.id) }
+        MarketFilter.WATCHLIST -> list = list.filter { marketInWatchlist(it, watchAssets) }
         MarketFilter.ENDING_SOON -> list = list.filter {
             it.end > nowSec && it.end - nowSec <= ENDING_SOON_WINDOW_SECS
         }

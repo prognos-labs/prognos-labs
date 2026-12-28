@@ -49,7 +49,9 @@ class MarketListTest {
 
     @Test
     fun watchlistFilterKeepsOnlySaved() {
-        val out = filterMarkets(markets, "", MarketFilter.WATCHLIST, "all", setOf("m2"), chg)
+        // v1.1.77: the watchlist holds picked coins, not
+        // 5 minute market ids that die with their window.
+        val out = filterMarkets(markets, "", MarketFilter.WATCHLIST, "all", setOf("ETH"), chg)
         assertEquals(listOf("m2"), out.map { it.id })
     }
 

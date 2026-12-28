@@ -155,6 +155,37 @@ fun sportsOpenMarkets(markets: List<SportsMarket>, nowSec: Long): List<SportsMar
         }
         .distinctBy { it.id.ifBlank { it.type + ":" + it.heading } }
 
+/**
+ * v1.1.77: a live event with no priced open market must not
+ * read as a normal live match. Daniel tapped two Live now
+ * table tennis matches and both opened on No live prices.
+ * The list labels a checked event with zero priced markets
+ * No prices yet, so nobody taps expecting a price. An event
+ * not checked yet carries no label: no price is invented and
+ * no event is hidden on a guess.
+ */
+fun sportsEventHasPricedMarket(markets: List<SportsMarket>, nowSec: Long): Boolean =
+    sportsOpenMarkets(markets, nowSec).isNotEmpty()
+
+/** Card words for a live event. Null means no extra words:
+ * priced, not live, or not checked yet. */
+fun sportsNoPricesLabel(
+    event: SportsEvent,
+    pricedByEventId: Map<String, Boolean>,
+    nowSec: Long
+): String? {
+    if (!sportsEventIsLive(event, nowSec)) return null
+    return if (pricedByEventId[event.id] == false) "No prices yet" else null
+}
+
+/** Detail words when no priced open market shows. Plain, and
+ * never a blank page: the screen adds Try again under this. */
+fun sportsDetailEmptyText(markets: List<SportsMarket>): String = when {
+    markets.isEmpty() -> "No open markets for this match."
+    markets.all { it.closed } -> "This match has closed."
+    else -> "No live prices for this match right now."
+}
+
 
 fun SportsEventDto.toSportsEvent(): SportsEvent? {
     val id = eventId?.takeIf { it.isNotBlank() } ?: return null

@@ -51,8 +51,8 @@ class V1174Test {
     )
 
     @Test fun version() {
-        assertEquals("1.1.76", BuildConfig.VERSION_NAME)
-        assertEquals(86, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.77", BuildConfig.VERSION_NAME)
+        assertEquals(87, BuildConfig.VERSION_CODE)
     }
 
     // ---- Link intent: never resolve back to this app ----
@@ -90,8 +90,12 @@ class V1174Test {
         // to the link page, from home chip and wallet alike.
         val connect = vm.substringAfter("fun requestWalletConnect")
             .substringBefore("private fun startWalletConnect")
-        assertTrue(connect.contains("is TradingState.Linked"))
-        assertTrue(connect.indexOf("is TradingState.Linked") < connect.indexOf("_walletChoice.value = true"))
+        // v1.1.77: the state table decides. Linked and
+        // unreachable-known relink at once; only no known
+        // wallet shows the choice.
+        assertTrue(connect.contains("WalletSurface.WALLET_CONNECT"))
+        assertTrue(connect.contains("WalletAction.CHOOSE_WALLET"))
+        assertTrue(connect.indexOf("WalletAction.CHOOSE_WALLET") < connect.indexOf("_walletChoice.value = true"))
         // Home and wallet both show the failure where tapped.
         val screens = mainFile("java/xyz/prognoslabs/app/ui/Screens.kt")
         assertTrue(screens.contains("link.isError && link.message != null"))

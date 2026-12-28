@@ -171,10 +171,15 @@ class Repository(
      * Markets for one sports event. Moneyline, child moneyline and
      * totals only. The mapper drops every other type.
      */
-    suspend fun loadSportsMarkets(eventId: String): List<SportsMarket> {
+    suspend fun loadSportsMarkets(
+        eventId: String,
+        forceRefresh: Boolean = false
+    ): List<SportsMarket> {
         val now = System.currentTimeMillis()
-        sportsMarketsCache[eventId]?.let { (at, list) ->
-            if (now - at < 30_000 && list.isNotEmpty()) return list
+        if (!forceRefresh) {
+            sportsMarketsCache[eventId]?.let { (at, list) ->
+                if (now - at < 30_000 && list.isNotEmpty()) return list
+            }
         }
         return try {
             val items = api.sportsMarkets(eventId).items ?: emptyList()
@@ -323,15 +328,56 @@ class MarketDiskCache(private val context: Context) {
     }
 }
 
+/**
+ * v1.1.77: the watchlist is picked coin symbols, saved in
+ * picked order as one comma list. Nothing saved yet means the
+ * default coins. An empty list means every coin was removed.
+ * The old watchlist_ids set held 5 minute market ids that died
+ * with their window. It is read once so dead ids can be pruned
+ * on load, and nothing new is saved into it.
+ */
 class WatchlistStore(private val context: Context) {
-    private val key = stringSetPreferencesKey("watchlist_ids")
-    val ids: Flow<Set<String>> = context.dataStore.data.map { it[key] ?: emptySet() }
+    private val assetsKey = stringPreferencesKey("watchlist_assets")
+    private val legacyIdsKey = stringSetPreferencesKey("watchlist_ids")
 
-    suspend fun toggle(id: String) {
+    /** Picked coins in picked order. Default BTC, ETH, XRP. */
+    val assets: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[assetsKey]
+        if (raw == null) {
+            DEFAULT_WATCHLIST_ASSETS
+        } else {
+            normalizeWatchlistAssets(raw.split(","))
+        }
+    }
+
+    /** Old saved market ids, for prune-on-load only. */
+    val ids: Flow<Set<String>> = context.dataStore.data.map { it[legacyIdsKey] ?: emptySet() }
+
+    suspend fun setAssets(assets: List<String>) {
+        val clean = normalizeWatchlistAssets(assets)
+        context.dataStore.edit { it[assetsKey] = clean.joinToString(",") }
+    }
+
+    suspend fun toggleAsset(asset: String, available: Collection<String>) {
         context.dataStore.edit { prefs ->
-            val cur = (prefs[key] ?: emptySet()).toMutableSet()
-            if (cur.contains(id)) cur.remove(id) else cur.add(id)
-            prefs[key] = cur
+            val raw = prefs[assetsKey]
+            val cur = if (raw == null) {
+                DEFAULT_WATCHLIST_ASSETS
+            } else {
+                normalizeWatchlistAssets(raw.split(","))
+            }
+            val next = toggleWatchlistAsset(cur, asset, available)
+            prefs[assetsKey] = next.joinToString(",")
+        }
+    }
+
+    /** Drops old market ids whose window has ended. Live ids
+     * stay until their window ends, then they go too. */
+    suspend fun pruneLegacyIds(liveMarketIds: Set<String>) {
+        context.dataStore.edit { prefs ->
+            val cur = prefs[legacyIdsKey] ?: return@edit
+            val kept = pruneWatchlistIds(cur, liveMarketIds)
+            if (kept != cur) prefs[legacyIdsKey] = kept
         }
     }
 }

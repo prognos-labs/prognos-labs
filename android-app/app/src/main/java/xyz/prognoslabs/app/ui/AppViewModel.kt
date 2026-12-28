@@ -77,6 +77,14 @@ import xyz.prognoslabs.app.model.basketMinimumTotalUsdt
 import xyz.prognoslabs.app.model.basketPlacedBeforeStop
 import xyz.prognoslabs.app.model.basketToggle
 import xyz.prognoslabs.app.model.sportsLiveBookUsable
+import xyz.prognoslabs.app.model.sportsEventHasPricedMarket
+import xyz.prognoslabs.app.model.sportsEventIsLive
+import xyz.prognoslabs.app.data.WalletAction
+import xyz.prognoslabs.app.data.WalletSurface
+import xyz.prognoslabs.app.data.isLiveMarket
+import xyz.prognoslabs.app.data.knownWalletAddress
+import xyz.prognoslabs.app.data.walletSurfaceDecision
+import xyz.prognoslabs.app.data.watchlistSeriesKey
 import xyz.prognoslabs.app.data.ClaimItem
 import xyz.prognoslabs.app.data.FeeQuote
 import xyz.prognoslabs.app.data.SESSION_EXPIRED_MESSAGE
@@ -182,6 +190,13 @@ data class SportsState(
     val selected: SportsEvent? = null,
     val markets: List<SportsMarket> = emptyList(),
     val marketsLoading: Boolean = false,
+    /** v1.1.77: detail markets failed to load. The detail says
+     * so with Try again, never a blank page. */
+    val marketsError: Boolean = false,
+    /** v1.1.77: live events checked for a priced open market,
+     * by event id. False labels the card No prices yet. An
+     * event not in the map was not checked yet. */
+    val pricedByEventId: Map<String, Boolean> = emptyMap(),
     val lastUpdatedMs: Long? = null
 )
 
@@ -516,6 +531,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     _sports.value = _sports.value.copy(loading = false, error = false)
                 }
+                probeLiveSportsPrices(_sports.value.events)
             } catch (e: Exception) {
                 _sports.value = _sports.value.copy(
                     loading = false,
@@ -525,30 +541,99 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * v1.1.77: check each live event for a priced open market,
+     * six at a time, so the Live now list can label No prices
+     * yet before a tap. The events list carries no prices, so
+     * the check reads each live event's markets, the same read
+     * the detail makes. A failed check leaves the event
+     * unlabelled: unknown is never shown as no prices.
+     */
+    private suspend fun probeLiveSportsPrices(events: List<SportsEvent>) {
+        val nowSec = System.currentTimeMillis() / 1000
+        val live = events.filter { sportsEventIsLive(it, nowSec) }
+        if (live.isEmpty()) return
+        val checked = mutableMapOf<String, Boolean>()
+        for (chunk in live.chunked(6)) {
+            val results = coroutineScope {
+                chunk.map { event ->
+                    async {
+                        event.id to try {
+                            sportsEventHasPricedMarket(
+                                repo.loadSportsMarkets(event.id),
+                                System.currentTimeMillis() / 1000
+                            )
+                        } catch (e: Exception) {
+                            null
+                        }
+                    }
+                }.map { it.await() }
+            }
+            for ((id, priced) in results) {
+                if (priced != null) checked[id] = priced
+            }
+            if (checked.isNotEmpty()) {
+                _sports.value = _sports.value.copy(
+                    pricedByEventId = _sports.value.pricedByEventId + checked
+                )
+            }
+        }
+    }
+
     fun openSportsEvent(event: SportsEvent) {
         _sports.value = _sports.value.copy(
             selected = event,
             markets = emptyList(),
-            marketsLoading = true
+            marketsLoading = true,
+            marketsError = false
         )
+        loadSportsDetailMarkets(event)
+    }
+
+    /** v1.1.77: detail Try again. Reads the markets again in
+     * the app. The last markets stay on screen while it loads,
+     * so a retry never blanks the page. */
+    fun retrySportsEvent() {
+        val event = _sports.value.selected ?: return
+        _sports.value = _sports.value.copy(
+            marketsLoading = true,
+            marketsError = false
+        )
+        loadSportsDetailMarkets(event, forceRefresh = true)
+    }
+
+    private fun loadSportsDetailMarkets(
+        event: SportsEvent,
+        forceRefresh: Boolean = false
+    ) {
         viewModelScope.launch {
             try {
-                val markets = repo.loadSportsMarkets(event.id)
+                val markets = repo.loadSportsMarkets(event.id, forceRefresh)
+                if (_sports.value.selected?.id != event.id) return@launch
+                val priced = sportsEventHasPricedMarket(
+                    markets, System.currentTimeMillis() / 1000
+                )
                 _sports.value = _sports.value.copy(
                     markets = markets,
-                    marketsLoading = false
+                    marketsLoading = false,
+                    marketsError = false,
+                    pricedByEventId =
+                        _sports.value.pricedByEventId + (event.id to priced)
                 )
             } catch (e: Exception) {
+                if (_sports.value.selected?.id != event.id) return@launch
                 _sports.value = _sports.value.copy(
-                    markets = emptyList(),
-                    marketsLoading = false
+                    marketsLoading = false,
+                    marketsError = true
                 )
             }
         }
     }
 
     fun closeSportsEvent() {
-        _sports.value = _sports.value.copy(selected = null, markets = emptyList())
+        _sports.value = _sports.value.copy(
+            selected = null, markets = emptyList(), marketsError = false
+        )
     }
 
     // v1.1.58 sports basket: picks from several events, one per
@@ -809,6 +894,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
     val watchlist = WatchlistStore(app)
+
+    /** v1.1.77: picked watchlist coins in picked order.
+     * Default BTC, ETH, XRP. Saved on this phone. */
+    val watchlistAssets: StateFlow<List<String>> = watchlist.assets
+        .stateIn(
+            viewModelScope, SharingStarted.Eagerly,
+            xyz.prognoslabs.app.data.DEFAULT_WATCHLIST_ASSETS
+        )
+
+    /** v1.1.77: coin picked on a Home watchlist card. The
+     * Crypto list filters to this coin, open markets first.
+     * Null shows every coin. */
+    private val _cryptoAssetFilter = MutableStateFlow<String?>(null)
+    val cryptoAssetFilter: StateFlow<String?> = _cryptoAssetFilter.asStateFlow()
+
+    fun openCryptoAsset(asset: String) {
+        _cryptoAssetFilter.value = asset.trim().uppercase().ifBlank { null }
+    }
+
+    fun clearCryptoAssetFilter() {
+        _cryptoAssetFilter.value = null
+    }
     private val tokens = TokenStore(app)
     private val authStore = AuthStore(app)
     private val tradingRepo = TradingRepository(tokens = tokens)
@@ -931,6 +1038,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Trading availability: locked until the server says otherwise. */
     private val _tradingState = MutableStateFlow<TradingState>(TradingState.Unreachable(tokens.linkedWallet))
     val tradingState: StateFlow<TradingState> = _tradingState.asStateFlow()
+
+    /** When the balance last loaded, for the as-of label on
+     * kept data after a failed check. Null until first load. */
+    private val _balanceUpdatedAtMs = MutableStateFlow<Long?>(null)
+    val balanceUpdatedAtMs: StateFlow<Long?> = _balanceUpdatedAtMs.asStateFlow()
 
     /** Trading balance in USDT when trading is ready, null otherwise. */
     private val _balance = MutableStateFlow<Double?>(null)
@@ -1369,6 +1481,10 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _vaultBalance.value = null
             _positions.value = emptyList()
             _orders.value = emptyList()
+            _claims.value = emptyList()
+            _claimsTotal.value = "0"
+            _balanceUpdatedAtMs.value = null
+            balanceUpdatedAtMs = 0L
             _tradingState.value = TradingState.Unreachable()
             _tradingDataLoaded.value = false
             _link.value = WalletLinkState()
@@ -1610,6 +1726,15 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                             prevPrices = prev,
                             lastUpdatedMs = System.currentTimeMillis()
                         )
+                        // v1.1.77: old saved 5 minute market ids
+                        // whose window ended are pruned on load.
+                        // The watchlist itself is picked coins.
+                        val liveIds = markets
+                            .filter { isLiveMarket(it, System.currentTimeMillis() / 1000) }
+                            .map { it.id }.toSet()
+                        viewModelScope.launch {
+                            runCatching { watchlist.pruneLegacyIds(liveIds) }
+                        }
                         // v1.1.8: the forecast read runs off the main
                         // thread; it used to run on it, one string
                         // build per market on every refresh.
@@ -1738,8 +1863,20 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
         }
     }
 
-    fun toggleWatch(id: String) {
-        viewModelScope.launch { watchlist.toggle(id) }
+    /**
+     * v1.1.77: the star saves the coin, not the 5 minute
+     * market id. The next window for that coin stays watched.
+     */
+    fun toggleWatch(market: Market) {
+        val asset = watchlistSeriesKey(market) ?: return
+        toggleWatchAsset(asset)
+    }
+
+    /** Edit sheet tap: add or remove one picked coin. Only
+     * coins the ticker offers can be added. */
+    fun toggleWatchAsset(asset: String) {
+        val available = _home.value.ticker.map { it.asset }
+        viewModelScope.launch { watchlist.toggleAsset(asset, available) }
     }
 
     // ---- Trading ----
@@ -1785,14 +1922,27 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                 // v1.1.51: a fresh wallet link is the other half
                 // of the profile link pair.
                 maybeProfileLink()
-            } else {
+            } else if (state is TradingState.NotLinked) {
+                // The server says no wallet is linked. Last data
+                // belongs to no wallet here, so it clears.
                 _balance.value = null
                 _vaultBalance.value = null
                 _positions.value = emptyList()
                 _orders.value = emptyList()
+                _claims.value = emptyList()
+                _claimsTotal.value = "0"
+                _balanceUpdatedAtMs.value = null
+                balanceUpdatedAtMs = 0L
                 _tradingDataError.value = null
-                // The state itself is the answer: there is no trading
-                // data to load, so empty states may show.
+                _tradingDataLoaded.value = true
+            } else {
+                // v1.1.77: one failed check, or a linked wallet
+                // with no session yet, keeps the last balance,
+                // Vault, positions, orders and claims. Clearing
+                // them read as an empty account. The screens
+                // label kept data with when it loaded.
+                _tradingDataError.value =
+                    "Trading unavailable. Check your connection and try again."
                 _tradingDataLoaded.value = true
             }
         }
@@ -1822,6 +1972,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _tradingDataError.value = null
             _balance.value = balances.trading
             balanceUpdatedAtMs = System.currentTimeMillis()
+            _balanceUpdatedAtMs.value = balanceUpdatedAtMs
             _vaultBalance.value = balances.vault
             _positions.value = positions
             _orders.value = orders
@@ -1852,7 +2003,11 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     suspend fun refreshLeaderboardAndPoints() {
         if (!boardMutex.tryLock()) return
         try {
-            val address = tokens.linkedWallet?.takeIf { it.isNotBlank() }
+            // v1.1.77: one identity source. A known wallet with
+            // no session reads unavailable, never Link wallet.
+            val address = knownWalletAddress(
+                _tradingState.value, _link.value.linkedAddress
+            )
             val session = tokens.tradingSession?.takeIf { it.isNotBlank() }
             coroutineScope {
                 val boardJob = async {
@@ -1878,18 +2033,35 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                     _leaderboard.value = LeaderboardUiState.Error
                 }
                 if (address == null || session == null) {
+                    // v1.1.77: known wallet, no session yet:
+                    // points and referral are unavailable with a
+                    // retry. Link wallet only when no wallet is
+                    // known at all.
+                    val pointsDecision = walletSurfaceDecision(
+                        WalletSurface.POINTS,
+                        _tradingState.value,
+                        _link.value.linkedAddress
+                    )
                     if (_points.value !is PointsUiState.Content) {
-                        _points.value = PointsUiState.NotLinked
+                        _points.value =
+                            if (pointsDecision.action == WalletAction.RETRY) {
+                                PointsUiState.Error
+                            } else {
+                                PointsUiState.NotLinked
+                            }
                     }
                     if (_referral.value !is ReferralUiState.Content) {
-                        // v1.1.76: wallet already linked on this
-                        // device. Referral Link wallet read as
-                        // never linked; unavailable is the truth.
-                        _referral.value = if (address == null) {
-                            ReferralUiState.NotLinked
-                        } else {
-                            ReferralUiState.Error
-                        }
+                        val referralDecision = walletSurfaceDecision(
+                            WalletSurface.REFERRAL,
+                            _tradingState.value,
+                            _link.value.linkedAddress
+                        )
+                        _referral.value =
+                            if (referralDecision.action == WalletAction.RETRY) {
+                                ReferralUiState.Error
+                            } else {
+                                ReferralUiState.NotLinked
+                            }
                     }
                 } else {
                     val pts = pointsJob.await()
@@ -2133,7 +2305,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     fun maybeProfileLink() {
         val authToken = tokens.authToken?.takeIf { it.isNotBlank() } ?: return
         if (!auth.value.loggedIn) return
-        val address = tokens.linkedWallet?.takeIf { it.isNotBlank() } ?: return
+        val address = knownWalletAddress(
+            _tradingState.value, _link.value.linkedAddress
+        ) ?: return
         val session = tokens.tradingSession?.takeIf { it.isNotBlank() } ?: return
         val key = address.lowercase() + "|" + authToken.hashCode()
         if (profileLinkKey == key || profileLinkInFlight) return
@@ -4185,6 +4359,14 @@ private fun restartListening() {
     /** Clears a held move when the wallet changes or disconnects. */
     /** Disconnects the wallet: session and link go, and any held move clears. */
     fun disconnectWallet() {
+        _balance.value = null
+        _vaultBalance.value = null
+        _positions.value = emptyList()
+        _orders.value = emptyList()
+        _claims.value = emptyList()
+        _claimsTotal.value = "0"
+        _balanceUpdatedAtMs.value = null
+        balanceUpdatedAtMs = 0L
         tokens.clearTradingSession()
         tokens.linkedWallet = null
         tokens.clearPendingLinkAddress()
@@ -4212,25 +4394,19 @@ private fun restartListening() {
     }
 
     fun requestWalletConnect(pendingAction: String? = null, basketAmount: String? = null) {
-        // v1.1.74: a linked wallet with no session goes straight to
-        // the link page. The Choose wallet dialog in between read as
-        // Link wallet doing nothing.
-        if (_tradingState.value is TradingState.Linked) {
-            startWalletConnect(pendingAction, basketAmount)
-            return
-        }
-        // v1.1.76: wallet already linked on this device but the
-        // last check failed. No Choose wallet dialog; relink
-        // directly so a fresh session can land.
-        val known = (_tradingState.value as? TradingState.Unreachable)?.knownAddress
-            ?: tokens.linkedWallet
-        if (!known.isNullOrBlank() && _tradingState.value !is TradingState.Ready) {
-            startWalletConnect(pendingAction, basketAmount)
-            return
-        }
-        // v1.1.65: no wallet yet, show the choice first.
-        // Create wallet is embedded and not live yet.
-        if (_tradingState.value !is TradingState.Ready) {
+        // v1.1.77: one identity source decides. Linked, and
+        // unreachable with a known wallet, go straight to the
+        // link page so a fresh session can land. No Choose
+        // wallet dialog in between: it read as Link wallet
+        // doing nothing. When the server says NotLinked, a
+        // stale saved address does not override it, and the
+        // choice shows first. Create wallet is not live yet.
+        val decision = walletSurfaceDecision(
+            WalletSurface.WALLET_CONNECT,
+            _tradingState.value,
+            _link.value.linkedAddress
+        )
+        if (decision.action == WalletAction.CHOOSE_WALLET) {
             walletChoiceAction = pendingAction
             walletChoiceBasket = basketAmount
             _walletChoice.value = true
@@ -4262,7 +4438,7 @@ private fun restartListening() {
                 startWalletLink(openAtOnce = true)
             }
             is TradingState.Unreachable -> {
-                val known = state.knownAddress ?: tokens.linkedWallet
+                val known = knownWalletAddress(state, _link.value.linkedAddress)
                 if (!known.isNullOrBlank()) {
                     pendingAfterLink = pendingAction
                     pendingBasketAmount = basketAmount
@@ -4413,7 +4589,9 @@ private fun restartListening() {
      * continues.
      */
     fun runWalletSetup() {
-        val address = _link.value.linkedAddress ?: tokens.linkedWallet
+        val address = knownWalletAddress(
+            _tradingState.value, _link.value.linkedAddress
+        )
         val session = tradingRepo.sessionToken()
         if (address == null || session == null) {
             // No live session yet: link first, then setup runs.
@@ -4459,7 +4637,9 @@ private fun restartListening() {
      * registration so the waiting flow can continue.
      */
     fun submitWalletSetup(signature: String) {
-        val address = _link.value.linkedAddress ?: tokens.linkedWallet ?: return
+        val address = knownWalletAddress(
+            _tradingState.value, _link.value.linkedAddress
+        ) ?: return
         val session = tradingRepo.sessionToken() ?: return
         val timestamp = _link.value.setupTimestamp?.takeIf { it.isNotBlank() }
             ?: (System.currentTimeMillis() / 1000).toString()

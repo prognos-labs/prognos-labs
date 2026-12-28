@@ -22,8 +22,8 @@ class V1164BugFixTest {
     }
 
     @Test fun versionIs1164() {
-        assertEquals("1.1.76", BuildConfig.VERSION_NAME)
-        assertEquals(86, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.77", BuildConfig.VERSION_NAME)
+        assertEquals(87, BuildConfig.VERSION_CODE)
     }
 
     @Test fun withdrawReviewDropsStaleSign() {

@@ -1377,6 +1377,161 @@ fun tradingStateFor(serverReachable: Boolean, linked: Boolean, address: String?,
     return TradingState.Ready(address)
 }
 
+/**
+ * v1.1.77: one identity source for every screen. The trading
+ * state address wins: Ready and Linked carry it, Unreachable
+ * carries the wallet already linked on this device. The saved
+ * link address is only a fallback when an unreachable check
+ * carries no address. NotLinked is the server saying no wallet
+ * is linked, so a stale saved address must not bring a linked
+ * wallet back on screen. Two fields disagreeing is what sent a
+ * linked wallet into the Choose wallet dialog and the Link
+ * wallet buttons in Daniel's videos.
+ */
+fun knownWalletAddress(state: TradingState, linkedAddress: String?): String? =
+    when (state) {
+        is TradingState.Ready -> state.address.takeIf { it.isNotBlank() }
+        is TradingState.Linked -> state.address.takeIf { it.isNotBlank() }
+        is TradingState.Unreachable ->
+            state.knownAddress?.takeIf { it.isNotBlank() }
+                ?: linkedAddress?.takeIf { it.isNotBlank() }
+        is TradingState.NotLinked -> null
+    }
+
+/** Every place wallet state turns into words or a button. */
+enum class WalletSurface {
+    HOME_HEADER, HOME_BALANCE, REFERRAL, POINTS,
+    TRADE, BASKET, SETTINGS, WALLET_CONNECT
+}
+
+/** What a tap on that surface does. */
+enum class WalletAction {
+    CONNECT, LINK, RELINK, RETRY, OPEN_MENU,
+    TRADE, PLACE, CHOOSE_WALLET, UNAVAILABLE, CONTENT
+}
+
+data class WalletSurfaceDecision(
+    val label: String,
+    val action: WalletAction,
+    val enabled: Boolean = true
+)
+
+/**
+ * v1.1.77: the one state table every surface reads. A wallet
+ * that is known but unreachable reads unavailable with a retry
+ * on Home, Points, Settings, Trade and Basket. It never reads
+ * Link wallet or Finish linking: telling a linked wallet to
+ * link again is wrong and starts a re-link loop. Trade and
+ * Basket retry inside the app, enabled, never the website.
+ */
+fun walletSurfaceDecision(
+    surface: WalletSurface,
+    state: TradingState,
+    linkedAddress: String? = null
+): WalletSurfaceDecision {
+    val known = knownWalletAddress(state, linkedAddress)
+    val unreachableKnown = state is TradingState.Unreachable && known != null
+    return when (surface) {
+        WalletSurface.HOME_HEADER -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision(known ?: "", WalletAction.OPEN_MENU)
+            state is TradingState.Linked ->
+                WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+            unreachableKnown ->
+                WalletSurfaceDecision("Try again", WalletAction.RETRY)
+            else -> WalletSurfaceDecision("Connect", WalletAction.CONNECT)
+        }
+        WalletSurface.HOME_BALANCE -> when {
+            state is TradingState.NotLinked ->
+                WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+            state is TradingState.Linked ->
+                WalletSurfaceDecision("Finish linking", WalletAction.LINK)
+            unreachableKnown ->
+                WalletSurfaceDecision(
+                    "Wallet linked, balance unavailable", WalletAction.RETRY
+                )
+            state is TradingState.Unreachable ->
+                WalletSurfaceDecision("Balance unavailable", WalletAction.RETRY)
+            else ->
+                WalletSurfaceDecision("Balance unavailable", WalletAction.RETRY)
+        }
+        WalletSurface.REFERRAL -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision("", WalletAction.CONTENT)
+            known != null ->
+                WalletSurfaceDecision(
+                    "Referral unavailable. Check your connection.",
+                    WalletAction.RETRY
+                )
+            else -> WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+        }
+        WalletSurface.POINTS -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision("", WalletAction.CONTENT)
+            known != null ->
+                WalletSurfaceDecision("Unavailable", WalletAction.RETRY)
+            else -> WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+        }
+        WalletSurface.TRADE -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision("Buy", WalletAction.TRADE)
+            state is TradingState.NotLinked ->
+                WalletSurfaceDecision("Connect wallet", WalletAction.CONNECT)
+            state is TradingState.Linked ->
+                WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+            else -> WalletSurfaceDecision(
+                "Trading unavailable. Try again", WalletAction.RETRY
+            )
+        }
+        WalletSurface.BASKET -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision("Place", WalletAction.PLACE)
+            state is TradingState.NotLinked ->
+                WalletSurfaceDecision("Connect wallet", WalletAction.CONNECT)
+            state is TradingState.Linked ->
+                WalletSurfaceDecision("Link wallet", WalletAction.LINK)
+            else -> WalletSurfaceDecision(
+                "Trading unavailable. Try again", WalletAction.RETRY
+            )
+        }
+        WalletSurface.SETTINGS -> when {
+            known != null && state is TradingState.Unreachable ->
+                WalletSurfaceDecision(
+                    "Wallet linked. Trading unavailable.", WalletAction.RETRY
+                )
+            known != null ->
+                WalletSurfaceDecision(known, WalletAction.CONTENT)
+            state is TradingState.Unreachable ->
+                WalletSurfaceDecision("Unavailable", WalletAction.RETRY)
+            else -> WalletSurfaceDecision("Not linked", WalletAction.LINK)
+        }
+        WalletSurface.WALLET_CONNECT -> when {
+            state is TradingState.Ready ->
+                WalletSurfaceDecision("", WalletAction.CONTENT)
+            state is TradingState.Linked ->
+                WalletSurfaceDecision("Link wallet", WalletAction.RELINK)
+            unreachableKnown ->
+                WalletSurfaceDecision("Link wallet", WalletAction.RELINK)
+            else ->
+                WalletSurfaceDecision("Choose wallet", WalletAction.CHOOSE_WALLET)
+        }
+    }
+}
+
+/**
+ * v1.1.77: last good money data kept through a failed check is
+ * labelled with when it loaded, in Lagos time. Null when
+ * nothing has loaded yet, so no made-up time shows.
+ */
+fun balanceAsOfText(updatedAtMs: Long?): String? {
+    if (updatedAtMs == null || updatedAtMs <= 0L) return null
+    val time = java.time.Instant.ofEpochMilli(updatedAtMs)
+        .atZone(LAGOS_ZONE).toLocalTime()
+    return "As of " + String.format(
+        java.util.Locale.US, "%02d:%02d", time.hour, time.minute
+    ) + ". May be out of date."
+}
+
 /** One API call outcome: the parsed data, or the server error with its HTTP code. */
 sealed interface ApiResult<out T> {
     data class Success<T>(val data: T) : ApiResult<T>

@@ -154,6 +154,14 @@ import xyz.prognoslabs.app.model.sportsStatusLabel
 import xyz.prognoslabs.app.model.sportsEventVisible
 import xyz.prognoslabs.app.model.sportsEventIsLive
 import xyz.prognoslabs.app.data.cryptoMarkets
+import xyz.prognoslabs.app.data.WalletSurface
+import xyz.prognoslabs.app.data.balanceAsOfText
+import xyz.prognoslabs.app.data.knownWalletAddress
+import xyz.prognoslabs.app.data.marketInWatchlist
+import xyz.prognoslabs.app.data.walletSurfaceDecision
+import xyz.prognoslabs.app.data.watchlistTickerAssets
+import xyz.prognoslabs.app.model.TickerAsset
+import xyz.prognoslabs.app.model.sportsNoPricesLabel
 
 @Composable
 fun SplashScreen() {
@@ -570,6 +578,89 @@ private fun TabScreenHeaderMic(vm: AppViewModel, leadingGap: Boolean = false) {
     // v1.1.65: one mic only, bottom centre. No header mic.
 }
 
+/**
+ * v1.1.77: Edit watchlist. Every coin the ticker offers can
+ * be picked or removed. Picks save on this phone at once and
+ * the Home strip follows them. Plain rows, 48dp taps.
+ */
+@Composable
+fun WatchlistEditDialog(
+    ticker: List<TickerAsset>,
+    selected: List<String>,
+    onToggle: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = appColors()
+    // The dialog shows the saved picks as they are. The strip
+    // falls back to default coins if every pick was dropped.
+    val picked = selected.map { it.trim().uppercase() }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surface,
+        title = {
+            Text(
+                "Edit watchlist",
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                color = c.ink
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Pick the coins on your Home screen.",
+                    fontSize = 13.sp,
+                    color = c.grey
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                ticker.forEach { a ->
+                    val isPicked = a.asset.trim().uppercase() in picked
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { this.selected = isPicked }
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = a.asset
+                            ) { onToggle(a.asset) }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                ASSET_LABELS[a.asset] ?: a.asset,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = c.ink,
+                                maxLines = 1
+                            )
+                            Text(a.asset, fontSize = 12.sp, color = c.grey, maxLines = 1)
+                        }
+                        Text(
+                            if (isPicked) "Picked" else "Add",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isPicked) c.ink else c.grey,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = c.primary,
+                    contentColor = c.onPrimary
+                )
+            ) { Text("Done", fontWeight = FontWeight.Bold) }
+        }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -580,15 +671,17 @@ fun DashboardScreen(
     onOpenSettings: () -> Unit,
     onOpenWallet: () -> Unit = {},
     onOpenTokens: () -> Unit = {},
-    onOpenWatchlist: () -> Unit = {}
+    onOpenCryptoAsset: (String) -> Unit = {}
 ) {
     val c = appColors()
     val home by vm.home.collectAsState()
     val auth by vm.auth.collectAsState()
     val dark by vm.darkMode.collectAsState()
     val alertsOn by vm.alertsEnabled.collectAsState()
-    val watchIds by vm.watchlist.ids.collectAsState(initial = emptySet())
+    val watchAssets by vm.watchlistAssets.collectAsState()
+    var showWatchlistEdit by remember { mutableStateOf(false) }
     val balance by vm.balance.collectAsState()
+    val balanceUpdatedAtMs by vm.balanceUpdatedAtMs.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
     val pointsState by vm.points.collectAsState()
     val basket by vm.sportsBasket.collectAsState()
@@ -606,12 +699,12 @@ fun DashboardScreen(
     val hasAlerts = alertsOn && home.flags.isNotEmpty()
     val tickerChg = remember(home.ticker) { home.ticker.mapNotNull { a -> a.chg24?.let { a.asset to it } }.toMap() }
     val balanceText = balance?.let { fmtMoney(it, currency, rates) }
-    val balanceFallback = when (tradingState) {
-        is TradingState.NotLinked -> "Link wallet"
-        is TradingState.Linked -> "Finish linking"
-        is TradingState.Unreachable -> "Balance unavailable"
-        is TradingState.Ready -> "Balance unavailable"
-    }
+    // v1.1.77: one state table. Unreachable with a known
+    // wallet reads wallet linked, balance unavailable, with a
+    // retry. Never Connect, Link wallet or Finish linking.
+    val balanceFallback = walletSurfaceDecision(
+        WalletSurface.HOME_BALANCE, tradingState, link.linkedAddress
+    ).label
     LaunchedEffect(Unit) { vm.onDashboardEntered() }
     val sportsState by vm.sports.collectAsState()
     // v1.1.67: sports detail is its own full screen. It used to render
@@ -700,6 +793,7 @@ fun DashboardScreen(
                         if (!tradingDataLoaded) "— USDT" else balanceText ?: if (tradingState is TradingState.NotLinked) "— USDT" else balanceFallback,
                         // Fit 320dp: long balances step down, never ellipsis money.
                         fontSize = when {
+                            balanceText == null && balanceFallback.length > 22 -> 20.sp
                             balanceText == null -> 30.sp
                             balanceText.length <= 11 -> 40.sp
                             balanceText.length <= 14 -> 30.sp
@@ -720,6 +814,32 @@ fun DashboardScreen(
                         Row(modifier = Modifier.fillMaxWidth()) {
                             Text(vaultBalance?.let { "Vault " + fmtMoney(it, currency, rates) } ?: "", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             if (pointsTotal != null) Text("Points $pointsTotal", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                        }
+                    }
+                    if (
+                        (tradingState is TradingState.Unreachable ||
+                            tradingState is TradingState.Linked) &&
+                        tradingDataLoaded
+                    ) {
+                        // v1.1.77: kept balance is labelled with
+                        // when it loaded. Try again retries in
+                        // the app, past the throttle.
+                        val asOf = if (balanceText != null) {
+                            balanceAsOfText(balanceUpdatedAtMs)
+                        } else {
+                            null
+                        }
+                        if (asOf != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(asOf, fontSize = 13.sp, color = c.headerGrey)
+                        }
+                        if (tradingState is TradingState.Unreachable) {
+                            TextAction(
+                                "Try again",
+                                onClick = { vm.retryTrading() },
+                                color = Color.White,
+                                center = false
+                            )
                         }
                     }
                 }
@@ -761,36 +881,59 @@ fun DashboardScreen(
                     Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = c.grey, modifier = Modifier.size(20.dp))
                 }
             }
-            // v1.1.70 B3: watchlist strip, real ticker prices only.
+            // v1.1.77: watchlist strip is the coins the person
+            // picked, priced from the ticker. Edit opens the
+            // coin picker. A card tap opens Crypto filtered to
+            // that coin. It never opens one guessed market.
             if (home.ticker.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("Watchlist", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, modifier = Modifier.weight(1f))
                     Text("Edit", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.grey,
-                        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Watchlist") { onOpenWatchlist() }.padding(top = 14.dp))
+                        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Edit watchlist") { showWatchlistEdit = true }.padding(top = 14.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    home.ticker.take(3).forEach { a ->
-                        Card(
-                            modifier = Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = a.asset) { onBrowseMarkets() },
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = c.surface),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
-                        ) {
-                            // v1.1.74: watchlist card text centred
-                            // (Daniel: BTC sat left, centre it).
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, textAlign = TextAlign.Center)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(fmtTickerPrice(a.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                ChangePill(a.chg24)
+                val stripCoins = watchlistTickerAssets(watchAssets, home.ticker)
+                if (stripCoins.isEmpty()) {
+                    Text(
+                        "No coins picked. Tap Edit to add coins.",
+                        fontSize = 14.sp, color = c.grey
+                    )
+                } else {
+                    stripCoins.chunked(3).forEach { rowCoins ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowCoins.forEach { a ->
+                                Card(
+                                    modifier = Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = a.asset) { onOpenCryptoAsset(a.asset) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    colors = CardDefaults.cardColors(containerColor = c.surface),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, c.border)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(a.asset, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = c.ink, maxLines = 1, textAlign = TextAlign.Center)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(fmtTickerPrice(a.price), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        ChangePill(a.chg24)
+                                    }
+                                }
+                            }
+                            repeat(3 - rowCoins.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
+                }
+                if (showWatchlistEdit) {
+                    WatchlistEditDialog(
+                        ticker = home.ticker,
+                        selected = watchAssets,
+                        onToggle = { vm.toggleWatchAsset(it) },
+                        onDismiss = { showWatchlistEdit = false }
+                    )
                 }
             }
             if (positions.isNotEmpty()) {
@@ -835,8 +978,8 @@ fun DashboardScreen(
                     cryptoMarkets(home.markets, nowMinute * 60).forEach { m -> key(m.id) {
                         MarketRow(
                             market = m,
-                            starred = watchIds.contains(m.id),
-                            onStar = { vm.toggleWatch(m.id) },
+                            starred = marketInWatchlist(m, watchAssets),
+                            onStar = { vm.toggleWatch(m) },
                             onClick = { onOpenMarket(m.id) },
                             chg24 = tickerChg[m.asset]
                         )
@@ -1285,7 +1428,9 @@ fun MarketsScreen(
     // every market row, which never used it, so the whole list
     // recomposed every second for nothing. Rows now read the
     // per-minute clock only where a time is shown.
-    val watchIds by vm.watchlist.ids.collectAsState(initial = emptySet())
+    val watchAssets by vm.watchlistAssets.collectAsState()
+    val cryptoAssetFilter by vm.cryptoAssetFilter.collectAsState()
+    var showWatchlistEdit by remember { mutableStateOf(false) }
     // v1.1.52: the per-minute clock drives the freshness line.
     val nowMinute by vm.nowMinute.collectAsState()
     var query by remember { mutableStateOf("") }
@@ -1295,6 +1440,18 @@ fun MarketsScreen(
     var tabIdx by remember { mutableStateOf(0) }
     var shown by remember { mutableStateOf(PAGE_SIZE) }
     LaunchedEffect(query, filter, sector) { shown = PAGE_SIZE }
+    // v1.1.77: a Home watchlist card tap lands here filtered
+    // to that coin. Open markets only, soonest ending first,
+    // from the crypto list order. No guessed single market.
+    LaunchedEffect(cryptoAssetFilter) {
+        val asset = cryptoAssetFilter
+        if (asset != null) {
+            sector = asset
+            filter = MarketFilter.ALL
+            tabIdx = 0
+            query = ""
+        }
+    }
     // "See all" on the dashboard watchlist lands here with the
     // Watchlist tab picked.
     LaunchedEffect(initialTab) {
@@ -1327,9 +1484,9 @@ fun MarketsScreen(
     // is always ordered by what ends soonest. v7 added a sort dropdown
     // the preview does not have, and a "Markets" title row, a refresh icon
     // and a scrolling ticker strip it does not have either. All gone.
-    val visible = remember(cryptoHome, query, filter, sector, watchIds, tickerChg) {
+    val visible = remember(cryptoHome, query, filter, sector, watchAssets, tickerChg) {
         xyz.prognoslabs.app.data.sortMarkets(
-            filterMarkets(cryptoHome, query, filter, sector, watchIds, tickerChg),
+            filterMarkets(cryptoHome, query, filter, sector, watchAssets.toSet(), tickerChg),
             if (filter == MarketFilter.ENDING_SOON) {
                 xyz.prognoslabs.app.data.MarketSort.ENDING_SOON
             } else {
@@ -1338,7 +1495,13 @@ fun MarketsScreen(
         )
     }
     val displayed = remember(visible, shown) { pageMarkets(visible, shown) }
-    val sectorLabel = if (sector == "all") "All assets" else sectors.find { it.first == sector }?.second ?: "All assets"
+    val sectorLabel = if (sector == "all") {
+        "All assets"
+    } else {
+        sectors.find { it.first == sector }?.second
+            ?: ASSET_LABELS[sector]
+            ?: sector
+    }
 
     val sportsState by vm.sports.collectAsState()
     if (category == MarketCategory.SPORTS && sportsState.selected != null) {
@@ -1474,12 +1637,22 @@ fun MarketsScreen(
                         DropdownMenu(expanded = sectorMenu, onDismissRequest = { sectorMenu = false }) {
                             DropdownMenuItem(
                                 text = { Text("All assets (${marketCountText(cryptoHome.size)})") },
-                                onClick = { sector = "all"; sectorMenu = false }
+                                onClick = {
+                                    sector = "all"
+                                    vm.clearCryptoAssetFilter()
+                                    sectorMenu = false
+                                }
                             )
                             for ((key, label, n) in sectors) {
                                 DropdownMenuItem(
                                     text = { Text("$label (${marketCountText(n)})") },
-                                    onClick = { sector = key; sectorMenu = false }
+                                    onClick = {
+                                        sector = key
+                                        if (key != cryptoAssetFilter) {
+                                            vm.clearCryptoAssetFilter()
+                                        }
+                                        sectorMenu = false
+                                    }
                                 )
                             }
                         }
@@ -1519,18 +1692,42 @@ fun MarketsScreen(
             if (displayed.isEmpty()) {
                 Column {
                     Spacer(modifier = Modifier.height(24.dp))
-                    DesignedEmptyState(
-                        Icons.Filled.Search,
-                        "No markets match",
-                        "Try a different search or filter."
-                    )
+                    when {
+                        // v1.1.77: the Watchlist tab follows the
+                        // picked coins. Empty means no live
+                        // market for them right now, with Edit
+                        // to change the coins. Never a bare
+                        // No markets match beside a full strip.
+                        filter == MarketFilter.WATCHLIST -> DesignedEmptyState(
+                            Icons.Outlined.StarOutline,
+                            "No markets yet",
+                            "No live markets for your coins right now.",
+                            actionLabel = "Edit",
+                            onAction = { showWatchlistEdit = true }
+                        )
+                        sector != "all" && query.isBlank() -> DesignedEmptyState(
+                            Icons.Filled.Search,
+                            "No markets yet",
+                            "No live $sectorLabel markets right now.",
+                            actionLabel = "All assets",
+                            onAction = {
+                                sector = "all"
+                                vm.clearCryptoAssetFilter()
+                            }
+                        )
+                        else -> DesignedEmptyState(
+                            Icons.Filled.Search,
+                            "No markets match",
+                            "Try a different search or filter."
+                        )
+                    }
                 }
             } else {
                 displayed.forEach { m -> key(m.id) {
                     MarketRow(
                         market = m,
-                        starred = watchIds.contains(m.id),
-                        onStar = { vm.toggleWatch(m.id) },
+                        starred = marketInWatchlist(m, watchAssets),
+                        onStar = { vm.toggleWatch(m) },
                         onClick = { onOpenMarket(m.id) },
                         chg24 = tickerChg[m.asset]
                     )
@@ -1564,6 +1761,14 @@ fun MarketsScreen(
             }
             Spacer(modifier = Modifier.height(24.dp))
         }
+    }
+    if (showWatchlistEdit) {
+        WatchlistEditDialog(
+            ticker = home.ticker,
+            selected = watchAssets,
+            onToggle = { vm.toggleWatchAsset(it) },
+            onDismiss = { showWatchlistEdit = false }
+        )
     }
     }
 }
@@ -1907,8 +2112,7 @@ fun ProfilePointsSection(state: PointsUiState, onRetry: () -> Unit) {
     val c = appColors()
     val total = when (state) {
         is PointsUiState.Content -> state.data.pointsTotal.toString()
-        is PointsUiState.Loading -> "-"
-        else -> "0"
+        else -> "-"
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1934,7 +2138,18 @@ fun ProfilePointsSection(state: PointsUiState, onRetry: () -> Unit) {
             }
             if (state is PointsUiState.Error) {
                 Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Points unavailable. Check your connection.",
+                    fontSize = 14.sp, color = c.grey
+                )
                 TextAction("Try again", onClick = onRetry, center = false)
+            }
+            if (state is PointsUiState.NotLinked) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Link a wallet to earn points.",
+                    fontSize = 14.sp, color = c.grey
+                )
             }
         }
     }
@@ -1952,6 +2167,7 @@ fun SettingsScreen(
     val dark by vm.darkMode.collectAsState()
     val alertsOn by vm.alertsEnabled.collectAsState()
     val link by vm.link.collectAsState()
+    val tradingState by vm.tradingState.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val defaultAmount by vm.defaultTradeAmount.collectAsState()
     val feedbackOptIn by vm.voiceFeedbackOptIn.collectAsState()
@@ -2043,18 +2259,37 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
         // not large menu blocks. One row open at a time.
         SectionHeader("Account")
         Spacer(modifier = Modifier.height(8.dp))
-        val linkedShort = link.linkedAddress?.let {
+        // v1.1.77: known address first, saved link address
+        // only as fallback. Unreachable with a known wallet
+        // shows the address, never Not linked.
+        val knownAddress = knownWalletAddress(tradingState, link.linkedAddress)
+        val linkedShort = knownAddress?.let {
             if (it.length > 12) it.take(6) + "..." + it.takeLast(4) else it
         }
+        val settingsDecision = walletSurfaceDecision(
+            WalletSurface.SETTINGS, tradingState, link.linkedAddress
+        )
         SettingsDropDownRow(
             row = SettingsRowId.WALLET,
-            summary = linkedShort ?: "Not linked",
+            summary = linkedShort ?: settingsDecision.label,
             expanded = expandedRow == SettingsRowId.WALLET,
             onToggle = { expandedRow = if (expandedRow == SettingsRowId.WALLET) null else SettingsRowId.WALLET }
         ) {
-            if (link.linkedAddress != null) {
+            if (knownAddress != null) {
                 Text("Linked wallet", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = c.ink)
-                LinkedWalletRow(link.linkedAddress!!)
+                LinkedWalletRow(knownAddress)
+                if (tradingState is TradingState.Unreachable) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "Wallet linked. Trading unavailable. Check your connection and try again.",
+                        fontSize = 13.sp, color = c.grey
+                    )
+                    TextAction(
+                        "Try again",
+                        onClick = { vm.retryTrading() },
+                        center = false
+                    )
+                }
                 Spacer(modifier = Modifier.height(12.dp))
             }
             if (link.setupNeeded) {
@@ -2094,7 +2329,7 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
             // v1.1.32: the wallet the app is waiting to verify, and the
             // link itself. The user opens it or copies it into their
             // own wallet browser; the app never opens a wallet.
-            if (link.pendingAddress != null && link.linkedAddress == null) {
+            if (link.pendingAddress != null && knownAddress == null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     "Waiting to verify: " + link.pendingAddress!!.let {
@@ -2151,7 +2386,7 @@ ReferralCard(state = referral, onRetry = { vm.retryLeaderboardAndPoints() }, onC
             ) {
                 BusyButtonContent(
                     link.checking,
-                    if (link.linkedAddress != null) "Change wallet" else "Link wallet",
+                    if (knownAddress != null) "Change wallet" else "Link wallet",
                     "Linking...",
                     c.onPrimary
                 )
@@ -2793,6 +3028,7 @@ fun SportsSection(vm: AppViewModel) {
             event = selected,
             markets = sports.markets,
             loading = sports.marketsLoading,
+            marketsError = sports.marketsError,
             onBack = { vm.closeSportsEvent() }
         )
         return
@@ -2898,7 +3134,12 @@ fun SportsSection(vm: AppViewModel) {
                         Text(heading, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
                             modifier = Modifier.padding(top = 6.dp))
                     }
-                    SportsEventCard(event) { vm.openSportsEvent(event) }
+                    SportsEventCard(
+                        event,
+                        noPricesLabel = sportsNoPricesLabel(
+                            event, sports.pricedByEventId, nowSec
+                        )
+                    ) { vm.openSportsEvent(event) }
                 } }
                 if (shown.size > shownCount) {
                     OutlinedButton(
@@ -2916,7 +3157,11 @@ fun SportsSection(vm: AppViewModel) {
 }
 
 @Composable
-fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
+fun SportsEventCard(
+    event: SportsEvent,
+    noPricesLabel: String? = null,
+    onClick: () -> Unit
+) {
     val c = appColors()
     val nowSec = System.currentTimeMillis() / 1000
     val live = sportsEventIsLive(event, nowSec)
@@ -2944,7 +3189,15 @@ fun SportsEventCard(event: SportsEvent, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 if (live) {
-                    Text("Live", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = c.live, maxLines = 1, softWrap = false)
+                    // v1.1.77: checked live event with no priced
+                    // market says so on the card.
+                    Text(
+                        noPricesLabel ?: "Live",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (noPricesLabel != null) c.grey else c.live,
+                        maxLines = 1, softWrap = false
+                    )
                 } else {
                     Text(startText ?: status ?: "", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.grey, maxLines = 1)
                 }
@@ -3406,7 +3659,9 @@ fun MarketDetailScreen(vm: AppViewModel, marketId: String, onBack: () -> Unit, o
                     tradingReady -> vm.requestTappedOrder(market.id, tokenId, selectedSide, amount)
                     tradingState is TradingState.NotLinked -> vm.requestWalletConnect("trade")
                     tradingState is TradingState.Linked -> vm.requestWalletConnect("trade")
-                    else -> vm.refreshAll()
+                    // v1.1.77: unreachable retries in the app,
+                    // past the throttle. Never the website.
+                    else -> vm.retryTrading()
                 }
             },
             enabled = tradingOpen && !tradeBusy && (!tradingReady || amountError == null),
@@ -3471,6 +3726,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
     val balance by vm.balance.collectAsState()
     val vaultBalance by vm.vaultBalance.collectAsState()
     val tradingDataLoaded by vm.tradingDataLoaded.collectAsState()
+    val balanceUpdatedAtMs by vm.balanceUpdatedAtMs.collectAsState()
     val currency by vm.displayCurrency.collectAsState()
     val rates by vm.rates.collectAsState()
     var showVaultInfo by remember { mutableStateOf(false) }
@@ -3508,7 +3764,15 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
             Spacer(modifier = Modifier.height(16.dp))
             BalanceCard(
                 title = "TOTAL BALANCE",
-                note = null,
+                note = if (
+                    (tradingState is TradingState.Unreachable ||
+                        tradingState is TradingState.Linked) &&
+                    balanceText != null
+                ) {
+                    balanceAsOfText(balanceUpdatedAtMs)
+                } else {
+                    null
+                },
                 showButtons = false,
                 balanceText = balanceText,
                 balanceLoading = !tradingDataLoaded,
@@ -3556,9 +3820,12 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    if (link.linkedAddress != null && tradingState !is TradingState.NotLinked) {
+                    val knownAddress = knownWalletAddress(
+                        tradingState, link.linkedAddress
+                    )
+                    if (knownAddress != null) {
                         Text("Wallet linked", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = c.ink)
-                        LinkedWalletRow(link.linkedAddress!!)
+                        LinkedWalletRow(knownAddress)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             when (tradingState) {
@@ -3666,7 +3933,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                                 fontSize = 14.sp
                             )
                         }
-                        if (link.pendingAddress != null && link.linkedAddress == null) {
+                        if (link.pendingAddress != null && knownAddress == null) {
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 "Waiting to verify: " + link.pendingAddress!!.let {
