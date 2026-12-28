@@ -200,10 +200,18 @@ fun sportsDetailEmptyText(markets: List<SportsMarket>): String = when {
 }
 
 
-/** Logo URLs load only from the feed image host, https only. */
+/** Crest loads go through our same-origin proxy. Direct feed-host
+ * loads are blocked on web by CSP and unreliable in app. */
 fun sportsLogoAllowed(url: String?): Boolean {
     val u = url?.trim().orEmpty()
-    return u.startsWith("https://gimg2.staticimgs.com/")
+    return u.startsWith("https://prognoslabs.xyz/api.php?action=team_logo&url=")
+}
+
+fun sportsLogoProxy(url: String?): String {
+    val u = url?.trim().orEmpty()
+    if (!u.startsWith("https://gimg2.staticimgs.com/prediction/event/poly-image/prod/")) return ""
+    return "https://prognoslabs.xyz/api.php?action=team_logo&url=" +
+        java.net.URLEncoder.encode(u, "UTF-8")
 }
 
 internal fun sportsSearchNorm(v: String): String =
@@ -243,7 +251,7 @@ fun SportsEventDto.toSportsEvent(): SportsEvent? {
             name = name,
             alias = sportsText(t.alias),
             abbr = sportsText(t.abbreviation),
-            logo = t.logo?.trim()?.takeIf { sportsLogoAllowed(it) } ?: ""
+            logo = sportsLogoProxy(t.logo)
         )
     }
     val names = teamsUi.map { it.name }

@@ -13,7 +13,7 @@ import xyz.prognoslabs.app.model.sportsEventsFromJson
 import xyz.prognoslabs.app.model.sportsLogoAllowed
 import xyz.prognoslabs.app.model.toSportsEvent
 
-/** v1.1.79 sports logos and findability, live Dec 29 shape. */
+/** v1.1.80 sports logos and findability, live Dec 29 shape. */
 class V1179Test {
     private fun mainFile(p: String): String {
         val r = listOf(File("src/main"), File("app/src/main"), File("android-app/app/src/main"))
@@ -56,7 +56,8 @@ class V1179Test {
     }
 
     @Test fun logoHostAllowlistAndBlankFallback() {
-        assertTrue(sportsLogoAllowed("https://gimg2.staticimgs.com/x.png"))
+        assertTrue(sportsLogoAllowed("https://prognoslabs.xyz/api.php?action=team_logo&url=x"))
+        assertFalse(sportsLogoAllowed("https://gimg2.staticimgs.com/x.png"))
         assertFalse(sportsLogoAllowed("http://gimg2.staticimgs.com/x.png"))
         assertFalse(sportsLogoAllowed("https://example.com/x.png"))
         assertFalse(sportsLogoAllowed(""))
@@ -86,7 +87,7 @@ class V1179Test {
     }
 
     @Test fun versionPins() {
-        assertEquals("1.1.79", BuildConfig.VERSION_NAME)
-        assertEquals(89, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.80", BuildConfig.VERSION_NAME)
+        assertEquals(90, BuildConfig.VERSION_CODE)
     }
 }

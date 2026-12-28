@@ -148,8 +148,12 @@ fun SportsDetail(
                             )
                         }
                         if (index == 0) {
-                            Text("vs", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = c.grey,
-                                modifier = Modifier.padding(start = 50.dp, top = 4.dp, bottom = 4.dp))
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+                                Text("VS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = c.grey2, maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 10.dp))
+                                Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
+                            }
                         }
                     }
                 } else {

@@ -3213,7 +3213,7 @@ fun SportsEventCard(
                 if (index > 0) {
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
-                        Text("VS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = c.grey2,
+                        Text("VS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = c.grey2, maxLines = 1,
                             modifier = Modifier.padding(horizontal = 10.dp))
                         Box(modifier = Modifier.weight(1f).height(1.dp).background(c.border))
                     }

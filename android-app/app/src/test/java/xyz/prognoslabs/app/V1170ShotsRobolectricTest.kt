@@ -150,7 +150,7 @@ class V1170ShotsRobolectricTest {
     private fun market(): Market {
         // Live shape, read at seed time: a 5 minute window that
         // started 60s ago and ends in 240s. The old fixture ended
-        // in 3600s, so v1.1.79 correctly derived a future window
+        // in 3600s, so v1.1.80 correctly derived a future window
         // start, read it as upcoming, and hid it from live Crypto
         // (CI350 timeout waiting for the row). Server state,
         // window_start and accepting_orders pin the open window.
