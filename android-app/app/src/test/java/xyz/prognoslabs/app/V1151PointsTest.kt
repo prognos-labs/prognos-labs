@@ -61,8 +61,8 @@ class V1151PointsTest {
 
     @Test
     fun versionIs1151() {
-        assertEquals(85, BuildConfig.VERSION_CODE)
-        assertEquals("1.1.75", BuildConfig.VERSION_NAME)
+        assertEquals(86, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.76", BuildConfig.VERSION_NAME)
     }
 
     @Test

@@ -49,6 +49,11 @@ import xyz.prognoslabs.app.model.shortWalletAddress
 fun headerWalletState(state: TradingState): HeaderWalletState = when (state) {
     is TradingState.Ready -> HeaderWalletState.Linked
     is TradingState.Linked -> HeaderWalletState.ConnectedUnlinked
+    // v1.1.76: a linked wallet stays linked on screen when one
+    // check fails. Connect here read as never linked.
+    is TradingState.Unreachable ->
+        if (state.knownAddress.isNullOrBlank()) HeaderWalletState.Disconnected
+        else HeaderWalletState.ConnectedUnlinked
     else -> HeaderWalletState.Disconnected
 }
 
@@ -81,8 +86,10 @@ fun WalletHeaderChip(
     val address = when (tradingState) {
         is TradingState.Ready -> tradingState.address
         is TradingState.Linked -> tradingState.address
+        is TradingState.Unreachable -> tradingState.knownAddress
         else -> null
     }
+    val offlineLinked = tradingState is TradingState.Unreachable && !address.isNullOrBlank()
     var menuOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = menuOpen) { menuOpen = false }
     Box(modifier = modifier) {
@@ -92,8 +99,9 @@ fun WalletHeaderChip(
                 .background(Color(0xFF222222), RoundedCornerShape(999.dp))
                 .border(1.dp, Color(0xFF444444), RoundedCornerShape(999.dp))
                 .clickable {
-                    when (walletState) {
-                        HeaderWalletState.Linked -> menuOpen = !menuOpen
+                    when {
+                        walletState == HeaderWalletState.Linked -> menuOpen = !menuOpen
+                        offlineLinked -> vm.retryTrading()
                         else -> vm.requestWalletConnect()
                     }
                 }
@@ -112,7 +120,7 @@ fun WalletHeaderChip(
                 }
                 HeaderWalletState.ConnectedUnlinked -> Column {
                     Text(shortWalletAddress(address ?: ""), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Link wallet", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (offlineLinked) "Try again" else "Link wallet", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 HeaderWalletState.Linked -> Column {
                     Text(shortWalletAddress(address ?: ""), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

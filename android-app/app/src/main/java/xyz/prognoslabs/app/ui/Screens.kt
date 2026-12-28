@@ -3486,7 +3486,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
     val balanceFallback = when (tradingState) {
         is TradingState.NotLinked -> "Link a wallet to see your balance"
         is TradingState.Linked -> "Finish linking to see your balance"
-        is TradingState.Unreachable -> "Balance unavailable. Check your connection."
+        is TradingState.Unreachable -> if (tradingState.knownAddress.isNullOrBlank()) "Balance unavailable. Check your connection." else "Wallet linked. Balance unavailable. Tap Try again below."
         is TradingState.Ready -> "Balance could not be loaded."
     }
     WalletBackground {
@@ -3544,7 +3544,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
             WalletPositionsSection(vm, onBrowseMarkets)
             Spacer(modifier = Modifier.height(SectionGap))
             val referralState by vm.referral.collectAsState()
-            ReferralCard(state = referralState, onRetry = { vm.refreshAll() }, onConnect = { vm.requestWalletConnect("referral") })
+            ReferralCard(state = referralState, onRetry = { vm.retryTrading() }, onConnect = { vm.requestWalletConnect("referral") })
             Spacer(modifier = Modifier.height(SectionGap))
             SectionHeader("Wallet link")
             Spacer(modifier = Modifier.height(8.dp))
@@ -3637,7 +3637,7 @@ fun WalletScreen(vm: AppViewModel, onBrowseMarkets: () -> Unit = {}) {
                         if (tradingState is TradingState.Unreachable) {
                             Spacer(modifier = Modifier.height(12.dp))
                             OutlinedButton(
-                                onClick = { vm.refreshAll() },
+                                onClick = { vm.retryTrading() },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = c.ink)

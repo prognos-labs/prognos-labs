@@ -1355,8 +1355,10 @@ fun tradingSinceText(createdAtEpochSec: Long?): String? {
  * 5xx: the app cannot tell those apart and must not guess.
  */
 sealed class TradingState {
-    /** api.php cannot be reached, or it answered 401/403/5xx. */
-    object Unreachable : TradingState()
+    /** api.php cannot be reached, or it answered 401/403/5xx.
+     * knownAddress is the wallet already linked on this device,
+     * so one failed check never erases a linked identity. */
+    data class Unreachable(val knownAddress: String? = null) : TradingState()
 
     /** Reachable, but no wallet is linked on this device yet. */
     object NotLinked : TradingState()
@@ -1369,7 +1371,7 @@ sealed class TradingState {
 }
 
 fun tradingStateFor(serverReachable: Boolean, linked: Boolean, address: String?, hasSession: Boolean): TradingState {
-    if (!serverReachable) return TradingState.Unreachable
+    if (!serverReachable) return TradingState.Unreachable(address?.takeIf { it.isNotBlank() })
     if (!linked || address.isNullOrBlank()) return TradingState.NotLinked
     if (!hasSession) return TradingState.Linked(address)
     return TradingState.Ready(address)
@@ -1417,7 +1419,7 @@ class TradingRepository(
         if (address.isNullOrBlank()) return tradingStateFor(serverReachable, false, null, false)
         return try {
             val r = api.linkStatus(address = address)
-            if (!r.isSuccessful) return TradingState.Unreachable
+            if (!r.isSuccessful) return TradingState.Unreachable(address)
             val linked = r.body()?.linked == true
             var hasSession = tokens?.tradingSession?.isNotBlank() == true
             if (hasSession && sessionStatusCode(address, tokens.tradingSession ?: "") == 403) {
@@ -1428,7 +1430,7 @@ class TradingRepository(
             }
             tradingStateFor(serverReachable, linked, address, hasSession)
         } catch (e: Exception) {
-            TradingState.Unreachable
+            TradingState.Unreachable(address)
         }
     }
 

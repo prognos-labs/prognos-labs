@@ -11,8 +11,8 @@ class V1173Test {
         return r.map { File(it, p) }.first { it.exists() }.readText()
     }
     @Test fun version() {
-        assertEquals("1.1.75", BuildConfig.VERSION_NAME)
-        assertEquals(85, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.76", BuildConfig.VERSION_NAME)
+        assertEquals(86, BuildConfig.VERSION_CODE)
     }
     @Test fun customSchemeReturnAccepted() {
         // The linked page inside a wallet browser opens this URL.

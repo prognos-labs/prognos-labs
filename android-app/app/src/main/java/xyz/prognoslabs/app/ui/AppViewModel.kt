@@ -929,7 +929,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val changePasswordDone: StateFlow<Boolean> = _changePasswordDone.asStateFlow()
 
     /** Trading availability: locked until the server says otherwise. */
-    private val _tradingState = MutableStateFlow<TradingState>(TradingState.Unreachable)
+    private val _tradingState = MutableStateFlow<TradingState>(TradingState.Unreachable(tokens.linkedWallet))
     val tradingState: StateFlow<TradingState> = _tradingState.asStateFlow()
 
     /** Trading balance in USDT when trading is ready, null otherwise. */
@@ -1369,7 +1369,7 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
             _vaultBalance.value = null
             _positions.value = emptyList()
             _orders.value = emptyList()
-            _tradingState.value = TradingState.Unreachable
+            _tradingState.value = TradingState.Unreachable()
             _tradingDataLoaded.value = false
             _link.value = WalletLinkState()
             // v1.1.51: points belong to the signed-in wallet, so
@@ -1760,6 +1760,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     private var balanceUpdatedAtMs = 0L
     private var tickerUpdatedAtMs = 0L
 
+    /** Try again means now: force the trading check past the
+     * 60s throttle, then refresh the rest. v1.1.76: Try again
+     * called refreshAll, which throttled the check it promised. */
+    fun retryTrading() {
+        refreshTrading(force = true)
+        refreshAll()
+    }
+
     fun refreshTrading(force: Boolean = false) {
         if (!force) {
             val now = System.currentTimeMillis()
@@ -1874,7 +1882,14 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
                         _points.value = PointsUiState.NotLinked
                     }
                     if (_referral.value !is ReferralUiState.Content) {
-                        _referral.value = ReferralUiState.NotLinked
+                        // v1.1.76: wallet already linked on this
+                        // device. Referral Link wallet read as
+                        // never linked; unavailable is the truth.
+                        _referral.value = if (address == null) {
+                            ReferralUiState.NotLinked
+                        } else {
+                            ReferralUiState.Error
+                        }
                     }
                 } else {
                     val pts = pointsJob.await()
@@ -4204,6 +4219,15 @@ private fun restartListening() {
             startWalletConnect(pendingAction, basketAmount)
             return
         }
+        // v1.1.76: wallet already linked on this device but the
+        // last check failed. No Choose wallet dialog; relink
+        // directly so a fresh session can land.
+        val known = (_tradingState.value as? TradingState.Unreachable)?.knownAddress
+            ?: tokens.linkedWallet
+        if (!known.isNullOrBlank() && _tradingState.value !is TradingState.Ready) {
+            startWalletConnect(pendingAction, basketAmount)
+            return
+        }
         // v1.1.65: no wallet yet, show the choice first.
         // Create wallet is embedded and not live yet.
         if (_tradingState.value !is TradingState.Ready) {
@@ -4237,7 +4261,23 @@ private fun restartListening() {
                 _link.value = _link.value.copy(address = state.address)
                 startWalletLink(openAtOnce = true)
             }
-            else -> {
+            is TradingState.Unreachable -> {
+                val known = state.knownAddress ?: tokens.linkedWallet
+                if (!known.isNullOrBlank()) {
+                    pendingAfterLink = pendingAction
+                    pendingBasketAmount = basketAmount
+                    tokens.pendingLinkAddress = known
+                    _link.value = _link.value.copy(address = known)
+                    startWalletLink(openAtOnce = true)
+                } else {
+                    startFreshWalletConnect(pendingAction, basketAmount)
+                }
+            }
+            else -> startFreshWalletConnect(pendingAction, basketAmount)
+        }
+    }
+
+    private fun startFreshWalletConnect(pendingAction: String?, basketAmount: String?) {
                 pendingAfterLink = pendingAction
                 pendingBasketAmount = basketAmount
                 viewModelScope.launch {
@@ -4264,8 +4304,6 @@ private fun restartListening() {
                     _link.value = _link.value.copy(linkUrl = url, message = null, isError = false)
                     _openBrowser.emit(url)
                 }
-            }
-        }
     }
 
     /** Continues the money flow that asked for a wallet. */

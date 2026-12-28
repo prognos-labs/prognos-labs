@@ -55,7 +55,11 @@ fun ReferralCard(state: ReferralUiState, onRetry: () -> Unit, onConnect: () -> U
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary)
                 ) { Text("Link wallet", fontWeight = FontWeight.Bold) }
-                is ReferralUiState.Error -> TextAction("Try again", onClick = onRetry, center = false)
+                is ReferralUiState.Error -> Column {
+                    Text("Referral unavailable. Check your connection.", fontSize = 14.sp, color = c.grey)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextAction("Try again", onClick = onRetry, center = false)
+                }
                 is ReferralUiState.Content -> {
                     Text(state.data.link, fontSize = 13.sp, fontFamily = PrognosMonoFamily, color = c.ink)
                     Spacer(modifier = Modifier.height(12.dp))
