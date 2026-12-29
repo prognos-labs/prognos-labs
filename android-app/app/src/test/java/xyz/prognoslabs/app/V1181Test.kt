@@ -1,0 +1,62 @@
+package xyz.prognoslabs.app
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import xyz.prognoslabs.app.model.SportsEventDto
+import xyz.prognoslabs.app.model.SportsTeamDto
+import xyz.prognoslabs.app.model.endlessShown
+import xyz.prognoslabs.app.model.sportsLogoProxy
+import xyz.prognoslabs.app.model.toSportsEvent
+
+/** v1.1.81 link claim, endless lists, logo coverage. */
+class V1181Test {
+    private fun mainFile(p: String): String {
+        val r = listOf(File("src/main"), File("app/src/main"), File("android-app/app/src/main"))
+        return r.map { File(it, p) }.first { it.exists() }.readText()
+    }
+
+    @Test fun versionIs1181Code91() {
+        assertEquals("1.1.81", BuildConfig.VERSION_NAME)
+        assertEquals(91, BuildConfig.VERSION_CODE)
+    }
+
+    @Test fun linkClaimPollWired() {
+        val api = mainFile("java/xyz/prognoslabs/app/data/TradingApi.kt")
+        val vm = mainFile("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
+        assertTrue(api.contains("\"link_claim\""))
+        assertTrue(api.contains("claimLinkSession"))
+        assertTrue(vm.contains("fun pollLinkClaim()"))
+        assertTrue(vm.contains("finishWalletLink(address, session)"))
+    }
+
+    @Test fun noShowMoreButton() {
+        val screens = mainFile("java/xyz/prognoslabs/app/ui/Screens.kt")
+        assertFalse(screens.contains("Text(\"Show more\""))
+        assertFalse(screens.contains("\"Show more ("))
+        assertTrue(screens.contains("endlessShown"))
+    }
+
+    @Test fun endlessShownCapsAtTotal() {
+        assertEquals(24, endlessShown(12, 100, 12))
+        assertEquals(100, endlessShown(96, 100, 12))
+    }
+
+    @Test fun uploadHostLogoAndEventFallback() {
+        val upload = "https://polymarket-upload.s3.us-east-2.amazonaws.com/team_logos/soccer/elc/a.png"
+        assertTrue(sportsLogoProxy(upload).contains("team_logo"))
+        assertEquals("", sportsLogoProxy(upload.replace("/team_logos/", "/other/")))
+        val event = SportsEventDto(
+            eventId = "e1", title = "A vs B",
+            teams = listOf(
+                SportsTeamDto(name = "A", logo = null),
+                SportsTeamDto(name = "B", logo = upload)
+            ),
+            image = "https://gimg2.staticimgs.com/prediction/event/poly-image/prod/ev.png"
+        ).toSportsEvent()
+        assertTrue(event!!.teamsUi[0].logo.contains("team_logo"))
+        assertTrue(event.teamsUi[1].logo.contains("team_logo"))
+    }
+}

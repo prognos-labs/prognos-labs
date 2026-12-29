@@ -81,6 +81,7 @@ import java.util.UUID
 data class LinkNonceResponse(val nonce: String? = null)
 data class LinkStatusResponse(val linked: Boolean? = null, val address: String? = null)
 data class LinkWalletResponse(val linked: Boolean? = null, val address: String? = null, val session: String? = null)
+data class LinkClaimResponse(val claimed: Boolean? = null, val linked: Boolean? = null, val address: String? = null, val session: String? = null)
 
 interface TradingApi {
     @GET("api.php")
@@ -97,6 +98,12 @@ interface TradingApi {
         @Query("action") action: String = "link_wallet",
         @Body body: Map<String, String>
     ): Response<LinkWalletResponse>
+
+    @POST("api.php")
+    suspend fun linkClaim(
+        @Query("action") action: String = "link_claim",
+        @Body body: Map<String, String>
+    ): Response<LinkClaimResponse>
 
     @GET("api.php")
     suspend fun registerStatus(
@@ -1594,6 +1601,24 @@ class TradingRepository(
         return try {
             val r = api.linkNonce()
             if (!r.isSuccessful) null else r.body()?.nonce?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * v1.1.81: collect the app session for a link this device
+     * started, by its nonce. The browser redirect back can fail
+     * and leave Finish linking forever. Null means not claimed
+     * yet or trouble; the caller keeps polling while pending.
+     */
+    suspend fun claimLinkSession(nonce: String): LinkClaimResponse? {
+        return try {
+            val r = api.linkClaim(body = mapOf("nonce" to nonce.lowercase()))
+            if (!r.isSuccessful) null else r.body()?.takeIf {
+                it.claimed == true && !it.address.isNullOrBlank() &&
+                    !it.session.isNullOrBlank()
+            }
         } catch (e: Exception) {
             null
         }

@@ -46,7 +46,9 @@ data class SportsEventDto(
     val active: Boolean? = null,
     @SerializedName("match_status") val matchStatus: String? = null,
     val tags: List<SportsTagDto>? = null,
-    val volume: Any? = null
+    val volume: Any? = null,
+    val image: String? = null,
+    val icon: String? = null
 )
 
 data class SportsEventsResponse(val items: List<SportsEventDto>? = null)
@@ -209,10 +211,20 @@ fun sportsLogoAllowed(url: String?): Boolean {
 
 fun sportsLogoProxy(url: String?): String {
     val u = url?.trim().orEmpty()
-    if (!u.startsWith("https://gimg2.staticimgs.com/prediction/event/poly-image/prod/")) return ""
+    val feedHost = u.startsWith("https://gimg2.staticimgs.com/prediction/event/poly-image/prod/")
+    // v1.1.81: some crests live on the upload host under
+    // team_logos. Rejecting them left initials on those cards.
+    val uploadHost = u.startsWith(
+        "https://polymarket-upload.s3.us-east-2.amazonaws.com/team_logos/"
+    ) && !u.contains("..")
+    if (!feedHost && !uploadHost) return ""
     return "https://prognoslabs.xyz/api.php?action=team_logo&url=" +
         java.net.URLEncoder.encode(u, "UTF-8")
 }
+
+/** Next page size for endless lists. No Show more button. */
+fun endlessShown(current: Int, total: Int, page: Int): Int =
+    if (page <= 0) current else minOf(total, current + page)
 
 internal fun sportsSearchNorm(v: String): String =
     v.lowercase().replace('-', ' ').replace('_', ' ')
@@ -251,7 +263,10 @@ fun SportsEventDto.toSportsEvent(): SportsEvent? {
             name = name,
             alias = sportsText(t.alias),
             abbr = sportsText(t.abbreviation),
-            logo = sportsLogoProxy(t.logo)
+            logo = sportsLogoProxy(t.logo).ifBlank {
+                // No team logo in feed: event picture beats initials.
+                sportsLogoProxy(image).ifBlank { sportsLogoProxy(icon) }
+            }
         )
     }
     val names = teamsUi.map { it.name }

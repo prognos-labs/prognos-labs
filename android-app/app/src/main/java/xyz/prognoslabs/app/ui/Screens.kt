@@ -1730,7 +1730,14 @@ fun MarketsScreen(
                     }
                 }
             } else {
-                displayed.forEach { m -> key(m.id) {
+                displayed.forEachIndexed { index, m -> key(m.id) {
+                    if (index == displayed.size - 1 && shown < visible.size) {
+                        LaunchedEffect(shown, visible.size) {
+                            shown = xyz.prognoslabs.app.model.endlessShown(
+                                shown, visible.size, PAGE_SIZE
+                            )
+                        }
+                    }
                     MarketRow(
                         market = m,
                         starred = marketInWatchlist(m, watchAssets),
@@ -1741,20 +1748,7 @@ fun MarketsScreen(
                 } }
                 Column {
                     Spacer(modifier = Modifier.height(16.dp))
-                    if (remainingCount(visible.size, shown) > 0) {
-                        OutlinedButton(
-                            onClick = { shown += PAGE_SIZE },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                "Show more (${remainingCount(visible.size, shown)} more)",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    } else if (visible.size > PAGE_SIZE) {
+                    if (visible.size > PAGE_SIZE && shown >= visible.size) {
                         Text(
                             "Showing all ${marketCountText(visible.size)}.",
                             fontSize = 13.sp,
@@ -3131,7 +3125,15 @@ fun SportsSection(vm: AppViewModel) {
                     Text("No matches found.", color = c.grey, fontSize = 15.sp)
                 }
                 var lastHeading = ""
-                shown.take(shownCount).forEach { event -> key(event.id) {
+                shown.take(shownCount).forEachIndexed { index, event -> key(event.id) {
+                    // v1.1.81: endless scroll. No Show more button.
+                    if (index == minOf(shownCount, shown.size) - 1 && shownCount < shown.size) {
+                        LaunchedEffect(shownCount, shown.size) {
+                            shownCount = xyz.prognoslabs.app.model.endlessShown(
+                                shownCount, shown.size, 12
+                            )
+                        }
+                    }
                     val heading = if (sportsEventIsLive(event, nowSec)) "Live now" else "Coming up"
                     if (heading != lastHeading) {
                         lastHeading = heading
@@ -3145,13 +3147,7 @@ fun SportsSection(vm: AppViewModel) {
                         )
                     ) { vm.openSportsEvent(event) }
                 } }
-                if (shown.size > shownCount) {
-                    OutlinedButton(
-                        onClick = { shownCount += 12 },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(12.dp)
-                    ) { Text("Show more", fontWeight = FontWeight.Bold) }
-                }
+                // Endless: more rows load as the list scrolls.
                 Spacer(modifier = Modifier.height(16.dp))
             }
             SportsBasketPanel(vm = vm)
@@ -3241,18 +3237,23 @@ fun SportsEventCard(
 }
 
 
-private val teamLogoCache = android.util.LruCache<String, android.graphics.Bitmap>(32)
+private val teamLogoCache = android.util.LruCache<String, android.graphics.Bitmap>(128)
 
 /** Club logo from feed, initials fallback. Decode off main. */
 @Composable
 fun TeamLogo(url: String, initials: String, first: Boolean, sizeDp: Int = 34) {
     val c = appColors()
     val bitmap by produceState<android.graphics.Bitmap?>(null, url) {
+        // v1.1.81: one retry with a longer wait. A single 3s
+        // miss left initials on part of the sports list.
         value = if (!sportsLogoAllowed(url)) null else
-            synchronized(teamLogoCache) { teamLogoCache.get(url) } ?: try {
+            synchronized(teamLogoCache) { teamLogoCache.get(url) } ?: run {
+                var loaded: android.graphics.Bitmap? = null
+                for (attempt in 0..1) {
+                    loaded = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                        connectTimeout = 3000; readTimeout = 3000
+                        connectTimeout = 8000; readTimeout = 8000
                         instanceFollowRedirects = false
                     }
                     try {
@@ -3275,7 +3276,12 @@ fun TeamLogo(url: String, initials: String, first: Boolean, sizeDp: Int = 34) {
                         }
                     } finally { conn.disconnect() }
                 }?.also { synchronized(teamLogoCache) { teamLogoCache.put(url, it) } }
-            } catch (e: Exception) { null }
+                    } catch (e: Exception) { null }
+                    if (loaded != null) break
+                    kotlinx.coroutines.delay(600)
+                }
+                loaded
+            }
     }
     Box(
         modifier = Modifier.size(sizeDp.dp)
@@ -3287,7 +3293,7 @@ fun TeamLogo(url: String, initials: String, first: Boolean, sizeDp: Int = 34) {
         if (bmp != null) {
             Image(
                 bitmap = bmp.asImageBitmap(), contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier.size(sizeDp.dp)
             )
         } else {

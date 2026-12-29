@@ -1906,6 +1906,9 @@ fun setVoiceLanguage(language: VoiceLanguage, persist: Boolean = true) {
     }
 
     fun refreshTrading(force: Boolean = false) {
+        // v1.1.81: returning from the browser refreshes trading;
+        // claim the app session first if a link is pending.
+        pollLinkClaim()
         if (!force) {
             val now = System.currentTimeMillis()
             if (now - lastTradingCheckMs < 60_000) return
@@ -4466,6 +4469,7 @@ private fun restartListening() {
                         return@launch
                     }
                     tokens.pendingLinkNonce = nonce
+                    pollLinkClaim()
                     tokens.clearPendingLinkAddress()
                     // v1.1.64: Connect carries the stored referral
                     // code, same as the typed-address link. It was
@@ -4622,6 +4626,7 @@ private fun restartListening() {
             return
         }
         tokens.pendingLinkNonce = nonce
+                    pollLinkClaim()
         val url = setupPageUrl(nonce, setup.timestamp, setup.message)
         _link.value = _link.value.copy(
             linkUrl = url,
@@ -4697,6 +4702,7 @@ private fun restartListening() {
             // return from the browser can only ever complete this link.
             tokens.pendingLinkAddress = address
             tokens.pendingLinkNonce = nonce
+                    pollLinkClaim()
             val referralRef = try {
                 referralRefStore.ref.first()
             } catch (e: Exception) {
@@ -4755,6 +4761,56 @@ private fun restartListening() {
     fun openWithdrawSite() {
         viewModelScope.launch {
             _openBrowser.emit(AppConfig.WITHDRAW_PAGE_URL)
+        }
+    }
+
+    private var linkClaimPolling = false
+
+    /**
+     * v1.1.81: while a link this device started is pending, poll
+     * link_claim by nonce. Signing in the browser records the
+     * claim server side, so the app gets its session even when
+     * the redirect back never lands. Stops on claim, on nonce
+     * clear, or after the 10 minute nonce life.
+     */
+    fun pollLinkClaim() {
+        if (linkClaimPolling) return
+        if (tokens.pendingLinkNonce.isNullOrBlank()) return
+        if (!tradingRepo.sessionToken().isNullOrBlank() &&
+            _tradingState.value is TradingState.Ready) return
+        linkClaimPolling = true
+        viewModelScope.launch {
+            try {
+                repeat(80) {
+                    val nonce = tokens.pendingLinkNonce
+                    if (nonce.isNullOrBlank()) return@launch
+                    val claim = tradingRepo.claimLinkSession(nonce)
+                    if (claim != null) {
+                        val address = claim.address!!
+                        val session = claim.session!!
+                        val pending = tokens.pendingLinkAddress
+                        if (pending.isNullOrBlank() ||
+                            walletAddressEquals(pending, address) ||
+                            walletAddressEquals(tokens.linkedWallet, address)) {
+                            tokens.saveTradingSession(address, session)
+                            _link.value = _link.value.copy(
+                                linkedAddress = normalizedWalletAddress(address),
+                                address = address,
+                                pendingAddress = null,
+                                linkUrl = null,
+                                message = "Wallet linked",
+                                isError = false
+                            )
+                            finishWalletLink(address, session)
+                            return@launch
+                        }
+                        return@launch
+                    }
+                    kotlinx.coroutines.delay(5000L + it * 125L)
+                }
+            } finally {
+                linkClaimPolling = false
+            }
         }
     }
 

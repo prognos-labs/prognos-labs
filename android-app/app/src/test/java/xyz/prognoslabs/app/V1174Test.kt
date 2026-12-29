@@ -51,8 +51,8 @@ class V1174Test {
     )
 
     @Test fun version() {
-        assertEquals("1.1.80", BuildConfig.VERSION_NAME)
-        assertEquals(90, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.81", BuildConfig.VERSION_NAME)
+        assertEquals(91, BuildConfig.VERSION_CODE)
     }
 
     // ---- Link intent: never resolve back to this app ----

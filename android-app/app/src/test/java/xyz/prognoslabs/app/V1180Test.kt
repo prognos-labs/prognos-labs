@@ -15,9 +15,9 @@ class V1180Test {
         return r.map { File(it, p) }.first { it.exists() }.readText()
     }
 
-    @Test fun versionIs1180Code90() {
-        assertEquals("1.1.80", BuildConfig.VERSION_NAME)
-        assertEquals(90, BuildConfig.VERSION_CODE)
+    @Test fun versionIs1181Code91() {
+        assertEquals("1.1.81", BuildConfig.VERSION_NAME)
+        assertEquals(91, BuildConfig.VERSION_CODE)
     }
 
     @Test fun logoProxyWrapsFeedCrestOnly() {

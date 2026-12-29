@@ -9,8 +9,8 @@ class V1172Test {
         return r.map { File(it, p) }.first { it.exists() }.readText()
     }
     @Test fun version() {
-        assertEquals("1.1.80", BuildConfig.VERSION_NAME)
-        assertEquals(90, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.81", BuildConfig.VERSION_NAME)
+        assertEquals(91, BuildConfig.VERSION_CODE)
     }
     @Test fun whiteBlackNoAsh() {
         val th = source("ui/Theme.kt")

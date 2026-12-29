@@ -27,8 +27,8 @@ class V1171Test {
     }
 
     @Test fun version() {
-        assertEquals("1.1.80", BuildConfig.VERSION_NAME)
-        assertEquals(90, BuildConfig.VERSION_CODE)
+        assertEquals("1.1.81", BuildConfig.VERSION_NAME)
+        assertEquals(91, BuildConfig.VERSION_CODE)
     }
 
     @Test fun pairedPricesSum100FromLiveShape() {
