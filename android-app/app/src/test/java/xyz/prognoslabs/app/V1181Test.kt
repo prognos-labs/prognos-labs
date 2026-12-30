@@ -42,6 +42,16 @@ class V1181Test {
         // composition effect on the last row.
         assertTrue(screens.contains("onGloballyPositioned"))
         assertTrue(screens.contains("endlessShouldExpand"))
+        // CI356: findRootCoordinates is a public extension in
+        // androidx.compose.ui.layout, Compose BOM 2024.09.00,
+        // non-null return, runCatching guards both call sites.
+        // Without its import main compile fails and test
+        // compile cascades into unresolved references.
+        assertTrue(Regex(
+            "^import androidx\\.compose\\.ui\\.layout\\.findRootCoordinates$",
+            RegexOption.MULTILINE).containsMatchIn(screens))
+        assertEquals(2, Regex("findRootCoordinates\\(")
+            .findAll(screens).count())
         assertFalse(screens.contains("LaunchedEffect(shown, visible.size)"))
         assertFalse(screens.contains("LaunchedEffect(shownCount, shown.size)"))
     }
