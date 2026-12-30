@@ -24,6 +24,28 @@ class V1181Test {
         assertEquals(91, BuildConfig.VERSION_CODE)
     }
 
+    @Test fun gradleVersionMatchesBuildConfig() {
+        // CI358: 34 historical version tests pinned the old
+        // versionName literal in build.gradle.kts and failed
+        // together on the v1.1.81 bump. They now derive the
+        // expected gradle lines from BuildConfig, the single
+        // source. This test pins that consistency directly.
+        // Literal 1.1.81 pins elsewhere are named release
+        // pins, intentional, out of scope for CI358.
+        val r = listOf(
+            File("build.gradle.kts"),
+            File("app/build.gradle.kts"),
+            File("android-app/app/build.gradle.kts")
+        )
+        val gradle = r.first {
+            it.exists() && it.readText().contains("versionName = \"")
+        }.readText()
+        assertTrue(gradle.contains(
+            "versionCode = ${BuildConfig.VERSION_CODE}"))
+        assertTrue(gradle.contains(
+            "versionName = \"${BuildConfig.VERSION_NAME}\""))
+    }
+
     @Test fun linkClaimPollWired() {
         val api = mainFile("java/xyz/prognoslabs/app/data/TradingApi.kt")
         val vm = mainFile("java/xyz/prognoslabs/app/ui/AppViewModel.kt")
