@@ -229,3 +229,10 @@ tasks.withType<Test>().configureEach {
         }
     }
 }
+
+// CI354/355: a hung unit test must fail fast with a name in the
+// log, not burn the whole 30 minute job. Normal test step is
+// well under this on CI.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    timeout.set(java.time.Duration.ofMinutes(12))
+}

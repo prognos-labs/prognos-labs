@@ -226,6 +226,16 @@ fun sportsLogoProxy(url: String?): String {
 fun endlessShown(current: Int, total: Int, page: Int): Int =
     if (page <= 0) current else minOf(total, current + page)
 
+/**
+ * Endless lists expand only when the last shown row is near the
+ * viewport: its top within one short prefetch below the fold.
+ * Composition alone must never expand. In a scrolling Column
+ * every shown row composes at once, so a composition trigger
+ * cascades to the whole list before any scroll (CI354/355).
+ */
+fun endlessShouldExpand(lastRowTopPx: Float, viewportHeightPx: Int): Boolean =
+    viewportHeightPx > 0 && lastRowTopPx < viewportHeightPx + 400f
+
 internal fun sportsSearchNorm(v: String): String =
     v.lowercase().replace('-', ' ').replace('_', ' ')
         .replace(Regex("\\s+"), " ").trim()

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.prognoslabs.app.model.SportsEventDto
 import xyz.prognoslabs.app.model.SportsTeamDto
+import xyz.prognoslabs.app.model.endlessShouldExpand
 import xyz.prognoslabs.app.model.endlessShown
 import xyz.prognoslabs.app.model.sportsLogoProxy
 import xyz.prognoslabs.app.model.toSportsEvent
@@ -37,11 +38,30 @@ class V1181Test {
         assertFalse(screens.contains("Text(\"Show more\""))
         assertFalse(screens.contains("\"Show more ("))
         assertTrue(screens.contains("endlessShown"))
+        // CI354/355: expansion is visibility driven, never a
+        // composition effect on the last row.
+        assertTrue(screens.contains("onGloballyPositioned"))
+        assertTrue(screens.contains("endlessShouldExpand"))
+        assertFalse(screens.contains("LaunchedEffect(shown, visible.size)"))
+        assertFalse(screens.contains("LaunchedEffect(shownCount, shown.size)"))
     }
 
     @Test fun endlessShownCapsAtTotal() {
         assertEquals(24, endlessShown(12, 100, 12))
         assertEquals(100, endlessShown(96, 100, 12))
+    }
+
+    @Test fun endlessExpandsOnlyNearViewport() {
+        // Last row far below the fold: no expansion, however
+        // many rows remain. This is the CI354/355 hang class.
+        assertFalse(endlessShouldExpand(5000f, 844))
+        assertFalse(endlessShouldExpand(1244f, 844))
+        // Near or inside the viewport: expand one page.
+        assertTrue(endlessShouldExpand(1243f, 844))
+        assertTrue(endlessShouldExpand(800f, 844))
+        assertTrue(endlessShouldExpand(-200f, 844))
+        // No viewport measured yet: never expand.
+        assertFalse(endlessShouldExpand(0f, 0))
     }
 
     @Test fun uploadHostLogoAndEventFallback() {

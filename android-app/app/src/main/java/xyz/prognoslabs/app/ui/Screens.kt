@@ -84,6 +84,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1731,20 +1733,35 @@ fun MarketsScreen(
                 }
             } else {
                 displayed.forEachIndexed { index, m -> key(m.id) {
-                    if (index == displayed.size - 1 && shown < visible.size) {
-                        LaunchedEffect(shown, visible.size) {
-                            shown = xyz.prognoslabs.app.model.endlessShown(
-                                shown, visible.size, PAGE_SIZE
-                            )
-                        }
+                    // CI354/355: expand only when the last row is
+                    // near the viewport. A composition trigger in
+                    // this scrolling Column expanded at once to
+                    // the whole list, composing every row and
+                    // starting every load before any scroll.
+                    val lastRow = index == displayed.size - 1 && shown < visible.size
+                    Box(
+                        modifier = if (lastRow) Modifier.fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                if (xyz.prognoslabs.app.model.endlessShouldExpand(
+                                        coords.positionInRoot().y,
+                                        runCatching { coords.findRootCoordinates().size.height }.getOrDefault(0)
+                                    )
+                                ) {
+                                    val next = xyz.prognoslabs.app.model.endlessShown(
+                                        shown, visible.size, PAGE_SIZE
+                                    )
+                                    if (next > shown) shown = next
+                                }
+                            } else Modifier.fillMaxWidth()
+                    ) {
+                        MarketRow(
+                            market = m,
+                            starred = marketInWatchlist(m, watchAssets),
+                            onStar = { vm.toggleWatch(m) },
+                            onClick = { onOpenMarket(m.id) },
+                            chg24 = tickerChg[m.asset]
+                        )
                     }
-                    MarketRow(
-                        market = m,
-                        starred = marketInWatchlist(m, watchAssets),
-                        onStar = { vm.toggleWatch(m) },
-                        onClick = { onOpenMarket(m.id) },
-                        chg24 = tickerChg[m.asset]
-                    )
                 } }
                 Column {
                     Spacer(modifier = Modifier.height(16.dp))
@@ -3127,25 +3144,41 @@ fun SportsSection(vm: AppViewModel) {
                 var lastHeading = ""
                 shown.take(shownCount).forEachIndexed { index, event -> key(event.id) {
                     // v1.1.81: endless scroll. No Show more button.
-                    if (index == minOf(shownCount, shown.size) - 1 && shownCount < shown.size) {
-                        LaunchedEffect(shownCount, shown.size) {
-                            shownCount = xyz.prognoslabs.app.model.endlessShown(
-                                shownCount, shown.size, 12
-                            )
-                        }
-                    }
+                    // CI354/355: expand only when the last card is
+                    // near the viewport. A composition trigger in
+                    // this scrolling Column expanded at once to
+                    // every event, composing hundreds of cards and
+                    // starting hundreds of logo loads pre-scroll.
                     val heading = if (sportsEventIsLive(event, nowSec)) "Live now" else "Coming up"
                     if (heading != lastHeading) {
                         lastHeading = heading
                         Text(heading, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = c.ink,
                             modifier = Modifier.padding(top = 6.dp))
                     }
-                    SportsEventCard(
-                        event,
-                        noPricesLabel = sportsNoPricesLabel(
-                            event, sports.pricedByEventId, nowSec
-                        )
-                    ) { vm.openSportsEvent(event) }
+                    val lastCard = index == minOf(shownCount, shown.size) - 1 &&
+                        shownCount < shown.size
+                    Box(
+                        modifier = if (lastCard) Modifier.fillMaxWidth()
+                            .onGloballyPositioned { coords ->
+                                if (xyz.prognoslabs.app.model.endlessShouldExpand(
+                                        coords.positionInRoot().y,
+                                        runCatching { coords.findRootCoordinates().size.height }.getOrDefault(0)
+                                    )
+                                ) {
+                                    val next = xyz.prognoslabs.app.model.endlessShown(
+                                        shownCount, shown.size, 12
+                                    )
+                                    if (next > shownCount) shownCount = next
+                                }
+                            } else Modifier.fillMaxWidth()
+                    ) {
+                        SportsEventCard(
+                            event,
+                            noPricesLabel = sportsNoPricesLabel(
+                                event, sports.pricedByEventId, nowSec
+                            )
+                        ) { vm.openSportsEvent(event) }
+                    }
                 } }
                 // Endless: more rows load as the list scrolls.
                 Spacer(modifier = Modifier.height(16.dp))
