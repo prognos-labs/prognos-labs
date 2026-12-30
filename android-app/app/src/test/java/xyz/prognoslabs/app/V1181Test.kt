@@ -74,6 +74,30 @@ class V1181Test {
         assertFalse(endlessShouldExpand(0f, 0))
     }
 
+    @Test fun gradleTestTimeoutUsesImportedDuration() {
+        // CI357: java.time.Duration fully qualified does not
+        // resolve in app/build.gradle.kts, because the java
+        // extension accessor shadows the java package there.
+        // Duration must stay imported and unqualified.
+        val r = listOf(
+            File("build.gradle.kts"),
+            File("app/build.gradle.kts"),
+            File("android-app/app/build.gradle.kts")
+        )
+        // Bare build.gradle.kts is the app script from the
+        // module dir, but the root script from android-app/.
+        // Pick the candidate that carries the timeout block.
+        val gradle = r.first {
+            it.exists() && it.readText().contains("timeout.set(")
+        }.readText()
+        assertTrue(Regex(
+            "^import java\\.time\\.Duration$",
+            RegexOption.MULTILINE).containsMatchIn(gradle))
+        assertTrue(gradle.contains(
+            "timeout.set(Duration.ofMinutes(12))"))
+        assertFalse(gradle.contains("java.time.Duration.ofMinutes"))
+    }
+
     @Test fun uploadHostLogoAndEventFallback() {
         val upload = "https://polymarket-upload.s3.us-east-2.amazonaws.com/team_logos/soccer/elc/a.png"
         assertTrue(sportsLogoProxy(upload).contains("team_logo"))

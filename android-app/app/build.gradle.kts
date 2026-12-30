@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -232,7 +233,10 @@ tasks.withType<Test>().configureEach {
 
 // CI354/355: a hung unit test must fail fast with a name in the
 // log, not burn the whole 30 minute job. Normal test step is
-// well under this on CI.
+// well under this on CI. CI357: Duration is imported at the top.
+// The fully qualified java.time.Duration does not resolve here,
+// because the java extension accessor shadows the java package
+// in this Kotlin DSL script.
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
-    timeout.set(java.time.Duration.ofMinutes(12))
+    timeout.set(Duration.ofMinutes(12))
 }
